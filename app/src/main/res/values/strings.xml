@@ -801,7 +801,7 @@
 
     <!-- Search -->
     <string name="settings_search">Search</string>
-    <string name="search_settings_summary">Apps, contacts, and suggestions</string>
+    <string name="search_settings_summary">Apps, contacts, shortcuts, and suggestions</string>
     <string name="search_enable">Enable search</string>
     <string name="search_open_settings">Search settings</string>
     <string name="search_suggestions">Search suggestions</string>
@@ -830,6 +830,20 @@
     <string name="search_internet_result">Search Internet</string>
     <string name="search_hidden_apps">Search hidden apps</string>
     <string name="search_hidden_apps_summary">Include apps hidden from the app list</string>
+    <string name="search_shortcuts">Shortcut search</string>
+    <string name="search_shortcuts_summary">Show app shortcuts, like New incognito tab, in search results</string>
+    <string name="search_custom_shortcuts">Custom shortcuts</string>
+    <string name="search_custom_shortcuts_empty">None yet</string>
+    <string name="search_custom_shortcuts_count">%1$d saved</string>
+    <string name="search_custom_shortcut_add">Add shortcut</string>
+    <string name="search_custom_shortcut_delete">Delete shortcut</string>
+    <string name="search_custom_shortcut_name">Name</string>
+    <string name="search_custom_shortcut_target_app">Open an app</string>
+    <string name="search_custom_shortcut_target_url">Open a web link</string>
+    <string name="search_custom_shortcut_choose_app">Choose app</string>
+    <string name="search_custom_shortcut_url">Web link</string>
+    <string name="search_custom_shortcut_url_hint">Opens in your default browser.</string>
+    <string name="search_custom_shortcut_url_error">Enter a valid http:// or https:// link.</string>
     <string name="search_clear_query">Clear search</string>
     <string name="app_selection_fast_scroll">Quickly scroll through apps</string>
 
