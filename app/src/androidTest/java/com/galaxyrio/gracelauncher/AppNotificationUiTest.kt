@@ -49,11 +49,13 @@ class AppNotificationUiTest {
     private val opened = mutableListOf<String>()
     private var launchedApps = 0
     private var others: Map<String, List<AppNotification>> = emptyMap()
+    private var popupSettings by mutableStateOf(ShortcutsFoldersSettings())
 
     private fun show(drawer: Boolean = false, shortcutAccess: Boolean = true, folders: List<LauncherFolder> = emptyList(),
         shortcutsFolders: ShortcutsFoldersSettings = ShortcutsFoldersSettings(),
         otherNotifications: Map<String, List<AppNotification>> = emptyMap()) {
         others = otherNotifications
+        popupSettings = shortcutsFolders
         val shortcuts = ShortcutResult(if (shortcutAccess) ShortcutStatus.Ready else ShortcutStatus.DefaultLauncherRequired,
             if (shortcutAccess) listOf(LauncherShortcut("compose", app.packageName, "Compose", null),
                 LauncherShortcut("inbox", app.packageName, "Inbox", null)) else emptyList())
@@ -64,7 +66,7 @@ class AppNotificationUiTest {
                         LauncherUiState(apps = listOf(browser, app), favoriteKeys = setOf(browser.key, app.key), folders = folders,
                             isLoadingApps = false, hasShortcutAccess = shortcutAccess, textMode = WallpaperTextMode.Light,
                             notifications = mapOf(app.packageName to notifications) + otherNotifications,
-                            settings = LauncherSettings(shortcutsFolders = shortcutsFolders)),
+                            settings = LauncherSettings(shortcutsFolders = popupSettings)),
                         onDateClick = {}, onClockClick = {}, onToggleFavorite = {}, onLaunchApp = { launchedApps++ },
                         initialDrawerOpen = drawer,
                         actions = LauncherActions(
@@ -354,6 +356,58 @@ class AppNotificationUiTest {
         assertEquals(body.top, bodyButton.top, 1f)
         arrow.performClick()
         compose.runOnIdle { assertEquals(1, opens) }
+    }
+
+    @Test fun folderMemberUsesNotificationAppearanceAndKeepsItsSwipeWhenTheArrowIsHidden() {
+        val folder = LauncherFolder("mail", "Mail", listOf(app.key), FolderPlacement.Favorites)
+        val notice = message.copy(text = "First line\n" + "A long second line. ".repeat(8).trim())
+        notifications = listOf(notice)
+        show(folders = listOf(folder))
+        val folderRow = compose.onNodeWithTag(folder.key)
+        folderRow.performClick()
+
+        val memberTag = "folder_app:${app.key}"
+        val member = compose.onNodeWithTag(memberTag)
+        val icon = compose.onNodeWithTag("$memberTag:icon", useUnmergedTree = true)
+        val title = compose.onNodeWithTag("$memberTag:label", useUnmergedTree = true)
+        val body = compose.onNode(hasTestTag("notification_preview:${notice.key}:body") and
+            hasAnyAncestor(hasTestTag(memberTag)), useUnmergedTree = true)
+        val arrow = compose.onNodeWithTag("popup_notification_arrow:${app.key}")
+        fun SemanticsNodeInteraction.bounds() = fetchSemanticsNode().boundsInRoot
+        val regularArrow = arrow.bounds()
+        val regularBodyWidth = body.bounds().width
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        title.assertTextEquals("${app.label} · ${context.getString(R.string.notification_now)}")
+        body.assertTextEquals(notice.text)
+        assertTrue(icon.bounds().top > title.bounds().top)
+
+        compose.runOnIdle { popupSettings = popupSettings.copy(
+            centerNotificationIcons = false, showAbsoluteNotificationTime = true, compactNotificationArrow = true) }
+        assertEquals(title.bounds().top, icon.bounds().top, 1f)
+        fun SemanticsNodeInteraction.timeText() = fetchSemanticsNode().config[SemanticsProperties.Text]
+            .single().text.substringAfterLast(" · ").replace('\u202f', ' ').replace('\u00a0', ' ')
+        val clockText = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(notice.postedAt))
+            .replace('\u202f', ' ').replace('\u00a0', ' ')
+        assertEquals(clockText, title.timeText())
+        assertTrue(arrow.bounds().height < regularArrow.height)
+        assertTrue(arrow.bounds().bottom <= title.bounds().bottom + 1f)
+        val fullBodyWidth = body.bounds().width
+        assertTrue(fullBodyWidth > regularBodyWidth)
+        assertEquals(body.bounds().right, arrow.bounds().right, 1f)
+        arrow.performClick()
+        val detail = compose.onNodeWithTag("notification_header:${notice.key}", useUnmergedTree = true)
+        assertEquals(clockText, detail.timeText())
+        compose.onNodeWithTag("shortcut_popup").performSemanticsAction(SemanticsActions.Dismiss)
+
+        compose.runOnIdle { popupSettings = popupSettings.copy(
+            showNotificationPopupButton = false, compactNotificationArrow = false, singleLineNotificationPreviews = true) }
+        folderRow.performClick()
+        member.assertIsDisplayed()
+        arrow.assertDoesNotExist()
+        body.assertTextEquals(notice.text.replace('\n', ' '))
+        assertEquals(fullBodyWidth, body.bounds().width, 1f)
+        member.performTouchInput { swipeRight() }
+        detail.assertIsDisplayed()
     }
 
     private fun screenshot(name: String) {

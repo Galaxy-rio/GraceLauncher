@@ -3,24 +3,20 @@ package com.galaxyrio.gracelauncher.ui.overlays
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.IconDisplayStyle
@@ -71,20 +67,13 @@ internal fun PopupAppRow(
             .padding(horizontal = LauncherLayout.PopupContentInset, vertical = (list.appSpacing / 2f).dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (!hiddenIcon) {
-            AppIcon(item, trackAnchor, size = 36.dp, display = display)
-            if (showNames || notification != null) Spacer(Modifier.width(list.iconNameGap.dp))
-        }
-        AppNotificationLabel(item.label, listOfNotNull(notification), showNames || hiddenIcon,
-            modifier = Modifier.weight(1f), labelModifier = if (hiddenIcon) trackAnchor else Modifier,
+        AppNotificationRowContent(item.label, listOfNotNull(notification), showNames || hiddenIcon,
+            icon = if (hiddenIcon) null else { iconModifier ->
+                AppIcon(item, iconModifier.testTag("$tag:icon").then(trackAnchor), size = 36.dp, display = display)
+            },
+            onOpenPopup = onOpenPopup?.let { open -> { open(bounds()) } },
+            buttonEnabled = enabled, buttonTag = "popup_notification_arrow:${item.key}", openDescription = item.label,
+            labelModifier = Modifier.testTag("$tag:label").then(if (hiddenIcon) trackAnchor else Modifier),
             onWallpaper = false, maxLines = 2)
-        if (notification != null && onOpenPopup != null) IconButton(
-            onClick = { onOpenPopup(bounds()) }, enabled = enabled,
-            modifier = Modifier.size(48.dp).testTag("popup_notification_arrow:${item.key}")
-                .semantics { contentDescription = item.label },
-        ) {
-            LauncherIcon(LauncherSymbol.Chevron,
-                Modifier.rotate(if (LocalLayoutDirection.current == LayoutDirection.Ltr) -90f else 90f))
-        }
     }
 }

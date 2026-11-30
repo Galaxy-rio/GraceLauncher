@@ -62,9 +62,9 @@ internal fun taskRemainingText(task: TaskItem, now: Instant): String {
 }
 
 @Composable
-internal fun notificationTime(postedAt: Long, absolute: Boolean = false): String {
+internal fun notificationTime(postedAt: Long): String {
     val now by rememberHomeTime()
-    if (absolute) {
+    if (LocalPopupGestureSettings.current.showAbsoluteNotificationTime) {
         val locale = LocalConfiguration.current.locales[0]
         val use24Hour = DateFormat.is24HourFormat(LocalContext.current)
         val zone = ZoneId.systemDefault()
