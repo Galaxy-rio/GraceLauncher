@@ -5,7 +5,7 @@
     <string name="calendar_above_clock">Calendario enriba do reloxo</string>
     <string name="media_enable">Activar o reprodutor multimedia</string>
     <string name="media_always_visible">Amosar sempre</string>
-    <string name="media_always_visible_summary">Mantén o reprodutor visible mesmo cando non se está a reproducir nada</string>
+    <string name="media_always_visible_summary">Amosar o reprodutor mesmo cando está inactivo e impedir que se peche por un esvarado</string>
     <string name="media_fallback_app">Aplicación que se abrirá cando non haxa contido multimedia dispoñible</string>
     <string name="media_idle_title">Non se está a reproducir nada</string>
     <string name="media_idle_summary">Preme reproducir para retomar</string>
@@ -94,9 +94,9 @@
     <string name="settings_clock">Reloxo</string>
     <string name="clock_choose_app_description">Escolle que aplicación se abre ao tocar o reloxo da pantalla de inicio.</string>
     <string name="clock_default_app">Aplicación de reloxo predeterminada</string>
-    <string name="clock_default_unavailable">Non se atopou ningunha aplicación de reloxo predeterminada. Por favor, selecciona unha en Configuración.</string>
-    <string name="clock_app_unavailable">Non se puido abrir a aplicación de reloxo. Por favor, selecciona unha na Configuración.</string>
-    <string name="clock_selected_unavailable">A aplicación seleccionada non está dispoñible</string>
+    <string name="clock_default_unavailable">Non se atopou ningunha aplicación de reloxo predeterminada. Por favor, escolle unha en Configuración.</string>
+    <string name="clock_app_unavailable">Non se puido abrir a aplicación de reloxo. Por favor, escolle unha na Configuración.</string>
+    <string name="clock_selected_unavailable">A aplicación escollida non está dispoñible</string>
     <string name="clock_apps_load_failed">Non se puideron cargar as aplicacións</string>
     <string name="clock_apps_loading">Cargando aplicacións…</string>
     <string name="event_soon">en &lt;1m</string>
@@ -172,9 +172,9 @@
     <string name="recently_installed">Instalado recentemente</string>
     <string name="add_to_folder">Engadir ao cartafol</string>
     <string name="create_app_folder">Novo cartafol na lista de aplicacións</string>
-    <string name="favorites_selected">Seleccionado</string>
+    <string name="favorites_selected">Escolmado</string>
     <string name="favorites_all_apps">Todas as aplicacións</string>
-    <string name="favorites_empty">Selecciona aplicacións, atallos ou cartafoles a continuación para engadilos á túa pantalla de inicio.</string>
+    <string name="favorites_empty">Escoller aplicacións, atallos ou cartafoles a continuación para engadilos á túa pantalla de inicio.</string>
     <string name="favorites_reorder">Reordenar %1$s</string>
     <string name="favorites_move_up">Subir</string>
     <string name="favorites_move_down">Baixar</string>
@@ -255,8 +255,8 @@
     <string name="settings_folder_delete">Eliminar o cartafol</string>
     <string name="settings_folder_delete_confirmation">Eliminar “%1$s” e os seus widgets? As aplicacións que contén permanecerán instaladas.</string>
     <plurals name="settings_select_count">
-        <item quantity="one">%1$d seleccionado</item>
-        <item quantity="other">%1$d seleccionados</item>
+        <item quantity="one">%1$d escollido</item>
+        <item quantity="other">%1$d escollidos</item>
     </plurals>
     <string name="settings_search_apps">Busca de aplicacións</string>
     <string name="settings_no_apps">Non hai aplicacións coincidentes</string>
@@ -333,8 +333,8 @@
     <string name="icon_designer_all">todos</string>
     <string name="icon_designer_data">datos</string>
     <string name="icon_designer_data_empty">Non hai deseños de iconas gardados</string>
-    <string name="icon_designer_select_data">Seleccionar deseños de iconas</string>
-    <string name="icon_designer_delete_data">Eliminar os deseños de iconas seleccionados</string>
+    <string name="icon_designer_select_data">Escoller deseños de iconas</string>
+    <string name="icon_designer_delete_data">Eliminar os deseños de iconas escollidos</string>
     <string name="icon_designer_unsaved_title">Gardar os cambios?</string>
     <string name="icon_designer_unsaved_message">Os cambios na túa icona non se gardaron.</string>
     <string name="icon_designer_discard">Desbotar</string>
@@ -426,8 +426,8 @@
         <item quantity="other">%1$d días</item>
     </plurals>
     <plurals name="weather_settings_days_summary">
-        <item quantity="one">Amosar ata %1$d día. As predicións dispoñibles dependen da localización e da fonte de Breezy Weather seleccionadas.</item>
-        <item quantity="other">Amosar ata %1$d días. As predicións dispoñibles dependen da localización e da fonte de Breezy Weather seleccionadas.</item>
+        <item quantity="one">Amosar ata %1$d día. As predicións dispoñibles dependen da localización e da fonte de Breezy Weather escollidas.</item>
+        <item quantity="other">Amosar ata %1$d días. As predicións dispoñibles dependen da localización e da fonte de Breezy Weather escollidas.</item>
     </plurals>
     <string name="weather_current_description">%1$s, %2$s</string>
     <string name="weather_daily_description">%1$s, máximo %2$s, mínimo %3$s</string>
@@ -709,8 +709,8 @@
     <string name="usage_less_minute">&lt;1 m</string>
     <string name="usage_value">%1$s · %2$s</string>
     <string name="popups_title">Fiestras emerxentes e notificacións</string>
-    <string name="popup_list_gesture">Xestos na lista</string>
-    <string name="popup_inside_gesture">Xestos nas fiestras emerxentes</string>
+    <string name="popup_list_gesture">Xestos nas listas</string>
+    <string name="popup_inside_gesture">Xestos dentro das fiestras emerxentes</string>
     <string name="widget_settings_button">Configuración</string>
     <string name="widget_configuration_launch_error">Non foi posible abrir a configuración deste widget. Téntao de novo.</string>
     <string name="media_keep_while_playing">Manter mentres reproduce</string>
@@ -732,7 +732,7 @@
     <string name="homepage_app_group">Grupo de aplicacións</string>
     <string name="homepage_add_categories">Engadir categorías</string>
     <string name="homepage_edit_item">Editar %1$s</string>
-    <string name="homepage_empty">Non se seleccionaron elementos</string>
+    <string name="homepage_empty">Non se escolleron elementos</string>
     <string name="app_categories_title">Categorías de aplicacións</string>
     <string name="app_category_create">Crear categoría</string>
     <string name="app_category_name">Nome da categoría</string>
@@ -828,8 +828,8 @@
     <string name="app_category_pinned">Fixado</string>
     <string name="app_category_notification">Notificación</string>
     <string name="category_inclusion">Incluír aplicacións</string>
-    <string name="category_manual">Selección manual</string>
-    <string name="category_dynamic">Selección dinámica</string>
+    <string name="category_manual">Escolmado manual</string>
+    <string name="category_dynamic">Escolmado dinámico</string>
     <string name="category_dynamic_rule">Regra dinámica</string>
     <string name="category_rule_notifications">Aplicacións con notificacións</string>
     <string name="category_rule_frequent">Aberta con máis frecuencia</string>
@@ -963,7 +963,7 @@
     <string name="clock_color_agenda">Texto da axenda</string>
     <string name="weather_mode_location_update_notifier">Notificador de actualización de localización</string>
     <string name="weather_mode_gadgetbridge">Gadgetbridge</string>
-    <string name="weather_gadgetbridge_setup">Breezy Weather: activa a compartición con Gadgetbridge, selecciona Grace Launcher e actualiza a información meteorolóxica.</string>
+    <string name="weather_gadgetbridge_setup">Breezy Weather: activa a compartición con Gadgetbridge, escolle Grace Launcher e actualiza a información meteorolóxica.</string>
     <string name="weather_gadgetbridge_waiting">Agardando polos datos meteorolóxicos.</string>
     <string name="weather_gadgetbridge_loading">Cargando a información meteorolóxica gardada…</string>
     <string name="weather_gadgetbridge_unavailable">Non foi posible ler a información meteorolóxica gardada. Actualiza a información meteorolóxica na aplicación conectada para enviar unha nova actualización.</string>
@@ -974,8 +974,8 @@
     <string name="calendar_sources">Escoller calendarios</string>
     <string name="calendar_sources_visible">Calendarios visibles para o sistema</string>
     <plurals name="calendar_sources_selected">
-        <item quantity="one">%1$d calendario seleccionado</item>
-        <item quantity="other">%1$d calendarios seleccionados</item>
+        <item quantity="one">%1$d calendario escollido</item>
+        <item quantity="other">%1$d calendarios escollidos</item>
     </plurals>
     <string name="calendar_sources_loading">Cargando calendarios…</string>
     <string name="calendar_sources_error">Non se puideron cargar os calendarios</string>
@@ -1052,8 +1052,8 @@
     <string name="tasks_update_required">Actualiza Tasks.org a unha versión que admita o acceso local ás tarefas</string>
     <string name="tasks_error">Non se puideron cargar as tarefas</string>
     <plurals name="tasks_lists_selected">
-        <item quantity="one">%1$d lista seleccionada</item>
-        <item quantity="other">%1$d listas seleccionadas</item>
+        <item quantity="one">%1$d lista escollida</item>
+        <item quantity="other">%1$d listas escollidas</item>
     </plurals>
     <string name="clock_task_region">Rexión da tarefa</string>
     <string name="clock_task_contents">Contido da tarefa</string>
@@ -1095,7 +1095,7 @@
     <string name="weather_default_app">Breezy Weather (predeterminada)</string>
     <string name="weather_choose_app_description">Escolle a aplicación a abrir cando premes o tempo.</string>
     <string name="clock_content_alignment_divider">Aliñado á esquerda/dereita</string>
-    <string name="clock_content_unselected">Non seleccionado</string>
+    <string name="clock_content_unselected">Non escollido</string>
     <string name="agenda_title">Título</string>
     <string name="agenda_title_time">Hora actual</string>
     <string name="agenda_title_quote">Cita</string>
@@ -1248,4 +1248,9 @@
     <string name="popup_confirm_multiple_apps">Confirmar antes de eliminar notificacións de varias aplicacións</string>
     <string name="backup_in_progress">Agarda, por favor…</string>
     <string name="popup_action_dismiss_notification">Descartar esta notificación</string>
+    <string name="notification_center_icons">Centrar as iconas verticalmente</string>
+    <string name="notification_absolute_time">Amosar a hora absoluta da notificación</string>
+    <string name="notification_show_popup_button">Amosar botón emerxente</string>
+    <string name="notification_compact_arrow">Usar unha frecha compacta</string>
+    <string name="notification_compact_arrow_summary">Colocar a frecha ao final da liña do título</string>
 </resources>
