@@ -144,7 +144,7 @@
     <string name="calendar_above_clock">日历显示在时钟上方</string>
     <string name="media_enable">启用音乐播放器</string>
     <string name="media_always_visible">常驻显示</string>
-    <string name="media_always_visible_summary">没有播放音乐时也显示音乐组件</string>
+    <string name="media_always_visible_summary">空闲时也显示音乐组件，并禁用滑动清除</string>
     <string name="media_fallback_app">没有可播放内容时打开的应用</string>
     <string name="media_idle_title">暂无播放内容</string>
     <string name="media_idle_summary">点击播放以继续</string>
@@ -396,6 +396,11 @@
     <string name="popup_notification_suggested_replies">候选回复</string>
     <string name="popup_notification_progress">进度通知</string>
     <string name="notification_wider_details">更宽的通知详情</string>
+    <string name="notification_center_icons">垂直居中显示图标</string>
+    <string name="notification_absolute_time">显示通知绝对时间</string>
+    <string name="notification_show_popup_button">显示打开弹出窗口的按钮</string>
+    <string name="notification_compact_arrow">最小化显示箭头</string>
+    <string name="notification_compact_arrow_summary">将箭头放在标题行末尾</string>
     <string name="notification_wider_details_summary">在弹出窗口中使用头像下方的完整宽度</string>
     <string name="notification_reply_hint">输入回复…</string>
     <string name="notification_reply_send">发送回复</string>

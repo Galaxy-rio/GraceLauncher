@@ -27,6 +27,10 @@ data class ShortcutsFoldersSettings(
     val notificationSuggestedReplies: Boolean = true,
     val notificationProgress: Boolean = true,
     val widerNotificationDetails: Boolean = false,
+    val centerNotificationIcons: Boolean = true,
+    val showAbsoluteNotificationTime: Boolean = false,
+    val showNotificationPopupButton: Boolean = true,
+    val compactNotificationArrow: Boolean = false,
 ) {
     fun gesture(gesture: PopupGesture, scope: PopupGestureScope = PopupGestureScope.List): PopupGestureActions =
         if (scope == PopupGestureScope.InsidePopup) insideGestures[gesture] ?: DefaultInsideGestures.getValue(gesture)
@@ -68,6 +72,10 @@ data class ShortcutsFoldersSettings(
         .put("notificationSuggestedReplies", notificationSuggestedReplies)
         .put("notificationProgress", notificationProgress)
         .put("widerNotificationDetails", widerNotificationDetails)
+        .put("centerNotificationIcons", centerNotificationIcons)
+        .put("showAbsoluteNotificationTime", showAbsoluteNotificationTime)
+        .put("showNotificationPopupButton", showNotificationPopupButton)
+        .put("compactNotificationArrow", compactNotificationArrow)
         .put("popupSwipeDistanceDp", popupSwipeDistanceDp.coerceIn(0, 48))
         .put("popupSwipeAngleDegrees", popupSwipeAngleDegrees.coerceIn(10, 90)).toString()
 
@@ -100,6 +108,10 @@ data class ShortcutsFoldersSettings(
                 notificationSuggestedReplies = json.optBoolean("notificationSuggestedReplies", true),
                 notificationProgress = json.optBoolean("notificationProgress", true),
                 widerNotificationDetails = json.optBoolean("widerNotificationDetails", false),
+                centerNotificationIcons = json.optBoolean("centerNotificationIcons", true),
+                showAbsoluteNotificationTime = json.optBoolean("showAbsoluteNotificationTime", false),
+                showNotificationPopupButton = json.optBoolean("showNotificationPopupButton", true),
+                compactNotificationArrow = json.optBoolean("compactNotificationArrow", false),
                 popupSwipeDistanceDp = json.optInt("popupSwipeDistanceDp", 8).coerceIn(0, 48),
                 popupSwipeAngleDegrees = json.optInt("popupSwipeAngleDegrees", 45).coerceIn(10, 90),
                 silentNotifications = NotificationDisplay.entries.firstOrNull { it.id == json.optString("silentNotifications") }

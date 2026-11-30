@@ -45,7 +45,7 @@ import com.galaxyrio.gracelauncher.ui.components.LocalPopupGestureSettings
 import com.galaxyrio.gracelauncher.ui.components.AppIcon
 import com.galaxyrio.gracelauncher.ui.components.CardSwipeAction
 import com.galaxyrio.gracelauncher.ui.components.SwipeDismissContainer
-import com.galaxyrio.gracelauncher.ui.components.notificationAge
+import com.galaxyrio.gracelauncher.ui.components.notificationTime
 import com.galaxyrio.gracelauncher.ui.theme.FontShadowText as Text
 import kotlinx.coroutines.launch
 
@@ -135,7 +135,7 @@ internal fun NotificationPopupItem(
                     else AppIcon(app, size = 36.dp)
                     Spacer(Modifier.width(22.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("${header(app, display, settings.reduceRepeatedSenders)} · ${notificationAge(notification.postedAt)}",
+                        Text("${header(app, display, settings.reduceRepeatedSenders)} · ${notificationTime(notification.postedAt)}",
                             style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.testTag("notification_header:${notification.key}"))
                         if (!wide && display.text.isNotBlank()) {

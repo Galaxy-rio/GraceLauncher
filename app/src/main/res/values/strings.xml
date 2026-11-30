@@ -107,7 +107,7 @@
     <string name="calendar_above_clock">Calendar above clock</string>
     <string name="media_enable">Enable media player</string>
     <string name="media_always_visible">Always show</string>
-    <string name="media_always_visible_summary">Keep the player visible even when nothing is playing</string>
+    <string name="media_always_visible_summary">Show the player even when idle and prevent swipe dismissal</string>
     <string name="media_fallback_app">App to open when no media is available</string>
     <string name="media_idle_title">Nothing playing</string>
     <string name="media_idle_summary">Tap play to resume</string>
@@ -376,6 +376,11 @@
     <string name="popup_notification_suggested_replies">Suggested replies</string>
     <string name="popup_notification_progress">Progress notifications</string>
     <string name="notification_wider_details">Wider notification details</string>
+    <string name="notification_center_icons">Center icons vertically</string>
+    <string name="notification_absolute_time">Show absolute notification time</string>
+    <string name="notification_show_popup_button">Show pop-up button</string>
+    <string name="notification_compact_arrow">Use a compact arrow</string>
+    <string name="notification_compact_arrow_summary">Place the arrow at the end of the title line</string>
     <string name="notification_wider_details_summary">Use the full width below the avatar in pop-ups</string>
     <string name="notification_reply_hint">Type a reply…</string>
     <string name="notification_reply_send">Send reply</string>
@@ -898,8 +903,8 @@
     <string name="list_left_alphabet">Use from the left</string>
     <string name="shortcuts_folders_title">Shortcuts &amp; folders</string>
     <string name="popups_title">Pop-ups &amp; Notifications</string>
-    <string name="popup_list_gesture">List gesture</string>
-    <string name="popup_inside_gesture">Inside pop-up gesture</string>
+    <string name="popup_list_gesture">Gestures in lists</string>
+    <string name="popup_inside_gesture">Gestures inside pop-ups</string>
     <string name="shortcuts_folders_enable">Enable app pop-ups</string>
     <string name="popup_silent_notifications">Silent notifications</string>
     <string name="popup_normal_notifications">Normal notifications</string>

@@ -386,6 +386,19 @@ private fun LauncherRow(
             else -> Unit
         }
     }
+    val popupButton: (@Composable (Modifier) -> Unit)? = if (notifications.isNotEmpty() && popupSettings.showNotificationPopupButton) {
+        { buttonModifier ->
+            IconButton(
+                onClick = { onPrepare(); onOpen(iconBounds()) }, enabled = inputEnabled,
+                modifier = buttonModifier.testTag("notification_arrow:$rowKey")
+                    .semantics { contentDescription = openDescription },
+            ) {
+                LauncherIcon(LauncherSymbol.Chevron,
+                    Modifier.rotate(if (LocalLayoutDirection.current == LayoutDirection.Ltr) -90f else 90f),
+                    tint = appearance.text)
+            }
+        }
+    } else null
     // The hit area stays still; only the surface below follows the finger.
     Box(
         modifier = modifier
@@ -435,45 +448,37 @@ private fun LauncherRow(
                 .padding(horizontal = LauncherLayout.ContentInset, vertical = (list.appSpacing / 2f).dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val contentAlignment = if (notifications.isNotEmpty() && !popupSettings.centerNotificationIcons) Alignment.Top
+                else Alignment.CenterVertically
             if (!hideIcon) {
-                icon(Modifier.testTag("$rowKey:icon").onGloballyPositioned { iconCoordinates = it })
+                icon(Modifier.align(contentAlignment).testTag("$rowKey:icon").onGloballyPositioned { iconCoordinates = it })
                 Spacer(Modifier.width(list.iconNameGap.dp))
             }
-            Column(Modifier.weight(1f)) {
-                AppNotificationLabel(label, notifications, labelVisible,
-                    usageText = usageText,
-                    labelModifier = Modifier.testTag("$rowKey:label").then(
-                        if (hideIcon) Modifier.onGloballyPositioned { iconCoordinates = it }
-                            .then(if (animationComponents.isNotEmpty())
-                                Modifier.launcherAnimationTarget(animationComponents, animationFolder, animationUser) else Modifier)
-                        else Modifier),
-                    notificationBodyLines = if (popupSettings.singleLineNotificationPreviews) 1 else 2,
-                    categoryIcon = if (showLabel) categoryIcon else CategoryIcon.None,
-                    notificationContent = { notification, content ->
-                        if (gestureActions.onGesture == null) content()
-                        else PopupNotificationGesturePreview(
-                            notification.key, notification.revision, inputEnabled && popupsEnabled, popupSettings,
-                            resolve = { resolve(it, notification) },
-                            perform = { gesture -> perform(gesture, notification) },
-                            onDrag = { expanded -> onDrag(iconBounds(), expanded) }, onDragEnd = onDragEnd,
-                            onBoundsChanged = { notificationBounds[notification.key] = it },
-                            onClick = { onClick(bounds, iconBounds()) }, onLongClick = onLongClick,
-                            content = content)
-                    })
-            }
+            AppNotificationLabel(label, notifications, labelVisible,
+                modifier = Modifier.weight(1f).align(contentAlignment),
+                absoluteTime = popupSettings.showAbsoluteNotificationTime,
+                titleButton = if (popupSettings.compactNotificationArrow) popupButton else null,
+                usageText = usageText,
+                labelModifier = Modifier.testTag("$rowKey:label").then(
+                    if (hideIcon) Modifier.onGloballyPositioned { iconCoordinates = it }
+                        .then(if (animationComponents.isNotEmpty())
+                            Modifier.launcherAnimationTarget(animationComponents, animationFolder, animationUser) else Modifier)
+                    else Modifier),
+                notificationBodyLines = if (popupSettings.singleLineNotificationPreviews) 1 else 2,
+                categoryIcon = if (showLabel) categoryIcon else CategoryIcon.None,
+                notificationContent = { notification, content ->
+                    if (gestureActions.onGesture == null) content()
+                    else PopupNotificationGesturePreview(
+                        notification.key, notification.revision, inputEnabled && popupsEnabled, popupSettings,
+                        resolve = { resolve(it, notification) },
+                        perform = { gesture -> perform(gesture, notification) },
+                        onDrag = { expanded -> onDrag(iconBounds(), expanded) }, onDragEnd = onDragEnd,
+                        onBoundsChanged = { notificationBounds[notification.key] = it },
+                        onClick = { onClick(bounds, iconBounds()) }, onLongClick = onLongClick,
+                        content = content)
+                })
             trailing?.invoke()
-            if (notifications.isNotEmpty()) {
-                IconButton(
-                    onClick = { onPrepare(); onOpen(iconBounds()) },
-                    enabled = inputEnabled,
-                    modifier = Modifier.size(48.dp).testTag("notification_arrow:$rowKey")
-                        .semantics { contentDescription = openDescription },
-                ) {
-                    LauncherIcon(LauncherSymbol.Chevron,
-                        Modifier.rotate(if (LocalLayoutDirection.current == LayoutDirection.Ltr) -90f else 90f),
-                        tint = appearance.text)
-                }
-            }
+            if (!popupSettings.compactNotificationArrow) popupButton?.invoke(Modifier.size(48.dp))
         }
     }
 }
@@ -491,16 +496,18 @@ internal fun AppNotificationLabel(
     notificationBodyLines: Int = 1,
     usageText: String? = null,
     categoryIcon: CategoryIcon = CategoryIcon.None,
+    absoluteTime: Boolean = false,
+    titleButton: (@Composable (Modifier) -> Unit)? = null,
     notificationContent: @Composable (AppNotification, @Composable () -> Unit) -> Unit = { _, content -> content() },
 ) = CompositionLocalProvider(LocalFontShadowEnabled provides (LocalFontShadowEnabled.current && onWallpaper)) {
     val style = listLabelStyle(onWallpaper)
     val list = LocalListAppearance.current
     Column(modifier) {
         if (showLabel) {
-            val notificationAgeText = notifications.firstOrNull()?.let { " · ${notificationAge(it.postedAt)}" }.orEmpty()
+            val notificationTimeText = notifications.firstOrNull()?.let { " · ${notificationTime(it.postedAt, absoluteTime)}" }.orEmpty()
             val labelContent: @Composable (Modifier) -> Unit = { contentModifier ->
                 if (usageText == null) {
-                    Text(label + notificationAgeText, modifier = contentModifier.then(labelModifier), style = style,
+                    Text(label + notificationTimeText, modifier = contentModifier.then(labelModifier), style = style,
                         maxLines = maxLines, overflow = TextOverflow.Ellipsis)
                 } else Box(contentModifier.testTag("favorite_usage")) {
                     Text(buildAnnotatedString {
@@ -509,19 +516,20 @@ internal fun AppNotificationLabel(
                             withStyle(SpanStyle(color = style.color.copy(alpha = style.color.alpha * 0.65f))) {
                                 append(" · $usageText")
                             }
-                            append(notificationAgeText)
+                            append(notificationTimeText)
                         }
                     }, modifier = labelModifier, style = style,
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
-            if (categoryIcon == CategoryIcon.None) labelContent(Modifier)
-            else Row(verticalAlignment = Alignment.CenterVertically) {
-                // Shrink to the label while reserving room for the small category symbol.
-                labelContent(Modifier.weight(1f, fill = false))
-                Spacer(Modifier.width(4.dp))
-                CategoryIndicator(categoryIcon,
-                    Modifier.size(16.dp).testTag("category_indicator:${categoryIcon.name}"), tint = style.color)
+            NotificationTitleLine(titleButton) {
+                if (categoryIcon == CategoryIcon.None) labelContent(Modifier)
+                else Row(verticalAlignment = Alignment.CenterVertically) {
+                    labelContent(Modifier.weight(1f, fill = false))
+                    Spacer(Modifier.width(4.dp))
+                    CategoryIndicator(categoryIcon,
+                        Modifier.size(16.dp).testTag("category_indicator:${categoryIcon.name}"), tint = style.color)
+                }
             }
         }
         val reduceRepeatedSenders = LocalPopupGestureSettings.current.reduceRepeatedSenders
@@ -533,20 +541,42 @@ internal fun AppNotificationLabel(
                 notificationContent(notification) {
                     Column {
                         val previewStyle = style.copy(fontSize = (list.fontSize - 2).sp, color = style.color.copy(alpha = 0.88f))
-                        previewTitle(notification.sourceLabel, notification.title, notification.text, reduceRepeatedSenders,
+                        val title = previewTitle(notification.sourceLabel, notification.title, notification.text, reduceRepeatedSenders,
                             appName = notification.sourceLabel.ifBlank { if (showLabel) label else "" })
-                            .takeIf { it.isNotBlank() }?.let {
-                                Text(it, style = previewStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        val firstButton = if (!showLabel && index == 0) titleButton else null
+                        if (title.isNotBlank() || (firstButton != null && notification.text.isBlank())) {
+                            NotificationTitleLine(firstButton) {
+                                Text(title, style = previewStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
-                        if (notification.text.isNotBlank()) Text(
-                            text = if (notificationBodyLines > 1) notification.text else notification.text.replace('\n', ' '),
-                            modifier = Modifier.testTag("notification_preview:${notification.key}:body"),
-                            // Use the body's font metrics instead of the larger app label's line height.
-                            style = previewStyle.copy(lineHeight = TextUnit.Unspecified),
-                            maxLines = notificationBodyLines, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (notification.text.isNotBlank()) {
+                            NotificationTitleLine(if (title.isBlank()) firstButton else null) {
+                                Text(text = if (notificationBodyLines > 1) notification.text else notification.text.replace('\n', ' '),
+                                    modifier = Modifier.testTag("notification_preview:${notification.key}:body"),
+                                    style = previewStyle.copy(lineHeight = TextUnit.Unspecified),
+                                    maxLines = notificationBodyLines, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun NotificationTitleLine(button: (@Composable (Modifier) -> Unit)?, content: @Composable () -> Unit) {
+    if (button == null) {
+        content()
+        return
+    }
+    val lineHeight = with(LocalDensity.current) { (LocalListAppearance.current.fontSize * 1.5f).sp.toDp() }
+    val buttonWidth = lineHeight.coerceAtLeast(28.dp)
+    Box(Modifier.fillMaxWidth()) {
+        Box(Modifier.padding(end = buttonWidth)) { content() }
+        // Measure the title first so the button cannot increase the height of its line.
+        Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopEnd) {
+            button(Modifier.size(width = buttonWidth, height = lineHeight))
         }
     }
 }

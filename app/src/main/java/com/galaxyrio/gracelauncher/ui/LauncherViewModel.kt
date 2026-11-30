@@ -569,6 +569,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     if (previous.isLoadingSettings || previous.settings.mediaPlayer != snapshot.settings.mediaPlayer) {
                         mediaRepository.setEnabled(snapshot.settings.mediaPlayer)
                     }
+                    if (snapshot.settings.mediaAlwaysVisible && !previous.settings.mediaAlwaysVisible) {
+                        mediaRepository.restoreDismissedSessions()
+                    }
                     if (previous.isLoadingSettings || previous.settings.enabledIconPackPackages != snapshot.settings.enabledIconPackPackages ||
                         previous.settings.iconDesign != snapshot.settings.iconDesign ||
                         previous.settings.darkMode != snapshot.settings.darkMode ||
@@ -1364,8 +1367,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun controlMedia(sessionId: String, command: MediaCommand): Boolean = mediaRepository.command(sessionId, command)
     fun dismissMedia(sessionId: String, revision: Long): Boolean {
-        // Recheck live playback after the exit animation, not only the gesture's starting state.
-        if (_uiState.value.settings.mediaKeepWhilePlaying && mediaRepository.state.value.nowPlaying?.playing == true) return false
+        // The settings or playback state may change while the dismissal animates.
+        val settings = _uiState.value.settings
+        if (settings.mediaAlwaysVisible) return false
+        if (settings.mediaKeepWhilePlaying && mediaRepository.state.value.nowPlaying?.playing == true) return false
         return mediaRepository.dismiss(sessionId, revision)
     }
     fun dismissNotification(key: String, revision: Long): Boolean = appNotifications.dismiss(key, revision)

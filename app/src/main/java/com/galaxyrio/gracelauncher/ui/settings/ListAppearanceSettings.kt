@@ -7,6 +7,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -84,7 +85,6 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
     SettingsPreviewScaffold(uiState, stringResource(R.string.settings_favorites_app_list), "list_appearance",
         { if (colorPage != null) closeColor() else onBack() }) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
-            val notifications = settings.shortcutsFolders
             val previewMaxHeight = (maxHeight - LocalSettingsBottomInset.current).coerceAtLeast(0.dp) * .45f
             Column(Modifier.fillMaxSize()) {
                 ListAppearancePreview(uiState, draft, iconSize,
@@ -111,37 +111,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                                 .testTag("list_notification_controls"), state = notificationControlsState,
                                 contentPadding = PaddingValues(bottom = 96.dp + LocalSettingsBottomInset.current),
                                 verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-                                item("single_line") {
-                                    SettingsToggleItem(stringResource(R.string.popup_single_line_previews),
-                                        stringResource(R.string.popup_single_line_previews_summary),
-                                        notifications.singleLineNotificationPreviews, 0, 4, "popup_single_line_previews",
-                                        enabled = notifications.enabled) { value ->
-                                        actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(singleLineNotificationPreviews = value)) }
-                                    }
-                                }
-                                item("multiple_apps") {
-                                    SettingsToggleItem(stringResource(R.string.popup_multiple_app_previews),
-                                        stringResource(R.string.popup_multiple_app_previews_summary),
-                                        notifications.multipleAppNotificationPreviews, 1, 4, "popup_multiple_app_previews",
-                                        enabled = notifications.enabled) { value ->
-                                        actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(multipleAppNotificationPreviews = value)) }
-                                    }
-                                }
-                                item("reduce_repeated_senders") {
-                                    SettingsToggleItem(stringResource(R.string.notification_reduce_repeated_senders), null,
-                                        notifications.reduceRepeatedSenders, 2, 4, "notification_reduce_repeated_senders",
-                                        enabled = notifications.enabled) { value ->
-                                        actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(reduceRepeatedSenders = value)) }
-                                    }
-                                }
-                                item("wider_details") {
-                                    SettingsToggleItem(stringResource(R.string.notification_wider_details),
-                                        stringResource(R.string.notification_wider_details_summary),
-                                        notifications.widerNotificationDetails, 3, 4, "notification_wider_details",
-                                        enabled = notifications.enabled) { value ->
-                                        actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(widerNotificationDetails = value)) }
-                                    }
-                                }
+                                notificationAppearanceControls(settings.shortcutsFolders, actions)
                             }
                         } else LazyColumn(Modifier.fillMaxSize().clip(controlsShape)
                             .testTag("list_appearance_controls"), state = controlsState,
@@ -238,6 +208,38 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
         }
     }
     ListAppearancePreviewPopup(uiState, draft, iconSize, previewState)
+}
+
+private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFoldersSettings, actions: LauncherActions) {
+    fun toggle(index: Int, tag: String, title: Int, checked: Boolean, summary: Int? = null, enabled: Boolean = true,
+        change: ShortcutsFoldersSettings.(Boolean) -> ShortcutsFoldersSettings) {
+        item(tag) {
+            SettingsToggleItem(stringResource(title), summary?.let { stringResource(it) }, checked, index, 8, tag,
+                enabled = settings.enabled && enabled) { value ->
+                actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.change(value)) }
+            }
+        }
+    }
+    toggle(0, "popup_single_line_previews", R.string.popup_single_line_previews, settings.singleLineNotificationPreviews,
+        R.string.popup_single_line_previews_summary) { copy(singleLineNotificationPreviews = it) }
+    toggle(1, "popup_multiple_app_previews", R.string.popup_multiple_app_previews, settings.multipleAppNotificationPreviews,
+        R.string.popup_multiple_app_previews_summary) { copy(multipleAppNotificationPreviews = it) }
+    toggle(2, "notification_reduce_repeated_senders", R.string.notification_reduce_repeated_senders, settings.reduceRepeatedSenders) {
+        copy(reduceRepeatedSenders = it)
+    }
+    toggle(3, "notification_center_icons", R.string.notification_center_icons, settings.centerNotificationIcons) {
+        copy(centerNotificationIcons = it)
+    }
+    toggle(4, "notification_absolute_time", R.string.notification_absolute_time, settings.showAbsoluteNotificationTime) {
+        copy(showAbsoluteNotificationTime = it)
+    }
+    toggle(5, "notification_show_popup_button", R.string.notification_show_popup_button, settings.showNotificationPopupButton) {
+        copy(showNotificationPopupButton = it)
+    }
+    toggle(6, "notification_compact_arrow", R.string.notification_compact_arrow, settings.compactNotificationArrow,
+        R.string.notification_compact_arrow_summary, enabled = settings.showNotificationPopupButton) { copy(compactNotificationArrow = it) }
+    toggle(7, "notification_wider_details", R.string.notification_wider_details, settings.widerNotificationDetails,
+        R.string.notification_wider_details_summary) { copy(widerNotificationDetails = it) }
 }
 
 @Composable

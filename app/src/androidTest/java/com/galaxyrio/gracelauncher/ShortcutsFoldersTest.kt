@@ -162,6 +162,36 @@ class ShortcutsFoldersTest {
         compose.onNodeWithTag("popup_multiple_app_previews").assertIsOn()
     }
 
+    @Test fun desktopAppearanceTogglesUpdateThePreviewAndPreserveCompactArrowPreference() {
+        var state by mutableStateOf(LauncherUiState())
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherSettingsScreen(state, LauncherActions(updateSettings = { change -> state = state.copy(settings = change(state.settings)) }),
+                    onBack = {}, initialPage = "ListAppearance")
+            }
+        }
+        compose.onNodeWithTag("list_appearance_tab:Notification").performClick()
+        fun toggle(tag: String): SemanticsNodeInteraction {
+            compose.onNodeWithTag("list_notification_controls").performScrollToNode(hasTestTag(tag))
+            return compose.onNodeWithTag(tag)
+        }
+        val arrow = compose.onNodeWithTag("notification_arrow:app:list.preview.notifications/Sample", true)
+        arrow.assertExists()
+        toggle("notification_center_icons").assertIsOn().performClick()
+        toggle("notification_absolute_time").assertIsOff().performClick()
+        toggle("notification_compact_arrow").assertIsOff().performClick()
+        toggle("notification_show_popup_button").assertIsOn().performClick()
+        arrow.assertDoesNotExist()
+        toggle("notification_compact_arrow").assertIsNotEnabled()
+        toggle("notification_show_popup_button").performClick()
+        toggle("notification_compact_arrow").assertIsOn().assertIsEnabled()
+        arrow.assertExists()
+        compose.runOnIdle {
+            assertFalse(state.settings.shortcutsFolders.centerNotificationIcons)
+            assertTrue(state.settings.shortcutsFolders.showAbsoluteNotificationTime)
+        }
+    }
+
     @Test fun masterSwitchDisablesAppPopupButDoesNotHideOrDisableFolders() {
         compose.setContent {
             GraceLauncherTheme(dynamicColor = false) {

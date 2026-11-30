@@ -9,11 +9,15 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -24,6 +28,7 @@ import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherScreen
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.LauncherAppRow
+import com.galaxyrio.gracelauncher.ui.components.FolderRow
 import com.galaxyrio.gracelauncher.ui.components.LocalPopupGestureSettings
 import com.galaxyrio.gracelauncher.ui.theme.GraceLauncherTheme
 import java.io.File
@@ -279,6 +284,76 @@ class AppNotificationUiTest {
         assertEquals(1, bodyLayout().lineCount)
         compose.onNodeWithText(second.title, useUnmergedTree = true).assertIsDisplayed()
         compose.onAllNodesWithTag("notification_arrow:app:${app.key}").assertCountEquals(1)
+    }
+
+    @Test fun desktopNotificationAlignmentTimeAndArrowUseTheAvailableWidth() {
+        var settings by mutableStateOf(ShortcutsFoldersSettings())
+        var openedFrom: Rect? = null
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalPopupGestureSettings provides settings) {
+                    LauncherAppRow(app, {}, {}, Modifier.width(300.dp), onSwipeRight = { openedFrom = it },
+                        notifications = listOf(message))
+                }
+            }
+        }
+        val icon = compose.onNodeWithTag("app:${app.key}:icon", true)
+        val title = compose.onNodeWithTag("app:${app.key}:label", true)
+        val body = compose.onNodeWithTag("notification_preview:${message.key}:body", true)
+        val arrow = compose.onNodeWithTag("notification_arrow:app:${app.key}")
+        fun SemanticsNodeInteraction.bounds() = fetchSemanticsNode().boundsInWindow
+        val regularBody = body.bounds()
+        val regularArrow = arrow.bounds()
+        assertTrue(icon.bounds().top > title.bounds().top)
+        title.assertTextEquals("${app.label} · ${context.getString(R.string.notification_now)}")
+
+        compose.runOnIdle { settings = settings.copy(centerNotificationIcons = false, showAbsoluteNotificationTime = true) }
+        assertEquals(title.bounds().top, icon.bounds().top, 1f)
+        val clockText = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(message.postedAt))
+        val titleText = title.fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+        fun String.normalizedSpaces() = replace('\u202f', ' ').replace('\u00a0', ' ')
+        assertEquals("${app.label} · $clockText".normalizedSpaces(), titleText.normalizedSpaces())
+
+        compose.runOnIdle { settings = settings.copy(compactNotificationArrow = true) }
+        assertTrue(arrow.bounds().height < regularArrow.height)
+        assertTrue(arrow.bounds().bottom <= title.bounds().bottom + 1f)
+        val compactBody = body.bounds()
+        assertTrue(compactBody.width > regularBody.width)
+        assertEquals(arrow.bounds().right, compactBody.right, 1f)
+        arrow.performClick()
+        assertEquals(icon.bounds(), openedFrom)
+
+        compose.runOnIdle { settings = settings.copy(showNotificationPopupButton = false, compactNotificationArrow = false) }
+        arrow.assertDoesNotExist()
+        assertEquals(compactBody.width, body.bounds().width, 1f)
+    }
+
+    @Test fun compactFolderArrowUsesFirstVisibleNotificationLineWithNamesHiddenInRtl() {
+        val folder = LauncherFolder("mail", "Mail", listOf(app.key), FolderPlacement.Favorites)
+        var notice by mutableStateOf(message)
+        var opens = 0
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl,
+                    LocalPopupGestureSettings provides ShortcutsFoldersSettings(compactNotificationArrow = true)) {
+                    FolderRow(folder, { opens++ }, null, Modifier.width(300.dp), showLabel = false, notifications = listOf(notice))
+                }
+            }
+        }
+        val arrow = compose.onNodeWithTag("notification_arrow:${folder.key}")
+        val title = compose.onNodeWithText(message.title, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val headerButton = arrow.fetchSemanticsNode().boundsInRoot
+        assertTrue(headerButton.right <= title.left)
+        assertEquals(title.top, headerButton.top, 1f)
+
+        compose.runOnIdle { notice = message.copy(title = "", originalTitle = "") }
+        val body = compose.onNodeWithTag("notification_preview:${message.key}:body", true).fetchSemanticsNode().boundsInRoot
+        val bodyButton = arrow.fetchSemanticsNode().boundsInRoot
+        assertTrue(bodyButton.right <= body.left)
+        assertEquals(body.top, bodyButton.top, 1f)
+        arrow.performClick()
+        compose.runOnIdle { assertEquals(1, opens) }
     }
 
     private fun screenshot(name: String) {

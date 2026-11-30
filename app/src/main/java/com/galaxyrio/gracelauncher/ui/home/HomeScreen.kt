@@ -174,12 +174,8 @@ fun HomeScreen(
     val categoryIcons = uiState.appCategories.associate { it.key to it.icon }
     val entriesByKey = entries.associateBy { it.key }
     val favoriteFolders = (uiState.folders + uiState.favoriteFolders).associateBy { it.id }
-    var idleMediaDismissed by rememberSaveable(uiState.settings.mediaAlwaysVisible, uiState.settings.mediaPlayer) { mutableStateOf(false) }
-    LaunchedEffect(uiState.homeMedia?.sessionId, uiState.homeMedia?.revision) {
-        if (uiState.homeMedia != null) idleMediaDismissed = false
-    }
     val media = uiState.homeMedia ?: if (uiState.settings.mediaPlayer && uiState.settings.mediaAlwaysVisible &&
-        !idleMediaDismissed && !uiState.isLoadingSettings && !uiState.settingsLoadFailed) NowPlaying(
+        !uiState.isLoadingSettings && !uiState.settingsLoadFailed) NowPlaying(
         sessionId = IdleMediaSessionId, playerName = stringResource(R.string.settings_media_player),
         title = stringResource(R.string.media_idle_title), artist = stringResource(R.string.media_idle_summary),
         playing = false, canToggle = true, canPrevious = false, canNext = false,
@@ -421,10 +417,7 @@ fun HomeScreen(
                                 keepWhilePlaying = uiState.settings.mediaKeepWhilePlaying,
                                 dismissResistance = uiState.settings.dismissResistance,
                                 dismissThresholdDp = uiState.settings.dismissThresholdDp,
-                                onDismiss = { id, revision ->
-                                    if (id == IdleMediaSessionId) { idleMediaDismissed = true; true }
-                                    else onDismissMedia(id, revision).also { if (it) idleMediaDismissed = true }
-                                })
+                                onDismiss = if (uiState.settings.mediaAlwaysVisible) null else onDismissMedia)
                         }
                         widget != null -> PopupWidgetItem(widget, selected = selectedWidget == entry.key,
                             enabled = inputEnabled, editable = !homeLayout.editingLocked, haptics = uiState.settings.allowHapticFeedback,
