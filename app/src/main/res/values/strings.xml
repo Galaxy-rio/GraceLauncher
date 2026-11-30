@@ -831,11 +831,12 @@
     <string name="search_hidden_apps">Search hidden apps</string>
     <string name="search_hidden_apps_summary">Include apps hidden from the app list</string>
     <string name="search_shortcuts">Shortcut search</string>
-    <string name="search_shortcuts_summary">Show app shortcuts, like New incognito tab, in search results</string>
+    <string name="search_shortcuts_summary">Show system app shortcuts, like New incognito tab, in search results. Custom shortcuts you saved are always searchable.</string>
     <string name="search_custom_shortcuts">Custom shortcuts</string>
     <string name="search_custom_shortcuts_empty">None yet</string>
     <string name="search_custom_shortcuts_count">%1$d saved</string>
     <string name="search_custom_shortcut_add">Add shortcut</string>
+    <string name="search_custom_shortcut_duplicate">A shortcut with that name and target already exists</string>
     <string name="search_custom_shortcut_delete">Delete shortcut</string>
     <string name="search_custom_shortcut_name">Name</string>
     <string name="search_custom_shortcut_target_app">Open an app</string>

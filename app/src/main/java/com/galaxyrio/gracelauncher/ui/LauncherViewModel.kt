@@ -105,6 +105,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
@@ -1331,6 +1332,41 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun cachedShortcuts(app: LauncherApp): ShortcutResult? {
         val source = shortcutRepository.peek(app) ?: return null
         return styledShortcuts[app.key]?.takeIf { it.inputs == shortcutAppearanceInputs(app, source) }?.result ?: source
+    }
+
+    /**
+     * Search's shortcut index, owned by the ViewModel so it survives a search
+     * session: closing search disposes the search screen, but this map stays
+     * loaded and is reused on the next open. Owners whose repository cache
+     * was invalidated (package or shortcut change) re-query on the next
+     * [ensureSearchShortcuts] call; unchanged owners are not re-queried.
+     */
+    private val searchShortcutAppsFlow = MutableStateFlow<Map<String, List<LauncherApp>>>(emptyMap())
+    val searchShortcutApps: StateFlow<Map<String, List<LauncherApp>>> = searchShortcutAppsFlow.asStateFlow()
+    private var searchShortcutJob: Job? = null
+
+    fun ensureSearchShortcuts(owners: List<LauncherApp>) {
+        searchShortcutJob?.takeIf { it.isActive }?.let { return }
+        searchShortcutJob = viewModelScope.launch {
+            val ownerKeys = owners.map { it.key }.toSet()
+            if (searchShortcutAppsFlow.value.keys.any { it !in ownerKeys }) {
+                searchShortcutAppsFlow.update { it.filterKeys { key -> key in ownerKeys } }
+            }
+            owners.forEach { owner ->
+                launch {
+                    val warm = cachedShortcuts(owner)?.asApps(owner).orEmpty()
+                    if (warm.isNotEmpty()) {
+                        searchShortcutAppsFlow.update { it + (owner.key to warm) }
+                        return@launch
+                    }
+                    // No warm result: the repository cache answers from its
+                    // own 30-second cache when it can, and queries only then.
+                    val loaded = runCatching { loadShortcuts(owner) }.getOrNull()?.asApps(owner).orEmpty()
+                    if (loaded.isNotEmpty()) searchShortcutAppsFlow.update { it + (owner.key to loaded) }
+                    else searchShortcutAppsFlow.update { it - owner.key }
+                }
+            }
+        }
     }
 
     fun prepareShortcuts(app: LauncherApp) {

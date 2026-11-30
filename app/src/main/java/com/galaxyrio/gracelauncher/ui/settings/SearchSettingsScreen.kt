@@ -140,7 +140,13 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
         CustomShortcutsDialog(
             shortcuts = settings.customShortcuts,
             apps = uiState.allApps.filter { it.folderId == null && it.shortcut == null }.sortedWith(LauncherAppOrder),
-            onAdd = { shortcut -> update { it.copy(customShortcuts = it.customShortcuts + shortcut) } },
+            onAdd = { shortcut ->
+                update { settings ->
+                    // Same name and target twice is one entry, not two rows.
+                    if (settings.customShortcuts.any { it.sameEntryAs(shortcut) }) settings
+                    else settings.copy(customShortcuts = settings.customShortcuts + shortcut)
+                }
+            },
             onDelete = { shortcut -> update { it.copy(customShortcuts = it.customShortcuts - shortcut) } },
             onDismiss = { customDialog = false },
         )
@@ -236,10 +242,16 @@ private fun CustomShortcutsDialog(
         }.getOrDefault(false)
     }
     val canSave = canEdit && name.isNotBlank() && if (targetKind == "app") chosenApp != null else urlValid
+    val context = LocalContext.current
     fun save() {
         if (!canSave) return
-        if (targetKind == "app") onAdd(CustomShortcut.forApp(name, chosenApp!!.key))
-        else onAdd(CustomShortcut.forUrl(name, url))
+        val candidate = if (targetKind == "app") CustomShortcut.forApp(name, chosenApp!!.key)
+        else CustomShortcut.forUrl(name, url)
+        if (shortcuts.any { it.sameEntryAs(candidate) }) {
+            Toast.makeText(context, R.string.search_custom_shortcut_duplicate, Toast.LENGTH_SHORT).show()
+            return
+        }
+        onAdd(candidate)
         name = ""
         chosenAppKey = null
         url = ""
