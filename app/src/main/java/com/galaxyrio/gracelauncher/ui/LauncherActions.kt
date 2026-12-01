@@ -95,6 +95,10 @@ data class LauncherActions(
     val shortcuts: suspend (LauncherApp) -> ShortcutResult = { ShortcutResult(ShortcutStatus.DefaultLauncherRequired) },
     val cachedShortcuts: (LauncherApp) -> ShortcutResult? = { null },
     val prepareShortcuts: (LauncherApp) -> Unit = {},
+    /** Search's shortcut index, owned by the ViewModel so it survives closing search. */
+    val searchShortcutApps: kotlinx.coroutines.flow.StateFlow<Map<String, List<LauncherApp>>> =
+        kotlinx.coroutines.flow.MutableStateFlow(emptyMap()),
+    val ensureSearchShortcuts: (List<LauncherApp>) -> Unit = {},
     val reorderFavorites: (List<String>) -> Unit = {},
     val toggleFavorite: (LauncherApp) -> Unit = {},
     val launchAppAt: ((LauncherApp, Rect) -> Unit)? = null,

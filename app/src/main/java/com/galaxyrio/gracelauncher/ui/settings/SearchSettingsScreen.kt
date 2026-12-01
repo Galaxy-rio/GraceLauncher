@@ -31,6 +31,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.galaxyrio.gracelauncher.R
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import com.galaxyrio.gracelauncher.data.CustomShortcut
+import com.galaxyrio.gracelauncher.data.LauncherApp
+import com.galaxyrio.gracelauncher.data.LauncherAppOrder
 import com.galaxyrio.gracelauncher.data.SearchContacts
 import com.galaxyrio.gracelauncher.data.SearchEngine
 import com.galaxyrio.gracelauncher.data.SearchSettings
@@ -46,6 +53,7 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
     var hasAccess by remember { mutableStateOf(contacts.hasAccess()) }
     var permissionRequested by rememberSaveable { mutableStateOf(false) }
     var engineDialog by rememberSaveable { mutableStateOf<String?>(null) }
+    var customDialog by rememberSaveable { mutableStateOf(false) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle, contacts) {
         val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_RESUME) hasAccess = contacts.hasAccess() }
@@ -71,11 +79,11 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
             }
             item {
                 SettingsToggleItem(stringResource(R.string.search_suggestions), stringResource(R.string.search_suggestions_summary),
-                    settings.suggestions, 0, 6, "search_suggestions", enabled = settings.enabled) { value -> update { it.copy(suggestions = value) } }
+                    settings.suggestions, 0, 8, "search_suggestions", enabled = settings.enabled) { value -> update { it.copy(suggestions = value) } }
             }
             item {
                 SettingsToggleItem(stringResource(R.string.search_contacts), stringResource(R.string.search_contacts_summary),
-                    settings.contacts && hasAccess, 1, 6, "search_contacts", enabled = settings.enabled) { value ->
+                    settings.contacts && hasAccess, 1, 8, "search_contacts", enabled = settings.enabled) { value ->
                     if (!value || contacts.hasAccess()) update { it.copy(contacts = value) }
                     else if (permissionRequested && (context as? Activity)?.let {
                         ActivityCompat.shouldShowRequestPermissionRationale(it, Manifest.permission.READ_CONTACTS)
@@ -93,14 +101,14 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
             }
             item {
                 SettingsToggleItem(stringResource(R.string.search_fuzzy), stringResource(R.string.search_fuzzy_summary),
-                    settings.fuzzy, 3, 6, "search_fuzzy", enabled = settings.enabled) { value -> update { it.copy(fuzzy = value) } }
+                    settings.fuzzy, 3, 8, "search_fuzzy", enabled = settings.enabled) { value -> update { it.copy(fuzzy = value) } }
             }
             item {
                 val title = stringResource(R.string.search_internet_setting)
                 val engineLabel = if (settings.engine == SearchEngine.Custom && settings.customEngineName.isNotBlank()) {
                     settings.customEngineName
                 } else settings.engine.label()
-                SettingsActionItem(title, engineLabel, 4, 6, "search_internet", enabled = settings.enabled,
+                SettingsActionItem(title, engineLabel, 4, 8, "search_internet", enabled = settings.enabled,
                     onClick = { engineDialog = "select" },
                     trailing = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -114,9 +122,34 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
             }
             item {
                 SettingsToggleItem(stringResource(R.string.search_hidden_apps), stringResource(R.string.search_hidden_apps_summary),
-                    settings.hiddenApps, 5, 6, "search_hidden_apps", enabled = settings.enabled) { value -> update { it.copy(hiddenApps = value) } }
+                    settings.hiddenApps, 5, 8, "search_hidden_apps", enabled = settings.enabled) { value -> update { it.copy(hiddenApps = value) } }
+            }
+            item {
+                SettingsToggleItem(stringResource(R.string.search_shortcuts), stringResource(R.string.search_shortcuts_summary),
+                    settings.shortcuts, 6, 8, "search_shortcuts", enabled = settings.enabled) { value -> update { it.copy(shortcuts = value) } }
+            }
+            item {
+                val summary = if (settings.customShortcuts.isEmpty()) stringResource(R.string.search_custom_shortcuts_empty)
+                    else stringResource(R.string.search_custom_shortcuts_count, settings.customShortcuts.size)
+                SettingsActionItem(stringResource(R.string.search_custom_shortcuts), summary,
+                    7, 8, "search_custom_shortcuts", enabled = settings.enabled, onClick = { customDialog = true })
             }
         }
+    }
+    if (customDialog) {
+        CustomShortcutsDialog(
+            shortcuts = settings.customShortcuts,
+            apps = uiState.allApps.filter { it.folderId == null && it.shortcut == null }.sortedWith(LauncherAppOrder),
+            onAdd = { shortcut ->
+                update { settings ->
+                    // Same name and target twice is one entry, not two rows.
+                    if (settings.customShortcuts.any { it.sameEntryAs(shortcut) }) settings
+                    else settings.copy(customShortcuts = settings.customShortcuts + shortcut)
+                }
+            },
+            onDelete = { shortcut -> update { it.copy(customShortcuts = it.customShortcuts - shortcut) } },
+            onDismiss = { customDialog = false },
+        )
     }
     when (engineDialog) {
         "select" -> SettingsSelectionDialog(
@@ -185,4 +218,116 @@ private fun CustomSearchEngineDialog(settings: SearchSettings, onSave: (String, 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
     )
+}
+
+@Composable
+private fun CustomShortcutsDialog(
+    shortcuts: List<CustomShortcut>,
+    apps: List<LauncherApp>,
+    onAdd: (CustomShortcut) -> Unit,
+    onDelete: (CustomShortcut) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var targetKind by rememberSaveable { mutableStateOf("app") }
+    var chosenAppKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var url by rememberSaveable { mutableStateOf("") }
+    var pickApp by rememberSaveable { mutableStateOf(false) }
+    val canEdit = LocalSettingsStorageState.current.canEdit
+    val chosenApp = apps.firstOrNull { it.key == chosenAppKey }
+    val urlValid = remember(url) {
+        runCatching {
+            val uri = Uri.parse(url.trim())
+            (uri.scheme == "http" || uri.scheme == "https") && !uri.host.isNullOrBlank()
+        }.getOrDefault(false)
+    }
+    val canSave = canEdit && name.isNotBlank() && if (targetKind == "app") chosenApp != null else urlValid
+    val context = LocalContext.current
+    fun save() {
+        if (!canSave) return
+        val candidate = if (targetKind == "app") CustomShortcut.forApp(name, chosenApp!!.key)
+        else CustomShortcut.forUrl(name, url)
+        if (shortcuts.any { it.sameEntryAs(candidate) }) {
+            Toast.makeText(context, R.string.search_custom_shortcut_duplicate, Toast.LENGTH_SHORT).show()
+            return
+        }
+        onAdd(candidate)
+        name = ""
+        chosenAppKey = null
+        url = ""
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.search_custom_shortcuts)) },
+        text = {
+            Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (shortcuts.isEmpty()) {
+                    Text(stringResource(R.string.search_custom_shortcuts_empty), style = MaterialTheme.typography.bodyMedium)
+                }
+                shortcuts.forEach { shortcut ->
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(shortcut.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                if (shortcut.isApp) apps.firstOrNull { it.key == shortcut.appKey }?.label ?: shortcut.target
+                                else shortcut.url ?: shortcut.target,
+                                style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        IconButton(onClick = { onDelete(shortcut) }, enabled = canEdit, modifier = Modifier.testTag("search_custom_shortcut_delete")) {
+                            Icon(painterResource(R.drawable.ms_delete), stringResource(R.string.search_custom_shortcut_delete))
+                        }
+                    }
+                }
+                HorizontalDivider()
+                Text(stringResource(R.string.search_custom_shortcut_add), style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(name, onValueChange = { name = it.take(80) }, enabled = canEdit, singleLine = true,
+                    label = { Text(stringResource(R.string.search_custom_shortcut_name)) },
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    modifier = Modifier.fillMaxWidth().testTag("search_custom_shortcut_name"))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.selectable(selected = targetKind == "app", onClick = { targetKind = "app" }, role = Role.RadioButton)
+                        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = targetKind == "app", onClick = null)
+                        Text(stringResource(R.string.search_custom_shortcut_target_app), Modifier.padding(start = 8.dp))
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    Row(Modifier.selectable(selected = targetKind == "url", onClick = { targetKind = "url" }, role = Role.RadioButton)
+                        .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(selected = targetKind == "url", onClick = null)
+                        Text(stringResource(R.string.search_custom_shortcut_target_url), Modifier.padding(start = 8.dp))
+                    }
+                }
+                if (targetKind == "app") {
+                    OutlinedButton(onClick = { pickApp = true }, enabled = canEdit, modifier = Modifier.fillMaxWidth().testTag("search_custom_shortcut_choose_app")) {
+                        Text(chosenApp?.label ?: stringResource(R.string.search_custom_shortcut_choose_app))
+                    }
+                } else {
+                    OutlinedTextField(url, onValueChange = { url = it.take(2048) }, enabled = canEdit, singleLine = true,
+                        label = { Text(stringResource(R.string.search_custom_shortcut_url)) },
+                        placeholder = { Text("https://example.com") },
+                        supportingText = { Text(stringResource(if (url.isNotBlank() && !urlValid) R.string.search_custom_shortcut_url_error else R.string.search_custom_shortcut_url_hint)) },
+                        isError = url.isNotBlank() && !urlValid,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { save() }),
+                        modifier = Modifier.fillMaxWidth().testTag("search_custom_shortcut_url"))
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = ::save, enabled = canSave, modifier = Modifier.testTag("search_custom_shortcut_save")) {
+                Text(stringResource(R.string.search_custom_shortcut_add))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.settings_cancel)) } },
+    )
+    if (pickApp) {
+        SettingsSelectionDialog(
+            title = stringResource(R.string.search_custom_shortcut_choose_app), items = apps,
+            selectedItem = chosenApp, tag = "search_custom_shortcut_app", itemKey = { it.key },
+            itemLabel = { it.label },
+            onSelect = { chosenAppKey = it.key; pickApp = false },
+            onDismiss = { pickApp = false },
+        )
+    }
 }
