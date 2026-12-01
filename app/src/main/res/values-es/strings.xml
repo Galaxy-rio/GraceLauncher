@@ -40,7 +40,7 @@
     <string name="shortcuts_title">Atajos</string>
     <string name="shortcuts_search">Buscar atajos</string>
     <string name="shortcuts_load_partial">No se pudieron cargar algunos accesos directos</string>
-    <string name="settings_gestures">Gestos</string>
+    <string name="settings_gestures">Gesto</string>
     <string name="home_gestures_enable">Habilitar gestos</string>
     <string name="home_gesture_double_tap">Doble toque en espacio vacío</string>
     <string name="work_profile_title">Perfil de trabajo</string>
@@ -209,7 +209,7 @@
     <string name="settings_themes">Apariencia</string>
     <string name="settings_themes_summary">Colores, apariencia y personalización</string>
     <string name="settings_advanced">Avanzado</string>
-    <string name="settings_lab">Lab</string>
+    <string name="settings_lab">Laboratorio</string>
     <string name="lab_animation">Animación</string>
     <string name="lab_swipe_sensitivity">Sensibilidad de deslizamiento</string>
     <string name="lab_swipe_sensitivity_summary" formatted="false">Los valores más altos facilitan la activación de los deslizamientos en la pantalla de inicio y del gesto de deslizar hacia abajo para cerrar la búsqueda. El 100 % mantiene los umbrales predeterminados de distancia y velocidad.</string>
@@ -574,7 +574,7 @@
     <string name="list_color_default">Seguir el color de texto predeterminado</string>
     <string name="list_show_names">Mostrar nombre de aplicaciones</string>
     <string name="list_left_alphabet">Utilizar desde la izquierda</string>
-    <string name="search_settings_summary">Aplicaciones, contactos y sugerencias</string>
+    <string name="search_settings_summary">Aplicaciones, contactos, accesos directos y sugerencias</string>
     <string name="settings_wallpaper_dim_color">Color de superposición</string>
     <string name="settings_wallpaper_dim_color_auto">Tinte primario automático</string>
     <string name="icon_designer_pebble_roundness">Redondez</string>
@@ -1267,4 +1267,19 @@
     <string name="notification_show_popup_button">Mostrar botón emergente</string>
     <string name="notification_compact_arrow">Usa una flecha compacta</string>
     <string name="notification_compact_arrow_summary">Coloca la flecha al final de la línea del título</string>
+    <string name="search_shortcuts">Buscar acceso directo</string>
+    <string name="search_shortcuts_summary">Muestra accesos directos a aplicaciones del sistema, como «Nueva pestaña de incógnito», en los resultados de búsqueda. Los accesos directos personalizados que hayas guardado siempre se pueden encontrar mediante búsquedas.</string>
+    <string name="search_custom_shortcuts">Accesos directos personalizados</string>
+    <string name="search_custom_shortcuts_empty">Todavía ninguno</string>
+    <string name="search_custom_shortcuts_count">%1$d guardados</string>
+    <string name="search_custom_shortcut_add">Añadir acceso directo</string>
+    <string name="search_custom_shortcut_duplicate">Ya existe un acceso directo con ese nombre y destino</string>
+    <string name="search_custom_shortcut_delete">Borrar acceso directo</string>
+    <string name="search_custom_shortcut_name">Nombre</string>
+    <string name="search_custom_shortcut_target_app">Abrir una aplicación</string>
+    <string name="search_custom_shortcut_target_url">Abrir un enlace web</string>
+    <string name="search_custom_shortcut_choose_app">Escoger aplicación</string>
+    <string name="search_custom_shortcut_url">Enlace web</string>
+    <string name="search_custom_shortcut_url_hint">Se abre en tu navegador predeterminado.</string>
+    <string name="search_custom_shortcut_url_error">Introduce un enlace http:// o https:// válido.</string>
 </resources>
