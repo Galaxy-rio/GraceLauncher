@@ -1268,4 +1268,7 @@
     <string name="search_custom_shortcut_url">Ligazón web</string>
     <string name="search_custom_shortcut_url_hint">Ábrese no teu navegador predeterminado.</string>
     <string name="search_custom_shortcut_url_error">Introduce unha ligazón http:// ou https:// válida.</string>
+    <string name="remove_shortcut">Eliminar atallo</string>
+    <string name="remove_shortcut_confirmation">Eliminar «%1$s» de todas as partes no Lanzador Grace?</string>
+    <string name="remove_shortcut_failed">Non foi posible eliminar o atallo. Asegúrate de que Grace sexa o teu lanzador predeterminado e de que o perfil estea desbloqueado; despois, téntao de novo.</string>
 </resources>
