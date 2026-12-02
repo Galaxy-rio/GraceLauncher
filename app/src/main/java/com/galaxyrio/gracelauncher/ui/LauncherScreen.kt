@@ -603,6 +603,7 @@ fun LauncherRoute(
         prepareShortcuts = viewModel::prepareShortcuts,
         searchShortcutApps = viewModel.searchShortcutApps,
         ensureSearchShortcuts = viewModel::ensureSearchShortcuts,
+        pauseSearchShortcuts = viewModel::pauseSearchShortcuts,
         reorderFavorites = viewModel::reorderFavorites,
         toggleFavorite = { viewModel.toggleFavorite(it) },
         launchAppAt = { app, bounds -> launchApp(app, bounds) },

@@ -58,7 +58,10 @@ data class ShortcutResult(
     }
 }
 
-class ShortcutRepository(context: Context) : AutoCloseable {
+class ShortcutRepository(
+    context: Context,
+    private val onInvalidated: (String, UserHandle) -> Unit = { _, _ -> },
+) : AutoCloseable {
     private data class QueryKey(val packageName: String, val activity: String, val user: UserHandle,
         val userSerial: Long?, val isPrivateSpace: Boolean)
 
@@ -71,17 +74,21 @@ class ShortcutRepository(context: Context) : AutoCloseable {
         load = ::queryShortcuts,
     )
     private val callback = object : LauncherApps.Callback() {
-        override fun onPackageRemoved(packageName: String, user: UserHandle) = invalidate(packageName)
-        override fun onPackageAdded(packageName: String, user: UserHandle) = invalidate(packageName)
-        override fun onPackageChanged(packageName: String, user: UserHandle) = invalidate(packageName)
+        override fun onPackageRemoved(packageName: String, user: UserHandle) = invalidate(packageName, user)
+        override fun onPackageAdded(packageName: String, user: UserHandle) = invalidate(packageName, user)
+        override fun onPackageChanged(packageName: String, user: UserHandle) = invalidate(packageName, user)
         override fun onPackagesAvailable(packages: Array<out String>, user: UserHandle, replacing: Boolean) {
-            packages.forEach(::invalidate)
+            packages.forEach { invalidate(it, user) }
         }
         override fun onPackagesUnavailable(packages: Array<out String>, user: UserHandle, replacing: Boolean) {
-            packages.forEach(::invalidate)
+            packages.forEach { invalidate(it, user) }
         }
+        override fun onPackagesSuspended(packages: Array<out String>, user: UserHandle) =
+            packages.forEach { invalidate(it, user) }
+        override fun onPackagesUnsuspended(packages: Array<out String>, user: UserHandle) =
+            packages.forEach { invalidate(it, user) }
         override fun onShortcutsChanged(packageName: String, shortcuts: MutableList<ShortcutInfo>, user: UserHandle) {
-            invalidate(packageName)
+            invalidate(packageName, user)
         }
     }
     private val callbackRegistered = runCatching {
@@ -122,8 +129,9 @@ class ShortcutRepository(context: Context) : AutoCloseable {
     private fun LauncherApp.queryKey() = QueryKey(packageName, componentName.flattenToString(),
         user ?: this@ShortcutRepository.user, userSerial, isPrivateSpace)
 
-    private fun invalidate(packageName: String) {
-        cache.invalidate { it.packageName == packageName }
+    private fun invalidate(packageName: String, targetUser: UserHandle) {
+        cache.invalidate { it.packageName == packageName && it.user == targetUser }
+        onInvalidated(packageName, targetUser)
     }
 
     private suspend fun queryShortcuts(key: QueryKey): ShortcutResult {
@@ -178,7 +186,7 @@ class ShortcutRepository(context: Context) : AutoCloseable {
                 val next = (existing + entries.map { it.id }).distinct()
                 if (next.toSet() != existing.toSet()) {
                     launcherApps.pinShortcuts(pkg, next, targetUser)
-                    invalidate(pkg)
+                    invalidate(pkg, targetUser)
                 }
             }
         }

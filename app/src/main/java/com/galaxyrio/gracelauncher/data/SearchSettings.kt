@@ -29,8 +29,8 @@ data class SearchSettings(
     val customEngineName: String = "",
     val customEngineUrl: String = "",
 ) {
-    fun recordApp(key: String): SearchSettings {
-        val keys = (listOf(key) + recentAppKeys).distinct().take(20)
+    fun recordApp(key: String, activityKey: String = key): SearchSettings {
+        val keys = (listOf(activityKey) + recentAppKeys).distinct().take(20)
         val counts = appUseCounts + (key to ((appUseCounts[key] ?: 0) + 1))
         // Evict the lowest count, but never the app that was just launched:
         // with a plain take(100) a new app at the bottom of a full table was
@@ -43,6 +43,22 @@ data class SearchSettings(
             if (victim != null) counts - victim else counts
         } else counts
         return copy(recentAppKeys = keys, appUseCounts = trimmed)
+    }
+
+    internal fun recentApps(catalog: Map<String, LauncherApp>, visibleKeys: Set<String>): List<LauncherApp> {
+        val ownersByPackage by lazy(LazyThreadSafetyMode.NONE) {
+            catalog.keys.filter(::isAppKey).groupBy { it.substringBefore('/') }
+        }
+        return recentAppKeys.asSequence().mapNotNull { key ->
+            // Older history stored shortcut IDs. Use their activity when available.
+            // Otherwise only an unambiguous package in the same profile identifies the owner.
+            val ownerKey = catalog[key]?.activityKey ?: run {
+                val prefix = key.substringBefore('/')
+                if ("shortcut:" !in prefix) return@mapNotNull null
+                ownersByPackage[prefix.replace("shortcut:", "")]?.singleOrNull() ?: return@mapNotNull null
+            }
+            if (ownerKey in visibleKeys) catalog[ownerKey] else null
+        }.distinctBy { it.key }.take(5).toList()
     }
 
     fun encode(): String {

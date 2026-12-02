@@ -64,13 +64,15 @@ import com.galaxyrio.gracelauncher.ui.components.observeListGestures
 import com.galaxyrio.gracelauncher.ui.components.rememberLauncherListGestureConnection
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.effectiveDisplay
-import androidx.compose.runtime.collectAsState
 import kotlinx.coroutines.delay
 
 private sealed interface SearchResult {
     val key: String
     data class App(val app: LauncherApp) : SearchResult { override val key = "app:" + app.key }
-    data class Shortcut(val app: LauncherApp) : SearchResult { override val key = "shortcut:" + app.key }
+    data class Shortcut(val indexed: IndexedSearchShortcut, val ownerLabel: String) : SearchResult {
+        val app get() = indexed.app
+        override val key = "shortcut:" + app.key
+    }
     data class Custom(val shortcut: CustomShortcut) : SearchResult { override val key = "custom:" + shortcut.id }
     data class Contact(val contact: SearchContact) : SearchResult { override val key = "contact:" + contact.id }
     data object Internet : SearchResult { override val key = "search_internet_result" }
@@ -116,45 +118,29 @@ internal fun AppSearchScreen(
         value = emptyList()
         if (settings.enabled && settings.contacts && hasContactsAccess) contactsSource.observe().collect { value = it }
     }
-    val apps = remember(uiState.allApps, uiState.effectiveHiddenAppKeys, settings.hiddenApps) {
-        uiState.allApps.filter { it.folderId == null && (settings.hiddenApps || it.key !in uiState.effectiveHiddenAppKeys) }
+    val allApps = remember(
+        uiState.apps, uiState.privateContentVisible, uiState.settings.privateSpace,
+        uiState.privateApps, uiState.shortcutApps, uiState.shownShortcutKeys,
+    ) { uiState.allApps }
+    val apps = remember(allApps, uiState.effectiveHiddenAppKeys, settings.hiddenApps) {
+        allApps.filter { it.folderId == null && (settings.hiddenApps || it.key !in uiState.effectiveHiddenAppKeys) }
     }
     val names = rememberAppSearchNames(apps)
-    val allAppsByKey = remember(uiState.allApps) { uiState.allApps.associateBy { it.key } }
-    // Keys of apps visible to search right now; hidden apps are absent here
-    // exactly when the hidden-app filter is off.
+    val allAppsByKey = remember(allApps) { allApps.associateBy { it.key } }
     val appsByKeySet = remember(apps) { apps.map { it.key }.toSet() }
-    // Shortcut owners are real apps, including apps inside folders: their
-    // shortcuts stay searchable even though folder apps are not app results.
-    // The index itself lives in the ViewModel, so it survives closing search
-    // and is reused on the next open; owners whose repository cache was
-    // invalidated (package or shortcut change) re-query then.
-    val shortcutOwners = remember(uiState.allApps) { uiState.allApps.filter { it.shortcut == null } }
-    var shortcutsRequested by remember { mutableStateOf(false) }
-    LaunchedEffect(query) { if (query.isNotEmpty()) shortcutsRequested = true }
-    LaunchedEffect(shortcutsRequested, shortcutOwners, settings.enabled, settings.shortcuts) {
-        if (settings.enabled && settings.shortcuts && shortcutsRequested) actions.ensureSearchShortcuts(shortcutOwners)
+    val systemShortcuts = if (query.isNotEmpty() && settings.enabled && settings.shortcuts && uiState.hasShortcutAccess) {
+        val includePrivate = uiState.settings.privateSpace.exposesApps && uiState.privateSpace.accessible &&
+            !uiState.privateSpace.locked
+        val catalog = if (includePrivate) allApps else uiState.apps
+        indexedShortcuts(actions, catalog, allAppsByKey, includePrivate)
+    } else emptyList()
+    val customNames = remember(settings.customShortcuts) {
+        settings.customShortcuts.associate { it.id to SearchNames(it.name) }
     }
-    // Nothing is scanned on an empty query: the index only starts loading
-    // once a query has been typed, and results stream in as owners load.
-    val shortcutApps by actions.searchShortcutApps.collectAsState()
-    val flatShortcuts = remember(shortcutApps) { shortcutApps.values.flatten().distinctBy { it.key } }
-    // Shortcut names are built once per shortcut, not once per keystroke or
-    // per incremental load: only newly seen keys get a fresh SearchNames.
-    val shortcutNamesCache = remember { mutableMapOf<String, SearchNames>() }
-    val shortcutNames = remember(flatShortcuts) {
-        flatShortcuts.associate { it.key to shortcutNamesCache.getOrPut(it.key) { it.searchNames() } }
-    }
-    // Owner badge by profile and package, not package alone: personal and
-    // work profiles can share a package with different labels.
-    val ownersByProfilePackage = remember(shortcutOwners) {
-        shortcutOwners.associateBy { it.userSerial to it.packageName }
-    }
-    val results: List<SearchResult> = remember(apps, names, contacts, query, settings, hasContactsAccess, shortcutApps) {
+    val results: List<SearchResult> = remember(apps, allAppsByKey, names, contacts, query, settings, hasContactsAccess, systemShortcuts) {
         if (query.isEmpty()) {
             if (settings.suggestions) {
-                val byKey = apps.associateBy { it.key }
-                settings.recentAppKeys.mapNotNull(byKey::get).distinctBy { it.key }.take(5).map { SearchResult.App(it) }
+                settings.recentApps(allAppsByKey, appsByKeySet).map { SearchResult.App(it) }
             } else emptyList()
         } else {
             val term = SearchQuery(query, settings.fuzzy)
@@ -164,24 +150,14 @@ internal fun AppSearchScreen(
             }.sortedWith(compareBy<Pair<Int, LauncherApp>> { it.first }
                 .thenByDescending { settings.appUseCounts[it.second.key] ?: 0 }
                 .thenComparator { a, b -> LauncherAppOrder.compare(a.second, b.second) })
-            val matchedShortcuts = if (settings.shortcuts) {
-                // Deduplicate by the shortcut's own key (profile, package, id):
-                // the same shortcut can be reached through more than one owner
-                // app, and a shortcut already shown as an app must not appear twice.
-                val appKeys = matchedApps.map { it.second.key }.toSet()
-                // No label comparison: a shortcut legitimately named after its
-                // app is a real result, and labels can differ across profiles.
-                flatShortcuts.filter { it.key !in appKeys }.mapNotNull { item ->
-                    if (item.label.isBlank()) return@mapNotNull null
-                    val score = shortcutNames[item.key]?.score(term) ?: return@mapNotNull null
-                        // Launches are recorded under the full item key, so
-                        // ranking must read the same key, not the package name.
-                        Triple(score, settings.appUseCounts[item.key] ?: 0, item)
-                    }.sortedWith(compareBy<Triple<Int, Int, LauncherApp>> { it.first }
-                        .thenByDescending { it.second }
-                        .thenComparator { a, b -> LauncherAppOrder.compare(a.third, b.third) })
-                    .take(10).map { SearchResult.Shortcut(it.third) }
-            } else emptyList()
+            val matchedAppKeys = matchedApps.mapTo(hashSetOf()) { it.second.key }
+            val matchedShortcuts = systemShortcuts.mapNotNull { shortcut ->
+                if (shortcut.app.key in matchedAppKeys) return@mapNotNull null
+                shortcut.indexed.names.score(term)?.let { it to shortcut }
+            }.sortedWith(compareBy<Pair<Int, SearchResult.Shortcut>> { it.first }
+                .thenByDescending { settings.appUseCounts[it.second.app.key] ?: 0 }
+                .thenComparator { a, b -> LauncherAppOrder.compare(a.second.app, b.second.app) })
+                .take(10).map { it.second }
             val matchedCustom = settings.customShortcuts.mapNotNull { shortcut ->
                 // An app alias obeys the hidden-app filter exactly like a
                 // regular app result: a hidden app stays hidden through its alias.
@@ -189,7 +165,7 @@ internal fun AppSearchScreen(
                     val targetKey = shortcut.appKey
                     if (targetKey == null || targetKey !in appsByKeySet) return@mapNotNull null
                 }
-                SearchNames(shortcut.name).score(term)?.let { it to shortcut }
+                customNames.getValue(shortcut.id).score(term)?.let { it to shortcut }
             }.sortedBy { it.first }.map { SearchResult.Custom(it.second) }
             val matchedContacts = if (settings.contacts && hasContactsAccess) contacts.mapNotNull { contact ->
                 contact.score(term)?.let { it to contact }
@@ -295,7 +271,7 @@ internal fun AppSearchScreen(
                 }
                 val badge = when (result) {
                     is SearchResult.App -> result.app.takeIf { it.isArchived }?.let { stringResource(R.string.app_archived_label) }
-                    is SearchResult.Shortcut -> ownersByProfilePackage[result.app.userSerial to result.app.packageName]?.label
+                    is SearchResult.Shortcut -> result.ownerLabel
                     else -> null
                 }
                 SearchResultRow(label, result.key, first = index == 0, badge = badge, onClick = { open(result, it) },
@@ -334,6 +310,33 @@ internal fun AppSearchScreen(
                 }
             },
         )
+    }
+}
+
+@Composable
+private fun indexedShortcuts(
+    actions: LauncherActions,
+    catalog: List<LauncherApp>,
+    allAppsByKey: Map<String, LauncherApp>,
+    includePrivate: Boolean,
+): List<SearchResult.Shortcut> {
+    // Hidden apps can own searchable shortcuts. The catalog still enforces profile visibility.
+    DisposableEffect(actions.searchShortcutApps) { onDispose(actions.pauseSearchShortcuts) }
+    LaunchedEffect(actions.searchShortcutApps, catalog) { actions.ensureSearchShortcuts(catalog) }
+    val groups by actions.searchShortcutApps.collectAsState()
+    return remember(groups, allAppsByKey, includePrivate) {
+        val seen = hashSetOf<String>()
+        buildList {
+            for ((ownerKey, shortcuts) in groups) {
+                val owner = allAppsByKey[ownerKey] ?: continue
+                if (owner.isPrivateSpace && !includePrivate) continue
+                for (shortcut in shortcuts) {
+                    if (shortcut.app.label.isNotBlank() && seen.add(shortcut.app.key)) {
+                        add(SearchResult.Shortcut(shortcut, owner.label))
+                    }
+                }
+            }
+        }
     }
 }
 

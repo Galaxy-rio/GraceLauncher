@@ -53,8 +53,10 @@ data class LauncherApp(
     /** System archive state (API 35+). Archived apps stay out of every list but remain searchable. */
     val isArchived: Boolean = false,
 ) {
-    val key: String = folderId?.let { "folder:$it" } ?: shortcut?.key
-        ?: userSerial?.let { "profile:$it:${componentName.flattenToString()}" } ?: componentName.flattenToString()
+    /** Profile-scoped key of the launcher activity this entry belongs to. */
+    internal val activityKey: String get() = userSerial?.let { "profile:$it:${componentName.flattenToString()}" }
+        ?: componentName.flattenToString()
+    val key: String = folderId?.let { "folder:$it" } ?: shortcut?.key ?: activityKey
     val packageName: String = componentName.packageName
     val sortKey: String = appSortKey(label)
     val section: String = sectionForSortKey(sortKey)

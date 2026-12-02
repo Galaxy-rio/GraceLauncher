@@ -15,6 +15,8 @@ import com.galaxyrio.gracelauncher.ui.components.AppSelectionList
 import com.galaxyrio.gracelauncher.ui.components.ShortcutPickerScreen
 import com.galaxyrio.gracelauncher.ui.search.AppSearchScreen
 import com.galaxyrio.gracelauncher.ui.theme.GraceLauncherTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -98,6 +100,44 @@ class LocalizedSearchUiTest {
         compose.onNodeWithText("Браузер").assertIsDisplayed()
         compose.runOnIdle { query.edit { replace(0, length, "Brauzer") } }
         compose.onNodeWithTag("app_choice:" + app.key).assertIsDisplayed()
+    }
+
+    @Test fun hiddenAppShortcutLoadsOnFirstQueryAndUpdatesItsSearchableName() {
+        val shortcut = LauncherShortcut("compose", app.packageName, "Yandex chat", null)
+        val indexed = MutableStateFlow(emptyMap<String, List<IndexedSearchShortcut>>())
+        var requests = 0
+        val actions = LauncherActions(searchShortcutApps = indexed, ensureSearchShortcuts = { owners ->
+            requests++
+            if (owners.any { it.key == app.key }) {
+                indexed.value = mapOf(app.key to listOf(IndexedSearchShortcut(shortcut.asApp(app))))
+            }
+        })
+        val state = LauncherUiState(apps = listOf(app), hiddenAppKeys = setOf(app.key),
+            isLoadingApps = false, hasShortcutAccess = true,
+            settings = LauncherSettings(search = SearchSettings(shortcuts = true, hiddenApps = false, fuzzy = false)))
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) { AppSearchScreen(state, actions, {}, {}, {}) }
+        }
+        compose.runOnIdle { assertEquals(0, requests) }
+
+        val field = compose.onNodeWithTag("app_search_query")
+        val tag = "shortcut:" + shortcut.key
+        fun waitForResult() {
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+        }
+        field.performTextReplacement("Yandex")
+        waitForResult()
+        compose.onNodeWithTag("app:" + app.key).assertDoesNotExist()
+        compose.onNodeWithTag(tag).assertIsDisplayed()
+
+        compose.runOnIdle {
+            val renamed = shortcut.copy(label = "Quick note").asApp(app)
+            indexed.value = mapOf(app.key to listOf(IndexedSearchShortcut(renamed)))
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
+        field.performTextReplacement("Quick note")
+        waitForResult()
+        compose.onNodeWithTag(tag).assertIsDisplayed()
     }
 
     @Test fun shortcutPickerSearchesOwnerAliasAndShortcutTransliteration() {

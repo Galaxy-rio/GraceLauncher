@@ -8,6 +8,7 @@ import com.galaxyrio.gracelauncher.data.ItemIcon
 import com.galaxyrio.gracelauncher.data.AppCategory
 import com.galaxyrio.gracelauncher.data.PopupItem
 import com.galaxyrio.gracelauncher.data.LauncherApp
+import com.galaxyrio.gracelauncher.data.IndexedSearchShortcut
 import com.galaxyrio.gracelauncher.data.LauncherFolder
 import com.galaxyrio.gracelauncher.data.WidgetStackStyle
 import com.galaxyrio.gracelauncher.data.FolderPlacement
@@ -96,9 +97,10 @@ data class LauncherActions(
     val cachedShortcuts: (LauncherApp) -> ShortcutResult? = { null },
     val prepareShortcuts: (LauncherApp) -> Unit = {},
     /** Search's shortcut index, owned by the ViewModel so it survives closing search. */
-    val searchShortcutApps: kotlinx.coroutines.flow.StateFlow<Map<String, List<LauncherApp>>> =
+    val searchShortcutApps: kotlinx.coroutines.flow.StateFlow<Map<String, List<IndexedSearchShortcut>>> =
         kotlinx.coroutines.flow.MutableStateFlow(emptyMap()),
     val ensureSearchShortcuts: (List<LauncherApp>) -> Unit = {},
+    val pauseSearchShortcuts: () -> Unit = {},
     val reorderFavorites: (List<String>) -> Unit = {},
     val toggleFavorite: (LauncherApp) -> Unit = {},
     val launchAppAt: ((LauncherApp, Rect) -> Unit)? = null,
