@@ -1282,4 +1282,7 @@
     <string name="search_custom_shortcut_url">Enlace web</string>
     <string name="search_custom_shortcut_url_hint">Se abre en tu navegador predeterminado.</string>
     <string name="search_custom_shortcut_url_error">Introduce un enlace http:// o https:// válido.</string>
+    <string name="remove_shortcut">Eliminar acceso directo</string>
+    <string name="remove_shortcut_confirmation">¿Eliminar «%1$s» de todas partes en Grace Launcher?</string>
+    <string name="remove_shortcut_failed">No se pudo eliminar el acceso directo. Asegúrate de que Grace sea tu lanzador predeterminado y de que el perfil esté desbloqueado; después, inténtalo de nuevo.</string>
 </resources>
