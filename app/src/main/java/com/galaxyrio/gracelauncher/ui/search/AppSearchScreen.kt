@@ -3,6 +3,8 @@ package com.galaxyrio.gracelauncher.ui.search
 import com.galaxyrio.gracelauncher.ui.theme.LocalFontShadowEnabled
 import com.galaxyrio.gracelauncher.ui.theme.WithoutFontShadow
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
@@ -75,6 +77,7 @@ private sealed interface SearchResult {
     }
     data class Custom(val shortcut: CustomShortcut) : SearchResult { override val key = "custom:" + shortcut.id }
     data class Contact(val contact: SearchContact) : SearchResult { override val key = "contact:" + contact.id }
+    data class Calculation(val expression: String, val result: String) : SearchResult { override val key = "calc:" + expression }
     data object Internet : SearchResult { override val key = "search_internet_result" }
 }
 
@@ -177,7 +180,13 @@ internal fun AppSearchScreen(
             val matchedContacts = if (settings.contacts && hasContactsAccess) contacts.mapNotNull { contact ->
                 contact.score(term)?.let { it to contact }
             }.sortedBy { it.first } else emptyList()
+            // A typed arithmetic expression shows its result first, above
+            // the app matches: typing "2 + 2" is asking for 4, not for an
+            // app named 2. The evaluator returns null for anything that is
+            // not a complete expression, so ordinary queries are untouched.
+            val calculation = Calculator.evaluate(query)?.let { SearchResult.Calculation(query.trim(), it) }
             buildList {
+                calculation?.let { add(it) }
                 matchedApps.forEach { add(SearchResult.App(it.second)) }
                 matchedShortcuts.forEach { add(it) }
                 matchedCustom.forEach { add(it) }
@@ -189,6 +198,19 @@ internal fun AppSearchScreen(
     fun open(result: SearchResult, bounds: Rect? = null) {
         keyboard?.hide()
         when (result) {
+            is SearchResult.Calculation -> {
+                // Tapping the result copies it, so it can be pasted into a
+                // message or a note; there is nothing to launch. The toast
+                // only fires when the clipboard actually took the value.
+                // (On Android 13+ the system shows its own copy confirmation
+                // as well; the toast is the feedback on older versions.)
+                val clipboard = context.getSystemService(ClipboardManager::class.java)
+                if (clipboard != null) {
+                    clipboard.setPrimaryClip(ClipData.newPlainText(result.expression, result.result))
+                    Toast.makeText(context, context.getString(R.string.search_calculator_copied, result.result), Toast.LENGTH_SHORT).show()
+                }
+                onDismiss()
+            }
             is SearchResult.App, is SearchResult.Shortcut -> {
                 // A shortcut result is a LauncherApp with its shortcut set, so the
                 // normal app launch path opens the shortcut itself.
@@ -268,6 +290,10 @@ internal fun AppSearchScreen(
                     is SearchResult.Shortcut -> result.app.label
                     is SearchResult.Custom -> result.shortcut.name
                     is SearchResult.Contact -> result.contact.name
+                    // The whole answer is the label, in the same large style
+                    // as any other first result: the expression is already in
+                    // the search bar, the result is the new information.
+                    is SearchResult.Calculation -> result.expression + " = " + result.result
                     SearchResult.Internet -> stringResource(R.string.search_internet_result)
                 }
                 val resultDisplay = when (result) {
@@ -296,6 +322,13 @@ internal fun AppSearchScreen(
                             }
                         }
                         is SearchResult.Contact -> ContactAvatar(result.contact, contactsSource, iconModifier)
+                        is SearchResult.Calculation -> Surface(modifier = iconModifier.size(40.dp), shape = CircleShape,
+                            color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text("=", color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
                         SearchResult.Internet -> Surface(modifier = iconModifier.size(40.dp), shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
                             Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ms_travel_explore), null, Modifier.size(24.dp)) }

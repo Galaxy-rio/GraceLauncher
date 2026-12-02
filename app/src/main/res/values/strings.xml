@@ -845,6 +845,7 @@
     <string name="search_custom_shortcut_create">Create custom shortcuts</string>
     <string name="search_custom_shortcut_add">Add shortcut</string>
     <string name="search_custom_shortcut_duplicate">A shortcut with that name and target already exists</string>
+    <string name="search_calculator_copied">Copied %1$s</string>
     <string name="search_custom_shortcut_delete">Delete shortcut %1$s</string>
     <string name="search_custom_shortcut_name">Name</string>
     <string name="search_custom_shortcut_target_app">Open an app</string>
