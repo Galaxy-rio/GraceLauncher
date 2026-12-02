@@ -120,7 +120,6 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.NonCancellable
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.DayOfWeek
@@ -186,6 +185,7 @@ data class LauncherUiState(
     val workProfiles: List<WorkProfile> = emptyList(),
     val workFolderApp: LauncherApp? = null,
     val shownShortcutKeys: Set<String> = emptySet(),
+    val savedShortcutKeys: Set<String> = emptySet(),
 ) {
     val folderHiddenAppKeys: Set<String> = com.galaxyrio.gracelauncher.data.hiddenAppsFromFolders(folders)
     val effectiveHiddenAppKeys: Set<String> = hiddenAppKeys + folderHiddenAppKeys
@@ -390,8 +390,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val favoritesStore = FavoritesStore(application)
     private val preferences = LauncherPreferences(application)
     private val shortcutRepository = ShortcutRepository(application, ::onShortcutsChanged)
-    private val settingsRepository = LauncherSettingsRepository(LauncherDatabase.getInstance(application))
-    private val itemsRepository = LauncherItemsRepository(LauncherDatabase.getInstance(application))
+    private val database = LauncherDatabase.getInstance(application)
+    private val settingsRepository = LauncherSettingsRepository(database)
+    private val itemsRepository = LauncherItemsRepository(database)
     private val itemIcons = ItemIconStore.get(application, iconPacks)
     private data class StyledShortcuts(val inputs: List<Any?>, val result: ShortcutResult)
     private val styledShortcuts = android.util.LruCache<String, StyledShortcuts>(24)
@@ -400,7 +401,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private val mediaRepository = MediaSessionRepository(application)
     private val weatherRepository = BreezyWeatherRepository(application)
     private val gadgetbridgeWeatherRepository = GadgetbridgeWeatherRepository.get(application)
-    private val settingsWriteMutex = Mutex()
+    private val settingsWriteMutex = database.settingsWriteMutex
 
     private val _uiState = MutableStateFlow(LauncherUiState(
         categories = preferences.categories(),
@@ -504,7 +505,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         changed.any { it.startsWith(prefix) }
                     }, presentationOnly = true)
                 }
+                val savedKeys = snapshot.shortcuts.mapTo(hashSetOf()) { it.itemKey }
                 _uiState.update { it.copy(popups = snapshot.popups, itemIcons = snapshot.icons,
+                    savedShortcutKeys = savedKeys,
+                    shortcutApps = if (it.savedShortcutKeys == savedKeys) it.shortcutApps else it.shortcutApps.filter { item -> item.key in savedKeys },
                     shownShortcutKeys = snapshot.shortcuts.filter { saved -> saved.showInAppList }.map { saved -> saved.itemKey }.toSet(),
                     itemRevision = it.itemRevision + 1) }
                 if (reload) refreshApps()
@@ -1030,7 +1034,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (privateSpaceController.state.value.user == user && privateSpaceController.state.value.serial == profile.serial &&
                     _uiState.value.settings.privateSpace.enabled) {
                     _uiState.update { it.copy(privateApps = apps.map { app -> app.copy(label = renames[app.key] ?: app.originalLabel) },
-                        shortcutApps = it.shortcutApps.filterNot(LauncherApp::isPrivateSpace) + savedShortcuts.map { app -> app.copy(label = renames[app.key] ?: app.originalLabel) },
+                        shortcutApps = it.shortcutApps.filterNot(LauncherApp::isPrivateSpace) +
+                            savedShortcuts.filter { app -> app.key in it.savedShortcutKeys }.map { app -> app.copy(label = renames[app.key] ?: app.originalLabel) },
                         privateAppsLoading = false) }
                 }
             } catch (error: Exception) {
@@ -1591,6 +1596,39 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun showShortcutInAppList(app: LauncherApp, show: Boolean) = persistSettings {
         app.shortcut?.let { shortcutRepository.pin(listOf(it)) }
         itemsRepository.rememberShortcut(app, show)
+    }
+
+    suspend fun removeShortcut(app: LauncherApp): Boolean {
+        val shortcut = app.shortcut ?: return false
+        return settingsWriteMutex.withLock {
+            try {
+                withContext(NonCancellable) {
+                    val previousIcon = itemsSnapshot.icons[app.key]
+                    val favorites = favoritesStore.savedFavorites() ?: currentFavoriteOrder()
+                    val widgetIds = settingsRepository.removeShortcut(shortcut, favorites, shortcutRepository::unpin)
+                    favoritesStore.savedFavorites()?.takeIf { app.key in it }?.let { favoritesStore.toggle(app.key, it) }
+                    if (preferences.customLabel(app.key) != null) {
+                        preferences.rename(app.key, "")
+                        // A publisher can still offer an unpinned shortcut under its original name.
+                        searchIndex.invalidate({ it.packageName == app.packageName && it.userSerial == app.userSerial },
+                            presentationOnly = true)
+                    }
+                    preferences.categorize(app.key, null)
+                    if (widgetIds.isNotEmpty()) {
+                        val host = com.galaxyrio.gracelauncher.platform.HomeWidgetHost(getApplication())
+                        widgetIds.forEach { runCatching { host.deleteAppWidgetId(it) } }
+                    }
+                    if (previousIcon?.kind == "image") runCatching {
+                        if (!itemsRepository.isImageReferenced(previousIcon.source)) itemIcons.deleteImage(previousIcon)
+                    }.onFailure { Log.w("LauncherViewModel", "Unable to clean up shortcut icon", it) }
+                    true
+                }
+            } catch (error: Exception) {
+                if (error is CancellationException) throw error
+                Log.w("LauncherViewModel", "Unable to remove shortcut", error)
+                false
+            }
+        }
     }
 
     private suspend fun rememberPopupItems(apps: List<LauncherApp>) {

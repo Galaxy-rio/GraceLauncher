@@ -265,6 +265,9 @@
     <string name="screen_time">Screen time</string>
     <string name="add_to_category">Add to category</string>
     <string name="uninstall">Uninstall</string>
+    <string name="remove_shortcut">Remove shortcut</string>
+    <string name="remove_shortcut_confirmation">Remove “%1$s” from everywhere in Grace Launcher?</string>
+    <string name="remove_shortcut_failed">Couldn’t remove the shortcut. Make sure Grace is your default launcher and the profile is unlocked, then try again.</string>
     <string name="advanced">Advanced</string>
     <string name="rename_app">Rename app</string>
     <string name="rename_folder">Rename folder</string>

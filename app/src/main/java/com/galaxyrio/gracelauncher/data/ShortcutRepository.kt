@@ -29,6 +29,7 @@ data class LauncherShortcut(
     val user: UserHandle? = null,
     val userSerial: Long? = null,
     val isPrivateSpace: Boolean = false,
+    val isPinned: Boolean = false,
 ) {
     private val iconCacheKey = Any()
     val key: String get() = (userSerial?.let { "profile:$it:" } ?: "") + "shortcut:$packageName/${Uri.encode(id)}"
@@ -159,6 +160,7 @@ class ShortcutRepository(
                         }.getOrNull(),
                         activity = info.activity,
                         user = key.user.takeIf { key.userSerial != null }, userSerial = key.userSerial, isPrivateSpace = key.isPrivateSpace,
+                        isPinned = info.isPinned,
                     )
                 }
             ShortcutResult(ShortcutStatus.Ready, shortcuts)
@@ -181,15 +183,28 @@ class ShortcutRepository(
         shortcuts.groupBy { it.packageName to (it.user ?: user) }.forEach { (target, entries) ->
             val (pkg, targetUser) = target
             runCatching {
-                val existing = launcherApps.getShortcuts(LauncherApps.ShortcutQuery().setPackage(pkg)
-                    .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED), targetUser).orEmpty().map { it.id }
-                val next = (existing + entries.map { it.id }).distinct()
-                if (next.toSet() != existing.toSet()) {
-                    launcherApps.pinShortcuts(pkg, next, targetUser)
-                    invalidate(pkg, targetUser)
-                }
+                if (updatePins(pkg, targetUser) { it + entries.map(LauncherShortcut::id) }) invalidate(pkg, targetUser)
             }
         }
+    }
+
+    suspend fun unpin(shortcut: LauncherShortcut) = withContext(Dispatchers.IO) {
+        val targetUser = shortcut.user ?: user.takeIf { shortcut.userSerial == null }
+            ?: error("Missing shortcut profile")
+        updatePins(shortcut.packageName, targetUser) { it - shortcut.id }
+        // A previously removed pin can still have a cached search or pop-up result.
+        invalidate(shortcut.packageName, targetUser)
+    }
+
+    /** Callers serialize pin edits with the pin-request Activity. Android replaces the entire set. */
+    private fun updatePins(pkg: String, targetUser: UserHandle, edit: (Set<String>) -> Set<String>): Boolean {
+        val query = LauncherApps.ShortcutQuery().setPackage(pkg).setQueryFlags(
+            LauncherApps.ShortcutQuery.FLAG_MATCH_PINNED or LauncherApps.ShortcutQuery.FLAG_GET_KEY_FIELDS_ONLY)
+        val existing = checkNotNull(launcherApps.getShortcuts(query, targetUser)).mapTo(linkedSetOf()) { it.id }
+        val next = edit(existing)
+        if (next == existing) return false
+        launcherApps.pinShortcuts(pkg, next.toList(), targetUser)
+        return true
     }
 
     override fun close() {

@@ -497,6 +497,7 @@ fun LauncherRoute(
         setItemIcon = viewModel::setItemIcon,
         importItemIcon = viewModel::importItemIcon,
         showShortcutInAppList = viewModel::showShortcutInAppList,
+        removeShortcut = viewModel::removeShortcut,
         rememberShortcut = viewModel::rememberShortcut,
         updatePopup = viewModel::updatePopup,
         addPopupWidget = { owner, defaults ->

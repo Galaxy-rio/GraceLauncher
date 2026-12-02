@@ -291,6 +291,9 @@
     <string name="screen_time">使用时间</string>
     <string name="add_to_category">添加到分类</string>
     <string name="uninstall">卸载</string>
+    <string name="remove_shortcut">移除快捷方式</string>
+    <string name="remove_shortcut_confirmation">从 Grace 启动器的所有位置移除“%1$s”？</string>
+    <string name="remove_shortcut_failed">无法移除快捷方式。请确认 Grace 是默认启动器，且对应的用户资料已解锁，然后重试。</string>
     <string name="advanced">高级</string>
     <string name="rename_app">重命名应用</string>
     <string name="rename_folder">重命名文件夹</string>

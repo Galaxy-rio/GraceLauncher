@@ -49,6 +49,7 @@ data class LauncherActions(
     val setItemIcon: suspend (LauncherApp, ItemIcon?) -> Boolean = { _, _ -> false },
     val importItemIcon: suspend (LauncherApp, Uri) -> Boolean = { _, _ -> false },
     val showShortcutInAppList: (LauncherApp, Boolean) -> Unit = { _, _ -> },
+    val removeShortcut: suspend (LauncherApp) -> Boolean = { false },
     val rememberShortcut: suspend (LauncherApp) -> Boolean = { false },
     val updatePopup: (LauncherApp, List<LauncherApp>, (List<PopupItem>) -> List<PopupItem>) -> Unit = { _, _, _ -> },
     val addPopupWidget: (LauncherApp, List<LauncherApp>) -> Unit = { _, _ -> },
