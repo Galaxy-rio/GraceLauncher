@@ -1313,4 +1313,7 @@
     <string name="search_custom_shortcut_url">Веб-ссылка</string>
     <string name="search_custom_shortcut_url_hint">Открывать в браузере по умолчанию.</string>
     <string name="search_custom_shortcut_url_error">Введите корректную ссылку: http:// или https://.</string>
+    <string name="remove_shortcut">Удалить ярлык</string>
+    <string name="remove_shortcut_confirmation">Удалить “%1$s” везде в Grace Launcher?</string>
+    <string name="remove_shortcut_failed">Не удалось удалить ярлык. Убедитесь, что Grace является лаунчером по умолчанию и профиль разблокирован, затем попробуйте снова.</string>
 </resources>
