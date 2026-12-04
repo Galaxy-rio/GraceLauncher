@@ -87,6 +87,7 @@ import com.galaxyrio.gracelauncher.data.IconDisplayStyle
 import com.galaxyrio.gracelauncher.data.IconShape
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.LauncherFolder
+import com.galaxyrio.gracelauncher.data.NotificationTextLocation
 import com.galaxyrio.gracelauncher.data.PrivateSpaceFolderId
 import com.galaxyrio.gracelauncher.data.WorkProfileFolderId
 import com.galaxyrio.gracelauncher.data.RecentlyInstalledFolderId
@@ -96,6 +97,7 @@ import com.galaxyrio.gracelauncher.data.notifications.forDisplay
 import com.galaxyrio.gracelauncher.data.notifications.previewTitle
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.effectiveDisplay
+import com.galaxyrio.gracelauncher.ui.theme.resolvedFontColor
 
 // Retained desktop lists keep their scroll position under full-screen pages,
 // but must cancel the long press that opened the page before being unplaced.
@@ -487,6 +489,9 @@ internal fun RowScope.AppNotificationRowContent(
 ) = CompositionLocalProvider(LocalFontShadowEnabled provides (LocalFontShadowEnabled.current && onWallpaper)) {
     val style = listLabelStyle(onWallpaper)
     val list = LocalListAppearance.current
+    // The metadata beside the app name has its own appearance.
+    val secondaryStyle = if (notifications.isEmpty() && usageText == null) style else listLabelStyle(onWallpaper,
+        if (onWallpaper) list.notificationText else list.notificationText.copy(color = null))
     val settings = LocalPopupGestureSettings.current
     val contentAlignment = if (notifications.isNotEmpty() && !settings.centerNotificationIcons) Alignment.Top
         else Alignment.CenterVertically
@@ -511,32 +516,44 @@ internal fun RowScope.AppNotificationRowContent(
         if (showLabel) {
             val notificationTimeText = notifications.firstOrNull()?.let { " · ${notificationTime(it.postedAt)}" }.orEmpty()
             val labelContent: @Composable (Modifier) -> Unit = { contentModifier ->
-                if (usageText == null) {
-                    Text(label + notificationTimeText, modifier = contentModifier.then(labelModifier), style = style,
+                if (usageText == null && notificationTimeText.isEmpty()) {
+                    Text(label, modifier = contentModifier.then(labelModifier), style = style,
                         maxLines = maxLines, overflow = TextOverflow.Ellipsis)
-                } else Box(contentModifier.testTag("favorite_usage")) {
-                    Text(buildAnnotatedString {
+                } else {
+                    val labelText = buildAnnotatedString {
                         append(label)
-                        withStyle(SpanStyle(fontSize = (list.fontSize - 3).sp)) {
-                            withStyle(SpanStyle(color = style.color.copy(alpha = style.color.alpha * 0.65f))) {
+                        val metadata = SpanStyle(color = secondaryStyle.color, fontFamily = secondaryStyle.fontFamily,
+                            fontSize = if (usageText == null) secondaryStyle.fontSize else (list.notificationText.size - 3).sp)
+                        withStyle(metadata) {
+                            if (usageText != null) withStyle(SpanStyle(color = secondaryStyle.color.copy(alpha = secondaryStyle.color.alpha * 0.65f))) {
                                 append(" · $usageText")
                             }
                             append(notificationTimeText)
                         }
-                    }, modifier = labelModifier, style = style,
-                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (usageText == null) Text(labelText, modifier = contentModifier.then(labelModifier), style = style,
+                        maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+                    else Box(contentModifier.testTag("favorite_usage")) {
+                        Text(labelText, modifier = labelModifier, style = style,
+                            maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
-            NotificationTitleLine(titleButton) {
+            NotificationTitleLine(titleButton, style.lineHeight) {
                 if (categoryIcon == CategoryIcon.None) labelContent(Modifier)
                 else Row(verticalAlignment = Alignment.CenterVertically) {
                     labelContent(Modifier.weight(1f, fill = false))
                     Spacer(Modifier.width(4.dp))
-                    CategoryIndicator(categoryIcon,
-                        Modifier.size(16.dp).testTag("category_indicator:${categoryIcon.name}"), tint = style.color)
+                    val badgeSize = with(LocalDensity.current) { (list.symbolText.size * 16f / 18f).sp.toDp() }
+                    CategoryIndicator(categoryIcon, Modifier.size(badgeSize).testTag("category_indicator:${categoryIcon.name}"),
+                        tint = resolvedFontColor(list.symbolText.color, onWallpaper = onWallpaper))
                 }
             }
         }
+        if (notifications.isEmpty()) return@Column
+        val location = if (onWallpaper) NotificationTextLocation.AppList else NotificationTextLocation.AppsInPopups
+        val titleStyle = list.notificationTitle.displayStyle(location, body = false, base = secondaryStyle)
+        val bodyStyle = list.notificationBody.displayStyle(location, body = true, base = secondaryStyle)
         val reduceRepeatedSenders = settings.reduceRepeatedSenders
         notifications.forEachIndexed { index, original ->
             val notification = remember(original, reduceRepeatedSenders) { original.forDisplay(reduceRepeatedSenders) }
@@ -545,20 +562,20 @@ internal fun RowScope.AppNotificationRowContent(
                 else if (showLabel) Spacer(Modifier.height(2.dp))
                 notificationContent(notification) {
                     Column {
-                        val previewStyle = style.copy(fontSize = (list.fontSize - 2).sp, color = style.color.copy(alpha = 0.88f))
                         val title = previewTitle(notification.sourceLabel, notification.title, notification.text, reduceRepeatedSenders,
                             appName = notification.sourceLabel.ifBlank { if (showLabel) label else "" })
                         val firstButton = if (!showLabel && index == 0) titleButton else null
                         if (title.isNotBlank() || (firstButton != null && notification.text.isBlank())) {
-                            NotificationTitleLine(firstButton) {
-                                Text(title, style = previewStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            NotificationTitleLine(firstButton, titleStyle.lineHeight) {
+                                Text(title, Modifier.testTag("notification_preview:${notification.key}:title"),
+                                    style = titleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                         if (notification.text.isNotBlank()) {
-                            NotificationTitleLine(if (title.isBlank()) firstButton else null) {
+                            NotificationTitleLine(if (title.isBlank()) firstButton else null, bodyStyle.lineHeight) {
                                 Text(text = if (notificationBodyLines > 1) notification.text else notification.text.replace('\n', ' '),
                                     modifier = Modifier.testTag("notification_preview:${notification.key}:body"),
-                                    style = previewStyle.copy(lineHeight = TextUnit.Unspecified),
+                                    style = bodyStyle.copy(lineHeight = TextUnit.Unspecified),
                                     maxLines = notificationBodyLines, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -572,12 +589,12 @@ internal fun RowScope.AppNotificationRowContent(
 }
 
 @Composable
-private fun NotificationTitleLine(button: (@Composable (Modifier) -> Unit)?, content: @Composable () -> Unit) {
+private fun NotificationTitleLine(button: (@Composable (Modifier) -> Unit)?, textHeight: TextUnit, content: @Composable () -> Unit) {
     if (button == null) {
         content()
         return
     }
-    val lineHeight = with(LocalDensity.current) { (LocalListAppearance.current.fontSize * 1.5f).sp.toDp() }
+    val lineHeight = with(LocalDensity.current) { textHeight.toDp() }
     val buttonWidth = lineHeight.coerceAtLeast(28.dp)
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.padding(end = buttonWidth)) { content() }

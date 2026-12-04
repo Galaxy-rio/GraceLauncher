@@ -16,7 +16,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -53,7 +55,7 @@ class AppNotificationUiTest {
 
     private fun show(drawer: Boolean = false, shortcutAccess: Boolean = true, folders: List<LauncherFolder> = emptyList(),
         shortcutsFolders: ShortcutsFoldersSettings = ShortcutsFoldersSettings(),
-        otherNotifications: Map<String, List<AppNotification>> = emptyMap()) {
+        otherNotifications: Map<String, List<AppNotification>> = emptyMap(), listAppearance: ListAppearance = ListAppearance()) {
         others = otherNotifications
         popupSettings = shortcutsFolders
         val shortcuts = ShortcutResult(if (shortcutAccess) ShortcutStatus.Ready else ShortcutStatus.DefaultLauncherRequired,
@@ -66,7 +68,7 @@ class AppNotificationUiTest {
                         LauncherUiState(apps = listOf(browser, app), favoriteKeys = setOf(browser.key, app.key), folders = folders,
                             isLoadingApps = false, hasShortcutAccess = shortcutAccess, textMode = WallpaperTextMode.Light,
                             notifications = mapOf(app.packageName to notifications) + otherNotifications,
-                            settings = LauncherSettings(shortcutsFolders = popupSettings)),
+                            settings = LauncherSettings(shortcutsFolders = popupSettings, listAppearance = listAppearance)),
                         onDateClick = {}, onClockClick = {}, onToggleFavorite = {}, onLaunchApp = { launchedApps++ },
                         initialDrawerOpen = drawer,
                         actions = LauncherActions(
@@ -329,6 +331,91 @@ class AppNotificationUiTest {
         compose.runOnIdle { settings = settings.copy(showNotificationPopupButton = false, compactNotificationArrow = false) }
         arrow.assertDoesNotExist()
         assertEquals(compactBody.width, body.bounds().width, 1f)
+    }
+
+    @Test fun favoriteNotificationTimeShrinksOnlyWhenScreenTimeIsVisible() {
+        var usage by mutableStateOf(UsageSnapshot(hasAccess = true, updatedAt = message.postedAt))
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherScreen(LauncherUiState(apps = listOf(app), favoriteKeys = setOf(app.key), usage = usage,
+                    isLoadingApps = false, notifications = mapOf(app.packageName to listOf(message)),
+                    settings = LauncherSettings(digitalWellbeing = DigitalWellbeingSettings(enabled = true))),
+                    onDateClick = {}, onClockClick = {}, onToggleFavorite = {}, onLaunchApp = {})
+            }
+        }
+        val title = compose.onNode(hasTestTag("app:${app.key}:label") and hasAnyAncestor(hasTestTag("home_content")),
+            useUnmergedTree = true)
+        fun measuredTitle() = mutableListOf<TextLayoutResult>().also { results ->
+            title.performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(results) }
+        }.single().layoutInput
+
+        // Usage access and the preference are already on, but the day's zero duration is hidden.
+        val regular = measuredTitle()
+        val regularTime = regular.text.spanStyles.single().item
+        assertEquals(16.sp, regular.style.fontSize)
+        assertEquals(16.sp, regularTime.fontSize)
+        compose.runOnIdle { usage = usage.copy(day = mapOf(app.packageName to 15 * 60_000L)) }
+        val withUsage = measuredTitle()
+        val time = withUsage.text.spanStyles.single { it.end == withUsage.text.length }.item
+        val duration = withUsage.text.spanStyles.single { it.end < withUsage.text.length }.item
+        assertEquals(16.sp, withUsage.style.fontSize)
+        assertEquals(13.sp, time.fontSize)
+        assertEquals(regularTime.color, time.color)
+        assertEquals(time.color.copy(alpha = time.color.alpha * 0.65f), duration.color)
+    }
+
+    @Test fun notificationTextSharesListFontsAndResolvesEachSurfacesColorsIndependently() {
+        val folder = LauncherFolder("mail", "Mail", listOf(app.key), FolderPlacement.Favorites)
+        val red = IconColor(0xFFAA3322.toInt())
+        val green = IconColor(0xFF40985D.toInt())
+        val blue = IconColor(0xFF4466AA.toInt())
+        val appearance = ListAppearance(
+            notificationTitle = NotificationTextAppearance(ListTextAppearance("system", 19, red),
+                ListTextAppearance(size = 26, color = green), blue, listOpacity = 60, popupAppOpacity = 45, popupOpacity = 80),
+            notificationBody = NotificationTextAppearance(ListTextAppearance(size = 15, color = green),
+                ListTextAppearance("system", 20, blue), red, listOpacity = 70, popupAppOpacity = 30, popupOpacity = 55),
+        )
+        assertEquals(appearance, ListAppearance.decode(appearance.encode()))
+        show(folders = listOf(folder), listAppearance = appearance)
+        fun layout(tag: String, parent: String): TextLayoutResult {
+            val layouts = mutableListOf<TextLayoutResult>()
+            compose.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag(parent)), true)
+                .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            return layouts.single()
+        }
+        val prefix = "notification_preview:${message.key}"
+        val desktop = layout("$prefix:title", folder.key).layoutInput.style
+        assertEquals(19.sp, desktop.fontSize)
+        assertEquals(FontFamily.Default, desktop.fontFamily)
+        assertEquals(Color(red.argb).copy(alpha = .60f), desktop.color)
+        assertEquals(Color(green.argb).copy(alpha = .70f), layout("$prefix:body", folder.key).layoutInput.style.color)
+        compose.onNodeWithTag(folder.key).performClick()
+        val member = "folder_app:${app.key}"
+        val memberTitle = layout("$prefix:title", member).layoutInput.style
+        assertEquals(desktop.fontFamily, memberTitle.fontFamily)
+        assertEquals(desktop.fontSize, memberTitle.fontSize)
+        assertEquals(Color(blue.argb).copy(alpha = .45f), memberTitle.color)
+        val memberBody = layout("$prefix:body", member).layoutInput.style
+        assertEquals(15.sp, memberBody.fontSize)
+        assertEquals(Color(red.argb).copy(alpha = .30f), memberBody.color)
+
+        compose.onNodeWithTag("popup_notification_arrow:${app.key}").performClick()
+        val header = layout("notification_header:${message.key}", "shortcut_list").layoutInput
+        val title = header.text.spanStyles.single()
+        assertEquals(message.title, header.text.substring(title.start, title.end))
+        assertEquals(26.sp, title.item.fontSize)
+        assertEquals(Color(green.argb).copy(alpha = .80f), title.item.color)
+        assertEquals(16.sp, header.style.fontSize)
+        assertTrue(title.end < header.text.length)
+        fun assertDetailBody() {
+            val body = layout("notification_body:${message.key}", "shortcut_list").layoutInput.style
+            assertEquals(20.sp, body.fontSize)
+            assertEquals(FontFamily.Default, body.fontFamily)
+            assertEquals(Color(blue.argb).copy(alpha = .55f), body.color)
+        }
+        assertDetailBody()
+        compose.runOnIdle { popupSettings = popupSettings.copy(widerNotificationDetails = true) }
+        assertDetailBody()
     }
 
     @Test fun compactFolderArrowUsesFirstVisibleNotificationLineWithNamesHiddenInRtl() {

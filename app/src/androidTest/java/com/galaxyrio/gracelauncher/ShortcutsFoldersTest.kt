@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.material3.Text
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -111,7 +112,7 @@ class ShortcutsFoldersTest {
         assertTrue(nonAppEntries.notificationsFor(owner, true).isEmpty())
     }
 
-    @Test fun popupModesStaySingleChoiceAndPreviewOptionsMoveToListAppearance() {
+    @Test fun popupModesStaySingleChoiceAndNotificationAppearanceHasItsOwnPage() {
         var state by mutableStateOf(LauncherUiState(settings = LauncherSettings(
             shortcutsFolders = ShortcutsFoldersSettings(singleLineNotificationPreviews = true))))
         compose.setContent {
@@ -142,8 +143,16 @@ class ShortcutsFoldersTest {
         compose.onNodeWithTag("settings_category_themes").performClick()
         compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_list_appearance"))
         compose.onNodeWithTag("settings_list_appearance").performClick()
-        compose.onNodeWithTag("list_appearance_tab:List").assertIsSelected()
-        compose.onNodeWithTag("list_appearance_tab:Notification").performClick()
+        compose.onNodeWithTag("list_appearance_controls").assertIsDisplayed()
+        compose.onNodeWithTag("notification_preview:list-preview:notification-first:body", true).assertDoesNotExist()
+        compose.onNodeWithTag("list_preview_folder").performScrollTo().performClick()
+        compose.onNodeWithTag("folder_popup").assertIsDisplayed()
+        compose.onNodeWithTag("notification_preview:list-preview:messages:body", true).assertDoesNotExist()
+        compose.onNodeWithTag("folder_popup").performSemanticsAction(SemanticsActions.Dismiss)
+        compose.onNodeWithTag("settings_back").performClick()
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_notification_appearance"))
+        compose.onNodeWithTag("settings_notification_appearance").performClick()
+        compose.onNodeWithTag("notification_preview:list-preview:notification-first:body", true).assertExists()
         compose.onNodeWithTag("list_notification_controls").performScrollToNode(hasTestTag("popup_single_line_previews"))
         compose.onNodeWithTag("popup_single_line_previews").assertIsOn().performClick().assertIsOff()
         compose.onNodeWithTag("list_notification_controls").performScrollToNode(hasTestTag("popup_multiple_app_previews"))
@@ -154,8 +163,7 @@ class ShortcutsFoldersTest {
             assertEquals(NotificationDisplay.ExpandedOnly, state.settings.shortcutsFolders.silentNotifications)
         }
         compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("settings_list_appearance").performClick()
-        compose.onNodeWithTag("list_appearance_tab:Notification").performClick()
+        compose.onNodeWithTag("settings_notification_appearance").performClick()
         compose.onNodeWithTag("list_notification_controls").performScrollToNode(hasTestTag("popup_single_line_previews"))
         compose.onNodeWithTag("popup_single_line_previews").assertIsOff()
         compose.onNodeWithTag("list_notification_controls").performScrollToNode(hasTestTag("popup_multiple_app_previews"))
@@ -167,10 +175,9 @@ class ShortcutsFoldersTest {
         compose.setContent {
             GraceLauncherTheme(dynamicColor = false) {
                 LauncherSettingsScreen(state, LauncherActions(updateSettings = { change -> state = state.copy(settings = change(state.settings)) }),
-                    onBack = {}, initialPage = "ListAppearance")
+                    onBack = {}, initialPage = "NotificationAppearance")
             }
         }
-        compose.onNodeWithTag("list_appearance_tab:Notification").performClick()
         fun toggle(tag: String): SemanticsNodeInteraction {
             compose.onNodeWithTag("list_notification_controls").performScrollToNode(hasTestTag(tag))
             return compose.onNodeWithTag(tag)
@@ -190,6 +197,43 @@ class ShortcutsFoldersTest {
             assertFalse(state.settings.shortcutsFolders.centerNotificationIcons)
             assertTrue(state.settings.shortcutsFolders.showAbsoluteNotificationTime)
         }
+    }
+
+    @Test fun fontTabKeepsThePreviewAndMarkReadOnlyDismissesItsFirstSample() {
+        var settings by mutableStateOf(ShortcutsFoldersSettings())
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherSettingsScreen(LauncherUiState(settings = LauncherSettings(shortcutsFolders = settings)),
+                    LauncherActions(performNotificationAction = { _, _, _, _, _ -> error("Preview called a live action") }),
+                    onBack = {}, initialPage = "NotificationAppearance")
+            }
+        }
+        val style = compose.onNodeWithTag("notification_tab:Style")
+        val font = compose.onNodeWithTag("notification_tab:Font")
+        val controls = compose.onNodeWithTag("list_notification_controls")
+        style.assertIsSelected()
+        controls.performScrollToNode(hasTestTag("notification_wider_details"))
+        font.performClick().assertIsSelected()
+        controls.assertDoesNotExist()
+        compose.onNodeWithTag("list_appearance_preview").assertIsDisplayed()
+
+        val first = "list-preview:notification-first"
+        val second = "list-preview:notification-second"
+        compose.onNodeWithTag("notification_arrow:app:list.preview.notifications/Sample", true).performClick()
+        val action = compose.onNodeWithTag("notification_action:$first:mark-read")
+        action.assertIsDisplayed()
+        compose.onNodeWithTag("notification_action:$second:mark-read").assertDoesNotExist()
+        compose.runOnIdle { settings = settings.copy(notificationActions = false) }
+        action.assertDoesNotExist()
+        compose.runOnIdle { settings = settings.copy(notificationActions = true) }
+        action.performClick()
+        compose.onNodeWithTag("notification:$first").assertDoesNotExist()
+        compose.onNodeWithTag("notification:$second").assertIsDisplayed()
+        compose.onNodeWithTag("shortcut_popup").performSemanticsAction(SemanticsActions.Dismiss)
+        font.assertIsSelected()
+        style.performClick().assertIsSelected()
+        compose.onNodeWithTag("notification_wider_details").assertIsDisplayed()
+        compose.onNodeWithTag("notification_preview:$second:body", true).assertIsDisplayed()
     }
 
     @Test fun masterSwitchDisablesAppPopupButDoesNotHideOrDisableFolders() {

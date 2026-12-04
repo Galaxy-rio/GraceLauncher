@@ -1789,6 +1789,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 fontLibrary = current.fontLibrary.without(imported),
                 appFontId = current.appFontId.takeUnless { it in imported },
                 listAppearance = current.listAppearance.copy(fontId = current.listAppearance.fontId.takeUnless { it in imported },
+                    symbolText = current.listAppearance.symbolText.withoutFonts(imported),
+                    notificationText = current.listAppearance.notificationText.withoutFonts(imported),
+                    notificationTitle = current.listAppearance.notificationTitle.withoutFonts(imported),
+                    notificationBody = current.listAppearance.notificationBody.withoutFonts(imported),
                     alphabet = current.listAppearance.alphabet.let { it.copy(fontId = it.fontId.takeUnless { id -> id in imported }) }),
                 clockStyle = current.clockStyle.withoutFonts(imported),
             ) }
