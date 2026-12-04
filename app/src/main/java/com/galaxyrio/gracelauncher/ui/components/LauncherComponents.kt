@@ -24,7 +24,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.GenericShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.animation.animateColorAsState
@@ -49,7 +49,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.asComposePath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.draw.clip
@@ -75,23 +74,25 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.ShortcutsFoldersSettings
 import com.galaxyrio.gracelauncher.data.PopupGesture
 import com.galaxyrio.gracelauncher.data.PopupGestureAction
 import com.galaxyrio.gracelauncher.data.CategoryIcon
+import com.galaxyrio.gracelauncher.data.AppStackInset
 import com.galaxyrio.gracelauncher.data.IconDisplaySettings
 import com.galaxyrio.gracelauncher.data.IconDisplayStyle
-import com.galaxyrio.gracelauncher.data.IconShape
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.LauncherFolder
+import com.galaxyrio.gracelauncher.data.NotificationIndicator
 import com.galaxyrio.gracelauncher.data.NotificationTextLocation
 import com.galaxyrio.gracelauncher.data.PrivateSpaceFolderId
 import com.galaxyrio.gracelauncher.data.WorkProfileFolderId
 import com.galaxyrio.gracelauncher.data.RecentlyInstalledFolderId
-import com.galaxyrio.gracelauncher.data.icons.iconShapePath
 import com.galaxyrio.gracelauncher.data.notifications.AppNotification
 import com.galaxyrio.gracelauncher.data.notifications.forDisplay
 import com.galaxyrio.gracelauncher.data.notifications.previewTitle
@@ -132,7 +133,7 @@ internal fun IconBadge(app: LauncherApp, badgeSize: Dp, modifier: Modifier = Mod
 
 @Composable
 fun AppIcon(app: LauncherApp, modifier: Modifier = Modifier, size: Dp = 38.dp, applyDisplaySize: Boolean = true,
-    display: IconDisplaySettings = IconDisplaySettings()) {
+    display: IconDisplaySettings = IconDisplaySettings(), notificationCount: Int = 0) {
     val appearance = LocalLauncherAppearance.current
     val displaySize = size * if (applyDisplaySize) appearance.iconSize / 100f else 1f
     val style = display.style
@@ -144,20 +145,13 @@ fun AppIcon(app: LauncherApp, modifier: Modifier = Modifier, size: Dp = 38.dp, a
             style == IconDisplayStyle.Hidden -> Unit
             style == IconDisplayStyle.Dot -> {
                 val dotSize = (display.dotSize * if (applyDisplaySize) appearance.iconSize / 100f else 1f).dp
-                val dotShape = remember(display.dotShape, display.dotCookieSides,
-                    display.dotPebbleRoundness, display.dotSquareCornerRadius, display.dotSquareAspectRatio) {
-                    if (display.dotShape == IconShape.Circle || display.dotShape == IconShape.None) CircleShape
-                    else GenericShape { bounds, _ ->
-                        addPath(iconShapePath(display.dotShape, display.dotCookieSides, bounds.minDimension,
-                            display.dotPebbleRoundness, display.dotSquareCornerRadius, display.dotSquareAspectRatio).asComposePath())
-                    }
-                }
                 // Decorative only; rows keep their own label semantics.
                 val dotColor = Color(display.color.resolve(MaterialTheme.colorScheme.primary.toArgb(), app.originalIconColor,
                     colorScheme = MaterialTheme.colorScheme))
                 Box(Modifier.align(Alignment.Center).size(dotSize)) {
-                    Box(Modifier.fillMaxSize().background(dotColor, dotShape))
+                    Box(Modifier.fillMaxSize().background(dotColor, display.dotOutlineShape()))
                     if (showBadge) IconBadge(app, (dotSize * 0.55f).coerceAtLeast(9.dp), Modifier.align(Alignment.BottomEnd))
+                    if (notificationCount > 0) NotificationDot(app, dotSize, notificationCount, Modifier.align(Alignment.TopEnd))
                 }
             }
             appearance.themedIcons && app.monochromeIcon != null -> {
@@ -202,6 +196,7 @@ fun AppIcon(app: LauncherApp, modifier: Modifier = Modifier, size: Dp = 38.dp, a
         if (showBadge && style != IconDisplayStyle.Dot && style != IconDisplayStyle.Hidden) {
             IconBadge(app, displaySize * 0.42f, Modifier.align(Alignment.BottomEnd))
         }
+        if (notificationCount > 0 && style == IconDisplayStyle.Full) NotificationDot(app, displaySize, notificationCount, Modifier.align(Alignment.TopEnd))
     }
 }
 
@@ -234,6 +229,15 @@ fun LauncherAppRow(
     categoryIcon: CategoryIcon = CategoryIcon.None,
 ) {
     val display = app.effectiveDisplay(LocalLauncherAppearance.current)
+    val settings = LocalPopupGestureSettings.current
+    val visible = if (app.shortcut == null && app.user == null) notifications else emptyList()
+    val indicators = if (visible.isNotEmpty() && app.folderId == null) settings.notificationIndicators else emptySet()
+    val previews = if (NotificationIndicator.Text in indicators || app.folderId != null) settings.previewNotifications(visible) else emptyList()
+    val badgeCount = when {
+        NotificationIndicator.Dot !in indicators -> 0
+        !settings.indicatorStyle.showCount -> 1
+        else -> visible.sumOf { it.badgeCount.coerceAtLeast(1).toLong() }.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
     LauncherRow(
         rowKey = "app:${app.key}",
         label = app.label,
@@ -250,14 +254,17 @@ fun LauncherAppRow(
         detailsDescription = stringResource(R.string.app_actions),
         modifier = modifier,
         highlighted = highlighted,
-        notifications = if (app.shortcut == null && app.user == null) notifications else emptyList(),
+        notifications = previews,
+        notificationIndicators = indicators,
+        notificationBadgeCount = badgeCount,
         usageText = usageText,
         categoryIcon = categoryIcon,
         showLabel = showLabel,
         animationComponents = listOf(app.componentName),
         animationUser = app.user ?: Process.myUserHandle(),
-        hiddenIcon = display.style == IconDisplayStyle.Hidden,
-    ) { iconModifier -> AppIcon(app, modifier = iconModifier, size = 40.dp, display = display) }
+        display = display,
+    ) { iconModifier -> AppIcon(app, modifier = iconModifier, size = LauncherRowIconSize, display = display,
+        notificationCount = badgeCount) }
 }
 
 @Composable
@@ -305,11 +312,11 @@ fun FolderRow(
         categoryIcon = categoryIcon,
         animationComponents = animationComponents,
         animationFolder = true,
-        hiddenIcon = display.style == IconDisplayStyle.Hidden,
+        display = display,
     ) { iconModifier ->
         AppIcon(app, modifier = iconModifier.launcherAnimationTarget(
             animationComponents, folder = true),
-            size = 40.dp, display = display)
+            size = LauncherRowIconSize, display = display)
     }
 }
 
@@ -338,7 +345,9 @@ private fun LauncherRow(
     animationComponents: List<android.content.ComponentName> = emptyList(),
     animationFolder: Boolean = false,
     animationUser: UserHandle = Process.myUserHandle(),
-    hiddenIcon: Boolean? = null,
+    display: IconDisplaySettings,
+    notificationIndicators: Set<NotificationIndicator> = emptySet(),
+    notificationBadgeCount: Int = 0,
     usageText: String? = null,
     categoryIcon: CategoryIcon = CategoryIcon.None,
     icon: @Composable (Modifier) -> Unit,
@@ -366,8 +375,21 @@ private fun LauncherRow(
     val pressed by interactionSource.collectIsPressedAsState()
     // A row whose icon is hidden (global or per-app) must keep its label —
     // otherwise hideFavoriteNames would leave an invisible, tappable app.
-    val hideIcon = hiddenIcon ?: (appearance.iconDisplay.style == IconDisplayStyle.Hidden)
+    val hideIcon = display.style == IconDisplayStyle.Hidden
     val labelVisible = showLabel || hideIcon
+    val framed = NotificationIndicator.Outline in notificationIndicators || NotificationIndicator.Shade in notificationIndicators
+    val iconOnly = !labelVisible && notifications.isEmpty()
+    val scaledIconSize = LauncherRowIconSize * (appearance.iconSize / 100f)
+    val frameSize = scaledIconSize + AppStackInset.dp * 2
+    val outlineRadius = popupSettings.indicatorStyle.outlineRadiusDp?.takeIf { NotificationIndicator.Outline in notificationIndicators }?.dp
+    val rowPadding = (list.appSpacing / 2f).dp
+    val status = when {
+        !hideIcon && notificationBadgeCount > 0 && popupSettings.indicatorStyle.showCount ->
+            pluralStringResource(R.plurals.notification_badge_count, notificationBadgeCount, notificationBadgeCount)
+        notifications.isEmpty() && (framed || (!hideIcon && NotificationIndicator.Dot in notificationIndicators)) ->
+            stringResource(R.string.app_has_notifications)
+        else -> null
+    }
     val highlight by animateColorAsState(
         // Keep the long-press state layer while a left action is being pulled.
         if (highlighted || pull != 0f) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.12f) else Color.Transparent,
@@ -410,6 +432,7 @@ private fun LauncherRow(
                 // Visual labels may be hidden, but TalkBack must still identify
                 // favorites and expose their existing launch/shortcut actions.
                 if (!labelVisible) contentDescription = label
+                if (status != null) stateDescription = status
                 selected = pressed || highlighted
                 customActions = buildList {
                     if (popupsEnabled) add(CustomAccessibilityAction(openDescription) { onOpen(iconBounds()); true })
@@ -429,44 +452,53 @@ private fun LauncherRow(
                     ({ perform(PopupGesture.DoubleTap) }) else null,
             ),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                .graphicsLayer { translationX = pullOffset }
-                .testTag("$rowKey:surface")
-                .clip(LauncherLayout.RowShape)
-                .background(highlight)
-                .indication(interactionSource, ripple(bounded = true, color = appearance.text))
-                .padding(horizontal = LauncherLayout.ContentInset, vertical = (list.appSpacing / 2f).dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AppNotificationRowContent(label, notifications, labelVisible,
-                icon = if (hideIcon) null else { iconModifier ->
-                    icon(iconModifier.testTag("$rowKey:icon").onGloballyPositioned { iconCoordinates = it })
-                },
-                onOpenPopup = { onPrepare(); onOpen(iconBounds()) },
-                buttonEnabled = inputEnabled, buttonTag = "notification_arrow:$rowKey", openDescription = openDescription,
-                usageText = usageText,
-                labelModifier = Modifier.testTag("$rowKey:label").then(
-                    if (hideIcon) Modifier.onGloballyPositioned { iconCoordinates = it }
-                        .then(if (animationComponents.isNotEmpty())
-                            Modifier.launcherAnimationTarget(animationComponents, animationFolder, animationUser) else Modifier)
-                    else Modifier),
-                categoryIcon = if (showLabel) categoryIcon else CategoryIcon.None,
-                trailing = trailing,
-                notificationContent = { notification, content ->
-                    if (gestureActions.onGesture == null) content()
-                    else PopupNotificationGesturePreview(
-                        notification.key, notification.revision, inputEnabled && popupsEnabled, popupSettings,
-                        resolve = { resolve(it, notification) },
-                        perform = { gesture -> perform(gesture, notification) },
-                        onDrag = { expanded -> onDrag(iconBounds(), expanded) }, onDragEnd = onDragEnd,
-                        onBoundsChanged = { notificationBounds[notification.key] = it },
-                        onClick = { onClick(bounds, iconBounds()) }, onLongClick = onLongClick,
-                        content = content)
-                })
+        Box(Modifier.fillMaxWidth().graphicsLayer { translationX = pullOffset }
+            .then(if (framed) Modifier.padding(vertical = (rowPadding - AppStackInset.dp / 2).coerceAtLeast(0.dp)) else Modifier),
+            contentAlignment = Alignment.CenterStart) {
+            if (framed) {
+                NotificationFrame(gestureOwner, display, notificationIndicators, scaledIconSize, iconOnly, outlineRadius,
+                    if (iconOnly) Modifier.size(frameSize) else Modifier.matchParentSize())
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().heightIn(min = if (framed) frameSize else 48.dp)
+                    .testTag("$rowKey:surface")
+                    .clip(if (framed && !iconOnly) RoundedCornerShape(outlineRadius ?: appStackCornerRadius(scaledIconSize)) else LauncherLayout.RowShape)
+                    .background(highlight)
+                    .indication(interactionSource, ripple(bounded = true, color = appearance.text))
+                    .padding(horizontal = LauncherLayout.ContentInset, vertical = if (framed) AppStackInset.dp else rowPadding),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppNotificationRowContent(label, notifications, labelVisible,
+                    icon = if (hideIcon) null else { iconModifier ->
+                        icon(iconModifier.testTag("$rowKey:icon").onGloballyPositioned { iconCoordinates = it })
+                    },
+                    onOpenPopup = { onPrepare(); onOpen(iconBounds()) },
+                    buttonEnabled = inputEnabled, buttonTag = "notification_arrow:$rowKey", openDescription = openDescription,
+                    usageText = usageText,
+                    labelModifier = Modifier.testTag("$rowKey:label").then(
+                        if (hideIcon) Modifier.onGloballyPositioned { iconCoordinates = it }
+                            .then(if (animationComponents.isNotEmpty())
+                                Modifier.launcherAnimationTarget(animationComponents, animationFolder, animationUser) else Modifier)
+                        else Modifier),
+                    categoryIcon = if (showLabel) categoryIcon else CategoryIcon.None,
+                    trailing = trailing,
+                    notificationContent = { notification, content ->
+                        if (gestureActions.onGesture == null) content()
+                        else PopupNotificationGesturePreview(
+                            notification.key, notification.revision, inputEnabled && popupsEnabled, popupSettings,
+                            resolve = { resolve(it, notification) },
+                            perform = { gesture -> perform(gesture, notification) },
+                            onDrag = { expanded -> onDrag(iconBounds(), expanded) }, onDragEnd = onDragEnd,
+                            onBoundsChanged = { notificationBounds[notification.key] = it },
+                            onClick = { onClick(bounds, iconBounds()) }, onLongClick = onLongClick,
+                            content = content)
+                    })
+            }
         }
     }
 }
+
+internal val LauncherRowIconSize = 40.dp
 
 /** Shared by wallpaper rows and the app rows inside a pop-up/folder. */
 @Composable

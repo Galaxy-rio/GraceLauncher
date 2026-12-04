@@ -454,7 +454,7 @@ internal fun IconColorSource.label(): String = stringResource(when (this) {
 })
 
 @Composable
-private fun ResetIconButton(label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
+internal fun ResetIconButton(label: String, enabled: Boolean, tag: String, onClick: () -> Unit) {
     IconButton(onClick, enabled = enabled, modifier = Modifier.size(48.dp).testTag(tag)) {
         Icon(painterResource(R.drawable.ms_restart_alt), stringResource(R.string.clock_reset_value, label))
     }

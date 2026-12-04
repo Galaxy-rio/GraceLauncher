@@ -179,7 +179,7 @@ class ShortcutsFoldersTest {
             }
         }
         fun toggle(tag: String): SemanticsNodeInteraction {
-            compose.onNodeWithTag("list_notification_controls").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag("list_notification_controls").performScrollToKey(tag)
             return compose.onNodeWithTag(tag)
         }
         val arrow = compose.onNodeWithTag("notification_arrow:app:list.preview.notifications/Sample", true)
@@ -197,6 +197,92 @@ class ShortcutsFoldersTest {
             assertFalse(state.settings.shortcutsFolders.centerNotificationIcons)
             assertTrue(state.settings.shortcutsFolders.showAbsoluteNotificationTime)
         }
+    }
+
+    @Test fun notificationIndicatorsCanBeCombinedOrClearedInThePreview() {
+        var state by mutableStateOf(LauncherUiState(settings = LauncherSettings(
+            shortcutsFolders = ShortcutsFoldersSettings.decode("""{"enabled":true}"""))))
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherSettingsScreen(state, LauncherActions(updateSettings = { change -> state = state.copy(settings = change(state.settings)) }),
+                    onBack = {}, initialPage = "NotificationAppearance")
+            }
+        }
+        fun button(mode: NotificationIndicator) = compose.onNodeWithTag("notification_indicator:${mode.id}")
+        val sample = "list.preview.notifications/Sample"
+        val arrow = compose.onNodeWithTag("notification_arrow:app:$sample", true)
+        val dot = compose.onNodeWithTag("notification_dot:$sample", true)
+        val frame = compose.onNodeWithTag("notification_frame:$sample", true)
+        val body = compose.onNodeWithTag("notification_preview:list-preview:notification-first:body", true)
+        button(NotificationIndicator.Text).assertIsOn()
+        arrow.assertExists()
+        body.assertExists()
+        for (mode in listOf(NotificationIndicator.Dot, NotificationIndicator.Outline, NotificationIndicator.Shade)) {
+            button(mode).assertIsOff().performClick().assertIsOn()
+        }
+        dot.assertExists()
+        frame.assertExists()
+        compose.onNodeWithTag("notification_dot:list.preview.app0/Sample", true).assertDoesNotExist()
+        compose.runOnIdle {
+            val saved = ShortcutsFoldersSettings.decode(state.settings.shortcutsFolders.encode())
+            assertEquals(NotificationIndicator.entries.toSet(), saved.notificationIndicators)
+        }
+        button(NotificationIndicator.Text).performClick()
+        dot.assertExists()
+        frame.assertExists()
+        arrow.assertDoesNotExist()
+        body.assertDoesNotExist()
+        compose.onNodeWithTag("notification_arrow:folder:list-preview", true).assertExists()
+        for (mode in listOf(NotificationIndicator.Dot, NotificationIndicator.Outline, NotificationIndicator.Shade)) {
+            button(mode).performClick().assertIsOff()
+        }
+        dot.assertDoesNotExist()
+        frame.assertDoesNotExist()
+        compose.runOnIdle { assertTrue(ShortcutsFoldersSettings.decode(state.settings.shortcutsFolders.encode()).notificationIndicators.isEmpty()) }
+        button(NotificationIndicator.Text).performClick()
+        arrow.assertExists()
+        body.assertExists()
+    }
+
+    @Test fun indicatorOptionsFollowTheirModesAndResetIndependently() {
+        var state by mutableStateOf(LauncherUiState())
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherSettingsScreen(state, LauncherActions(updateSettings = { change -> state = state.copy(settings = change(state.settings)) }),
+                    onBack = {}, initialPage = "NotificationAppearance")
+            }
+        }
+        val controls = compose.onNodeWithTag("list_notification_controls")
+        fun option(key: String, tag: String = key): SemanticsNodeInteraction {
+            controls.performScrollToKey(key)
+            return compose.onNodeWithTag(tag, useUnmergedTree = true)
+        }
+        fun toggleMode(id: String) = option("notification_indicators", "notification_indicator:$id").performClick()
+        val colors = "notification_indicator_app_color"
+        val numbers = "notification_dot_show_count"
+        val radius = "notification_outline_radius"
+        val opacity = "notification_shade_opacity"
+        compose.onNodeWithTag(colors).assertDoesNotExist()
+        toggleMode("dot")
+        option(colors).assertIsOff().performClick()
+        option(numbers).assertIsOff().performClick()
+        compose.onNodeWithTag(radius).assertDoesNotExist()
+        toggleMode("outline")
+        option(radius, "${radius}_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
+        toggleMode("shade")
+        option(opacity, "${opacity}_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(70f) }
+        compose.runOnIdle {
+            val saved = ShortcutsFoldersSettings.decode(state.settings.shortcutsFolders.encode()).indicatorStyle
+            assertEquals(NotificationIndicatorStyle(useAppColor = true, outlineRadiusDp = 5, showCount = true, shadeOpacity = 70), saved)
+        }
+        toggleMode("outline")
+        compose.onNodeWithTag(radius).assertDoesNotExist()
+        toggleMode("outline")
+        option(radius, "${radius}_slider_reset").assertIsEnabled().performClick()
+        option(opacity, "${opacity}_slider_reset").assertIsEnabled().performClick()
+        option(colors, "${colors}_reset").assertIsEnabled().performClick()
+        option(numbers, "${numbers}_reset").assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(NotificationIndicatorStyle(), state.settings.shortcutsFolders.indicatorStyle) }
     }
 
     @Test fun fontTabKeepsThePreviewAndMarkReadOnlyDismissesItsFirstSample() {

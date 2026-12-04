@@ -39,6 +39,7 @@ data class AppNotification(
     val progress: NotificationProgress? = null,
     /** Name of the app that posted it. Filled only where the row does not already name that app. */
     val sourceLabel: String = "",
+    val badgeCount: Int = 1,
 )
 
 /** Both projections are prepared once when the notification arrives; toggling needs no system query. */
@@ -258,7 +259,7 @@ internal class AppNotificationStore {
                 sbn.postTime, ++revision, sbn.isClearable, notification.contentIntent != null,
                 notification.getLargeIcon(), originalTitle = title.take(256),
                 originalText = (if (messages.isNotEmpty()) formatNotificationMessages(messageText, reduceRepeatedSenders = false)
-                    else body).trim().take(8192), progress = progress),
+                    else body).trim().take(8192), progress = progress, badgeCount = notification.number.coerceAtLeast(1)),
             groupKey = sbn.groupKey,
             summary = notification.flags and Notification.FLAG_GROUP_SUMMARY != 0,
             contentIntent = notification.contentIntent,

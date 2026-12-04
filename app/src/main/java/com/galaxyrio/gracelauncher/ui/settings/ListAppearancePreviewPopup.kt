@@ -16,7 +16,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.graphics.drawable.toBitmap
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.FolderPlacement
 import com.galaxyrio.gracelauncher.data.LauncherApp
@@ -25,6 +24,8 @@ import com.galaxyrio.gracelauncher.data.ListAppearance
 import com.galaxyrio.gracelauncher.data.NotificationDisplay
 import com.galaxyrio.gracelauncher.data.ShortcutResult
 import com.galaxyrio.gracelauncher.data.ShortcutStatus
+import com.galaxyrio.gracelauncher.data.icons.IconDominantColor
+import com.galaxyrio.gracelauncher.data.icons.renderIcon
 import com.galaxyrio.gracelauncher.data.notifications.AppNotification
 import com.galaxyrio.gracelauncher.data.notifications.AppNotificationAction
 import com.galaxyrio.gracelauncher.data.notifications.NotificationActionResult
@@ -136,9 +137,10 @@ internal fun rememberListAppearancePreviewContent(uiState: LauncherUiState, stat
         // Use the launcher's actual icon while the installed-app artwork is still loading.
         val context = LocalContext.current
         val appName = stringResource(R.string.app_name)
-        val icon = remember(context) { context.applicationInfo.loadIcon(context.packageManager).toBitmap(96, 96).asImageBitmap() }
-        remember(context, appName, icon) {
-            listOf(LauncherApp(ComponentName(context.packageName, "Preview"), appName, icon))
+        remember(context, appName) {
+            val bitmap = renderIcon(context.applicationInfo.loadIcon(context.packageManager), 96)
+            listOf(LauncherApp(ComponentName(context.packageName, "Preview"), appName, bitmap.asImageBitmap(),
+                originalIconColor = IconDominantColor.of(bitmap)))
         }
     } else candidates
     val content = remember(state, sources, folderName, title, text, markRead) {

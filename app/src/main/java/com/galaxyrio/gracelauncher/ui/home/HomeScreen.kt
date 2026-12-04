@@ -452,7 +452,7 @@ fun HomeScreen(
                                 usageText = favoriteUsageLabel(app, uiState),
                                 onSwipeRight = { onAppShortcuts(app, it) }, gestures = rowGestures,
                                 highlighted = highlightedAppKey == app.key,
-                                notifications = uiState.notificationPreviewsFor(app),
+                                notifications = uiState.notificationsFor(app, expanded = false),
                                 showLabel = uiState.settings.listAppearance.showNames(favorites = true),
                                 categoryIcon = categoryIcon)
                         }

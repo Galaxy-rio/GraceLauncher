@@ -114,10 +114,13 @@ class ItemIconStore(context: Context, private val packs: IconPackRepository) {
     }
 
     /** Cache base roles only: moving HSB sliders must not regenerate a scheme. */
-    internal fun appColors(seed: Int?, settings: LauncherSettings): Pair<Int, Int>? {
+    internal fun appColors(seed: Int?, settings: LauncherSettings): Pair<Int, Int>? =
+        appColors(seed, isDark(settings), settings.paletteStyle)
+
+    internal fun appColors(seed: Int?, dark: Boolean, style: PaletteStyle): Pair<Int, Int>? {
         if (seed == null) return null
-        val key = Triple(seed, isDark(settings), settings.paletteStyle)
-        return appPalettes[key] ?: launcherIconColors(key.first, key.second, key.third).also { appPalettes.put(key, it) }
+        val key = Triple(seed, dark, style)
+        return appPalettes[key] ?: launcherIconColors(seed, dark, style).also { appPalettes.put(key, it) }
     }
 
     internal fun dynamicColors(settings: LauncherSettings): Pair<Int, Int> {

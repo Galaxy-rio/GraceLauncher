@@ -12,6 +12,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,6 +24,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.gracelauncher.data.*
 import com.galaxyrio.gracelauncher.data.notifications.AppNotification
@@ -87,6 +89,136 @@ class AppNotificationUiTest {
                 }
             }
         }
+    }
+
+    @Test fun textOffKeepsTheAppSwipeAndFolderNotificationArrows() {
+        val folder = LauncherFolder("mail", "Mail", listOf(app.key), FolderPlacement.Favorites)
+        show(folders = listOf(folder), shortcutsFolders = ShortcutsFoldersSettings(
+            notificationIndicators = setOf(NotificationIndicator.Dot, NotificationIndicator.Shade)))
+        val row = "app:${app.key}"
+        fun home(tag: String) = compose.onNode(hasTestTag(tag) and hasAnyAncestor(hasTestTag("home_content")), true)
+        home("notification_arrow:$row").assertDoesNotExist()
+        home("$row:label").assertTextEquals(app.label)
+        home("notification_dot:${app.key}").assertIsDisplayed()
+        home("notification_arrow:${folder.key}").assertIsDisplayed()
+        home(row).performTouchInput { swipeRight() }
+        compose.onNodeWithTag("notification:${message.key}").assertIsDisplayed()
+        compose.onNodeWithTag("shortcut_popup").performSemanticsAction(SemanticsActions.Dismiss)
+        home(folder.key).performClick()
+        val member = hasAnyAncestor(hasTestTag("folder_app:${app.key}"))
+        compose.onNode(member and hasTestTag("notification_preview:${message.key}:body"), true).assertIsDisplayed()
+        compose.onNode(member and hasTestTag("notification_dot:${app.key}"), true).assertDoesNotExist()
+        compose.onNode(member and hasTestTag("notification_frame:${app.key}"), true).assertDoesNotExist()
+        compose.onNodeWithTag("popup_notification_arrow:${app.key}").assertIsDisplayed()
+        compose.runOnIdle { popupSettings = popupSettings.copy(showNotificationPopupButton = false) }
+        compose.onNodeWithTag("popup_notification_arrow:${app.key}").assertDoesNotExist()
+        compose.onNode(member and hasTestTag("notification_preview:${message.key}:body"), true).assertIsDisplayed()
+    }
+
+    @Test fun drawerFrameFitsTheIconUntilTextIsEnabledAndDisappearsWithTheNotification() {
+        show(drawer = true, shortcutsFolders = ShortcutsFoldersSettings(notificationIndicators = setOf(NotificationIndicator.Outline)),
+            listAppearance = ListAppearance(names = AppNameVisibility.Neither))
+        val appInDrawer = hasAnyAncestor(hasTestTag("app_drawer")) and hasAnyAncestor(hasTestTag("app:${app.key}"))
+        fun drawer(tag: String) = compose.onNode(hasTestTag(tag) and appInDrawer, true)
+        val frame = drawer("notification_frame:${app.key}")
+        val icon = drawer("app:${app.key}:icon").fetchSemanticsNode().boundsInRoot
+        val outline = frame.fetchSemanticsNode().boundsInRoot
+        assertEquals(icon.width + with(compose.density) { 16.dp.toPx() }, outline.width, 1f)
+        assertEquals(outline.width, outline.height, 1f)
+        assertEquals(icon.center.x, outline.center.x, 1f)
+        assertEquals(icon.center.y, outline.center.y, 1f)
+        compose.runOnIdle { popupSettings = popupSettings.copy(notificationIndicators = setOf(NotificationIndicator.Shade)) }
+        assertEquals(outline, frame.fetchSemanticsNode().boundsInRoot)
+        compose.runOnIdle { popupSettings = popupSettings.copy(notificationIndicators = setOf(NotificationIndicator.Text, NotificationIndicator.Shade)) }
+        assertTrue(frame.fetchSemanticsNode().boundsInRoot.width > outline.width)
+        drawer("notification_preview:${message.key}:body").assertIsDisplayed()
+        compose.runOnIdle { notifications = emptyList() }
+        frame.assertDoesNotExist()
+    }
+
+    @Test fun iconOnlyFrameFollowsNonSquareArtworkAndLayersShadeBehindTheOutline() {
+        val art = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
+        val rectangular = app.copy(icon = art.asImageBitmap())
+        popupSettings = popupSettings.copy(notificationIndicators = setOf(NotificationIndicator.Outline))
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalPopupGestureSettings provides popupSettings) {
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        LauncherAppRow(rectangular, {}, {}, showLabel = false, notifications = listOf(message))
+                    }
+                }
+            }
+        }
+        val frame = compose.onNodeWithTag("notification_frame:${app.key}", true)
+        fun Bitmap.at(x: Float, y: Float) = getPixel((width * x).toInt(), (height * y).toInt())
+        val outline = frame.captureToImage().asAndroidBitmap()
+        val outside = outline.at(.5f, .1f)
+        val stroke = outline.at(.02f, .5f)
+        assertEquals(android.graphics.Color.BLACK, outside)
+        assertNotEquals(outside, stroke)
+        assertEquals(outside, outline.at(.07f, .5f))
+        compose.runOnIdle { popupSettings = popupSettings.copy(notificationIndicators = popupSettings.notificationIndicators + NotificationIndicator.Shade) }
+        val combined = frame.captureToImage().asAndroidBitmap()
+        assertEquals(outside, combined.at(.5f, .1f))
+        assertEquals(stroke, combined.at(.02f, .5f))
+        assertNotEquals(outside, combined.at(.07f, .5f))
+    }
+
+    @Test fun drawerBadgeCountsAllVisibleMessagesEvenWithOneTextPreview() {
+        notifications = listOf(message.copy(badgeCount = 4), message.copy(key = "older", postedAt = message.postedAt - 1),
+            message.copy(key = "silent", silent = true, badgeCount = 100))
+        show(drawer = true, shortcutsFolders = ShortcutsFoldersSettings(notificationIndicators = setOf(NotificationIndicator.Text, NotificationIndicator.Dot),
+            indicatorStyle = NotificationIndicatorStyle(showCount = true)))
+        val inDrawer = hasAnyAncestor(hasTestTag("app_drawer"))
+        val row = compose.onNode(hasTestTag("app:${app.key}") and inDrawer, true)
+        val resources = InstrumentationRegistry.getInstrumentation().targetContext.resources
+        fun assertCount(n: Int) = row.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription,
+            resources.getQuantityString(R.plurals.notification_badge_count, n, n)))
+        assertCount(5)
+        compose.onNode(hasTestTag("notification_preview:older:body") and inDrawer, true).assertDoesNotExist()
+        compose.runOnIdle { notifications = listOf(message.copy(badgeCount = 102)) }
+        assertCount(102)
+        compose.runOnIdle { notifications = emptyList() }
+        compose.onNode(hasTestTag("notification_dot:${app.key}") and inDrawer, true).assertDoesNotExist()
+    }
+
+    @SdkSuppress(minSdkVersion = 31)
+    @Test fun dotAndOutlineShareLauncherColorsAndShadeUsesAppTrayWithItsOwnOpacity() {
+        val seed = 0xff207241.toInt()
+        val sample = app.copy(originalIconColor = seed)
+        val palette = com.materialkolor.PaletteStyle.Vibrant
+        var dark by mutableStateOf(false)
+        popupSettings = popupSettings.copy(notificationIndicators = setOf(NotificationIndicator.Dot, NotificationIndicator.Outline, NotificationIndicator.Shade))
+        compose.setContent {
+            GraceLauncherTheme(darkTheme = dark, dynamicColor = true, paletteStyle = palette) {
+                CompositionLocalProvider(LocalPopupGestureSettings provides popupSettings) {
+                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                        LauncherAppRow(sample, {}, {}, Modifier.width(280.dp), notifications = listOf(message))
+                    }
+                }
+            }
+        }
+        val dot = compose.onNodeWithTag("notification_dot:${sample.key}", true)
+        val frame = compose.onNodeWithTag("notification_frame:${sample.key}", true)
+        fun Bitmap.at(x: Float, y: Float) = getPixel((width * x).toInt(), (height * y).toInt())
+        fun assertColors(color: Int) {
+            assertEquals(color, dot.captureToImage().asAndroidBitmap().at(.5f, .5f))
+            assertEquals(color, frame.captureToImage().asAndroidBitmap().at(.5f, .015f))
+        }
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assertColors(context.getColor(android.R.color.system_accent3_200))
+        compose.runOnIdle { dark = true }
+        assertColors(context.getColor(android.R.color.system_accent3_100))
+        compose.runOnIdle { popupSettings = popupSettings.copy(indicatorStyle = NotificationIndicatorStyle(useAppColor = true, shadeOpacity = 100)) }
+        val tray = launcherIconColors(seed, true, palette).first
+        assertColors(tray)
+        val rounded = frame.captureToImage().asAndroidBitmap()
+        assertEquals(tray, rounded.at(.8f, .5f))
+        assertEquals(android.graphics.Color.BLACK, rounded.getPixel(2, 2))
+        compose.runOnIdle { popupSettings = popupSettings.copy(indicatorStyle = popupSettings.indicatorStyle.copy(outlineRadiusDp = 0, shadeOpacity = 0)) }
+        val square = frame.captureToImage().asAndroidBitmap()
+        assertEquals(tray, square.getPixel(1, 1))
+        assertEquals(android.graphics.Color.BLACK, square.at(.8f, .5f))
     }
 
     @Test fun homePreviewArrowOpensNotificationAboveShortcutsAndLeftSwipeClearsOnlyIt() {
@@ -268,7 +400,7 @@ class AppNotificationUiTest {
             GraceLauncherTheme(dynamicColor = false) {
                 CompositionLocalProvider(LocalPopupGestureSettings provides settings) {
                     LauncherAppRow(app, {}, {}, modifier = Modifier.width(280.dp),
-                        notifications = settings.previewNotifications(listOf(first, second)))
+                        notifications = listOf(first, second))
                 }
             }
         }

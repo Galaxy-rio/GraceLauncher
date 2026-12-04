@@ -20,19 +20,25 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.FontColors
 import com.galaxyrio.gracelauncher.data.IconColor
 import com.galaxyrio.gracelauncher.data.ListAppearance
+import com.galaxyrio.gracelauncher.data.NotificationIndicator
+import com.galaxyrio.gracelauncher.data.NotificationIndicatorStyle
 import com.galaxyrio.gracelauncher.data.NotificationTextAppearance
 import com.galaxyrio.gracelauncher.data.NotificationTextLocation
 import com.galaxyrio.gracelauncher.data.ShortcutsFoldersSettings
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.displayColor
+import com.galaxyrio.gracelauncher.ui.components.LauncherRowIconSize
+import com.galaxyrio.gracelauncher.ui.components.appStackCornerRadius
 import org.json.JSONObject
+import kotlin.math.roundToInt
 
 private enum class NotificationAppearanceTab { Style, Font, Color }
 
@@ -67,6 +73,14 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
     var colorField by rememberSaveable { mutableStateOf<NotificationTextField?>(null) }
     var draftColor by rememberSaveable(stateSaver = DraftColorSaver) { mutableStateOf<IconColor?>(null) }
     var slider by remember { mutableStateOf<Pair<NotificationTextField, Int>?>(null) }
+    var radiusDraft by remember(tab, settings.shortcutsFolders.notificationIndicators) { mutableStateOf<Int?>(null) }
+    var opacityDraft by remember(tab, settings.shortcutsFolders.notificationIndicators) { mutableStateOf<Int?>(null) }
+    val savedIndicators = settings.shortcutsFolders.indicatorStyle
+    val indicatorPreview = savedIndicators.copy(outlineRadiusDp = radiusDraft ?: savedIndicators.outlineRadiusDp,
+        shadeOpacity = opacityDraft ?: savedIndicators.shadeOpacity)
+    val previewState = if (indicatorPreview == savedIndicators) uiState else uiState.copy(
+        settings = settings.copy(shortcutsFolders = settings.shortcutsFolders.copy(indicatorStyle = indicatorPreview)))
+    val iconSize = settings.iconDesign?.design?.iconSize ?: 100
 
     fun save(field: NotificationTextField, update: (NotificationTextAppearance) -> NotificationTextAppearance) {
         if (enabled) actions.updateSettings { it.copy(listAppearance = field.change(it.listAppearance, update)) }
@@ -97,12 +111,14 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
             onManage = { fontField = null; onManageFonts() }, onDismiss = { fontField = null },
             tag = "notification_font_picker")
     }
-    ListPreviewScaffold(uiState, preview, settings.iconDesign?.design?.iconSize ?: 100, showNotifications = true,
+    ListPreviewScaffold(previewState, preview, iconSize, showNotifications = true,
         onBack = { if (colorField != null) closeColor() else onBack() }) {
         Box(Modifier.fillMaxSize()) {
             when (tab) {
                 NotificationAppearanceTab.Style -> NotificationControls("list_notification_controls", styleList) {
-                    notificationAppearanceControls(settings.shortcutsFolders, actions)
+                    notificationAppearanceControls(settings.shortcutsFolders, actions, indicatorPreview,
+                        appStackCornerRadius(LauncherRowIconSize * (iconSize / 100f)).value.roundToInt(),
+                        onPreviewRadius = { radiusDraft = it }, onPreviewOpacity = { opacityDraft = it })
                 }
                 NotificationAppearanceTab.Font -> NotificationControls("notification_font_controls", fontList) {
                     for (location in listOf(NotificationTextLocation.AppList, NotificationTextLocation.Popup)) {
@@ -143,36 +159,117 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
     }
 }
 
-private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFoldersSettings, actions: LauncherActions) {
-    fun toggle(index: Int, tag: String, title: Int, checked: Boolean, summary: Int? = null, enabled: Boolean = true,
+private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFoldersSettings, actions: LauncherActions,
+    preview: NotificationIndicatorStyle, automaticRadius: Int, onPreviewRadius: (Int?) -> Unit, onPreviewOpacity: (Int?) -> Unit) {
+    val selected = settings.notificationIndicators
+    val graphical = selected.count { it != NotificationIndicator.Text }
+    val groupSize = 8 + graphical + if (graphical > 0) 1 else 0
+    var next = 1
+    fun toggle(tag: String, title: Int, checked: Boolean, summary: Int? = null, enabled: Boolean = true,
+        count: Int = groupSize, defaultChecked: Boolean? = null,
         change: ShortcutsFoldersSettings.(Boolean) -> ShortcutsFoldersSettings) {
+        val index = next++
         item(tag) {
-            SettingsToggleItem(stringResource(title), summary?.let { stringResource(it) }, checked, index, 8, tag,
-                enabled = settings.enabled && enabled) { value ->
+            SettingsToggleItem(stringResource(title), summary?.let { stringResource(it) }, checked, index, count, tag,
+                enabled = settings.enabled && enabled, defaultChecked = defaultChecked) { value ->
                 actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.change(value)) }
             }
         }
     }
-    toggle(0, "popup_single_line_previews", R.string.popup_single_line_previews, settings.singleLineNotificationPreviews,
+    item("notification_heading") { SettingsHeading(stringResource(R.string.list_appearance_tab_notification)) }
+    item("notification_indicators") {
+        NotificationIndicatorButtons(selected, groupSize, settings.enabled && LocalSettingsStorageState.current.canEdit) { indicator, checked ->
+            actions.updateSettings { current ->
+                val popup = current.shortcutsFolders
+                val selection = if (checked) popup.notificationIndicators + indicator else popup.notificationIndicators - indicator
+                current.copy(shortcutsFolders = popup.copy(notificationIndicators = selection))
+            }
+        }
+    }
+    if (graphical > 0) toggle("notification_indicator_app_color", R.string.notification_indicator_app_color,
+        settings.indicatorStyle.useAppColor, defaultChecked = false) { copy(indicatorStyle = indicatorStyle.copy(useAppColor = it)) }
+    if (NotificationIndicator.Outline in selected) {
+        val index = next++
+        item("notification_outline_radius") {
+            fun commit(radius: Int?) {
+                actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(
+                    indicatorStyle = it.shortcutsFolders.indicatorStyle.copy(outlineRadiusDp = radius))) }
+                onPreviewRadius(null)
+            }
+            DesignerSegment(index, groupSize, "notification_outline_radius") {
+                val range = NotificationIndicatorStyle.RadiusRange
+                DesignerSlider(stringResource(R.string.notification_outline_radius), (preview.outlineRadiusDp ?: automaticRadius).toFloat(),
+                    automaticRadius.toFloat(), range.first.toFloat()..range.last.toFloat(), settings.enabled && LocalSettingsStorageState.current.canEdit,
+                    "notification_outline_radius_slider", suffix = "dp",
+                    valueText = if (preview.outlineRadiusDp == null) stringResource(R.string.text_auto) else null,
+                    resetEnabled = preview.outlineRadiusDp != null, onReset = { commit(null) },
+                    onFinished = { commit(it.roundToInt()) }, onChange = { onPreviewRadius(it.roundToInt()) })
+            }
+        }
+    }
+    if (NotificationIndicator.Dot in selected) toggle("notification_dot_show_count", R.string.notification_dot_show_count,
+        settings.indicatorStyle.showCount, defaultChecked = false) { copy(indicatorStyle = indicatorStyle.copy(showCount = it)) }
+    if (NotificationIndicator.Shade in selected) {
+        val index = next++
+        item("notification_shade_opacity") {
+            ListSpacingSlider(stringResource(R.string.notification_shade_opacity), preview.shadeOpacity, NotificationIndicatorStyle.DefaultShadeOpacity,
+                0..100, index, groupSize, "notification_shade_opacity", onPreview = onPreviewOpacity, suffix = "%", enabled = settings.enabled) { value ->
+                actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(
+                    indicatorStyle = it.shortcutsFolders.indicatorStyle.copy(shadeOpacity = value))) }
+                onPreviewOpacity(null)
+            }
+        }
+    }
+    toggle("popup_single_line_previews", R.string.popup_single_line_previews, settings.singleLineNotificationPreviews,
         R.string.popup_single_line_previews_summary) { copy(singleLineNotificationPreviews = it) }
-    toggle(1, "popup_multiple_app_previews", R.string.popup_multiple_app_previews, settings.multipleAppNotificationPreviews,
+    toggle("popup_multiple_app_previews", R.string.popup_multiple_app_previews, settings.multipleAppNotificationPreviews,
         R.string.popup_multiple_app_previews_summary) { copy(multipleAppNotificationPreviews = it) }
-    toggle(2, "notification_reduce_repeated_senders", R.string.notification_reduce_repeated_senders, settings.reduceRepeatedSenders) {
+    toggle("notification_reduce_repeated_senders", R.string.notification_reduce_repeated_senders, settings.reduceRepeatedSenders) {
         copy(reduceRepeatedSenders = it)
     }
-    toggle(3, "notification_center_icons", R.string.notification_center_icons, settings.centerNotificationIcons) {
+    toggle("notification_center_icons", R.string.notification_center_icons, settings.centerNotificationIcons) {
         copy(centerNotificationIcons = it)
     }
-    toggle(4, "notification_absolute_time", R.string.notification_absolute_time, settings.showAbsoluteNotificationTime) {
+    toggle("notification_absolute_time", R.string.notification_absolute_time, settings.showAbsoluteNotificationTime) {
         copy(showAbsoluteNotificationTime = it)
     }
-    toggle(5, "notification_show_popup_button", R.string.notification_show_popup_button, settings.showNotificationPopupButton) {
+    toggle("notification_show_popup_button", R.string.notification_show_popup_button, settings.showNotificationPopupButton) {
         copy(showNotificationPopupButton = it)
     }
-    toggle(6, "notification_compact_arrow", R.string.notification_compact_arrow, settings.compactNotificationArrow,
+    toggle("notification_compact_arrow", R.string.notification_compact_arrow, settings.compactNotificationArrow,
         R.string.notification_compact_arrow_summary, enabled = settings.showNotificationPopupButton) { copy(compactNotificationArrow = it) }
-    toggle(7, "notification_wider_details", R.string.notification_wider_details, settings.widerNotificationDetails,
-        R.string.notification_wider_details_summary) { copy(widerNotificationDetails = it) }
+    item("popups_heading") { SettingsHeading(stringResource(R.string.notification_popups_heading)) }
+    next = 0
+    toggle("notification_wider_details", R.string.notification_wider_details, settings.widerNotificationDetails,
+        R.string.notification_wider_details_summary, count = 1) { copy(widerNotificationDetails = it) }
+}
+
+@Composable
+private fun NotificationIndicatorButtons(selected: Set<NotificationIndicator>, count: Int, enabled: Boolean,
+    onChange: (NotificationIndicator, Boolean) -> Unit) {
+    SegmentedListItem(
+        shapes = ListItemDefaults.segmentedShapes(0, count),
+        colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.notification_indicators))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                    NotificationIndicator.entries.forEachIndexed { index, indicator ->
+                        val (drawable, label) = when (indicator) {
+                            NotificationIndicator.Text -> R.drawable.ms_text_fields to R.string.notification_indicator_text
+                            NotificationIndicator.Dot -> R.drawable.ms_app_badging to R.string.notification_indicator_dot
+                            NotificationIndicator.Outline -> R.drawable.ms_circle to R.string.notification_indicator_outline
+                            NotificationIndicator.Shade -> R.drawable.ms_edit_attributes to R.string.notification_indicator_shade
+                        }
+                        ToggleButton(checked = indicator in selected, onCheckedChange = { onChange(indicator, it) }, enabled = enabled,
+                            shapes = connectedShapes(index, NotificationIndicator.entries.size), contentPadding = PaddingValues(0.dp),
+                            modifier = Modifier.weight(1f).testTag("notification_indicator:${indicator.id}")) {
+                            Icon(painterResource(drawable), contentDescription = stringResource(label))
+                        }
+                    }
+                }
+            }
+        })
 }
 
 @Composable

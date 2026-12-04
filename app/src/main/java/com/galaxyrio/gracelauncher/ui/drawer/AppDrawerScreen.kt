@@ -83,6 +83,7 @@ fun AppDrawerScreen(
     onRetryPrivateSpace: () -> Unit = {},
     workExpanded: Boolean = false,
     onWorkProfileSettings: () -> Unit = {},
+    folderNotificationPreviews: (LauncherApp) -> List<AppNotification> = notificationsFor,
 ) {
     val appearance = LocalLauncherAppearance.current
     val listAppearance = LocalListAppearance.current
@@ -176,7 +177,7 @@ fun AppDrawerScreen(
                         showLabel = listAppearance.showNames(favorites = false),
                         folder = item.folder,
                         app = folderApps[item.folder.id] ?: item.folder.asApp(),
-                        notifications = notificationsFor(folderApps[item.folder.id] ?: item.folder.asApp()),
+                        notifications = folderNotificationPreviews(folderApps[item.folder.id] ?: item.folder.asApp()),
                         highlighted = highlightedAppKey == item.folder.key,
                         onOpen = { onOpenFolder(item.folder, it) },
                         onLongClick = { onEditFolder(item.folder) },

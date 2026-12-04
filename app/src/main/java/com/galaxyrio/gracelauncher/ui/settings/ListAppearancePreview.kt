@@ -59,7 +59,7 @@ internal fun ListAppearancePreview(uiState: LauncherUiState, list: ListAppearanc
                     onSwipeRight = { bounds -> popupState.openNotificationApp(content.notificationApp, bounds) },
                     gestures = gestures,
                     showLabel = list.showNames(favorites = false),
-                    notifications = popupSettings.previewNotifications(content.appNotifications))
+                    notifications = content.appNotifications)
                 if (!popupState.showNotifications) {
                     val category = uiState.appCategories.firstOrNull { it.placement == CategoryPlacement.AppList }
                     AppListSectionHeader(category?.let { categoryLabel(it) } ?: stringResource(R.string.app_category_pinned),

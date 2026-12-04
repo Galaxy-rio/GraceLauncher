@@ -1,12 +1,57 @@
 package com.galaxyrio.gracelauncher.data
 
 import com.galaxyrio.gracelauncher.data.notifications.AppNotification
+import org.json.JSONArray
 import org.json.JSONObject
 
 enum class NotificationDisplay(val id: String) {
     Normal("normal"), ExpandedOnly("expanded"), Hidden("hidden");
 
     fun visible(expanded: Boolean): Boolean = this == Normal || (expanded && this == ExpandedOnly)
+}
+
+enum class NotificationIndicator(val id: String) {
+    Text("text"), Dot("dot"), Outline("outline"), Shade("shade");
+
+    companion object {
+        val defaults = setOf(Text)
+
+        fun decode(array: JSONArray?): Set<NotificationIndicator> {
+            if (array == null) return defaults
+            return buildSet {
+                for (index in 0 until array.length()) {
+                    entries.firstOrNull { it.id == array.optString(index) }?.let(::add)
+                }
+            }
+        }
+    }
+}
+
+data class NotificationIndicatorStyle(
+    val useAppColor: Boolean = false,
+    /** null follows the App stack radius or the icon silhouette when only the icon is visible. */
+    val outlineRadiusDp: Int? = null,
+    val showCount: Boolean = false,
+    val shadeOpacity: Int = DefaultShadeOpacity,
+) {
+    internal fun json() = JSONObject().apply {
+        put("useAppColor", useAppColor)
+        outlineRadiusDp?.let { put("outlineRadiusDp", it.coerceIn(RadiusRange)) }
+        put("showCount", showCount)
+        put("shadeOpacity", shadeOpacity.coerceIn(0, 100))
+    }
+
+    companion object {
+        const val DefaultShadeOpacity = 25
+        val RadiusRange = 0..48
+
+        internal fun decode(json: JSONObject?) = if (json == null) NotificationIndicatorStyle() else NotificationIndicatorStyle(
+            useAppColor = json.optBoolean("useAppColor"),
+            outlineRadiusDp = json.optInt("outlineRadiusDp", -1).takeIf { it >= 0 }?.coerceIn(RadiusRange),
+            showCount = json.optBoolean("showCount"),
+            shadeOpacity = json.optInt("shadeOpacity", DefaultShadeOpacity).coerceIn(0, 100),
+        )
+    }
 }
 
 data class ShortcutsFoldersSettings(
@@ -31,6 +76,8 @@ data class ShortcutsFoldersSettings(
     val showAbsoluteNotificationTime: Boolean = false,
     val showNotificationPopupButton: Boolean = true,
     val compactNotificationArrow: Boolean = false,
+    val notificationIndicators: Set<NotificationIndicator> = NotificationIndicator.defaults,
+    val indicatorStyle: NotificationIndicatorStyle = NotificationIndicatorStyle(),
 ) {
     fun gesture(gesture: PopupGesture, scope: PopupGestureScope = PopupGestureScope.List): PopupGestureActions =
         if (scope == PopupGestureScope.InsidePopup) insideGestures[gesture] ?: DefaultInsideGestures.getValue(gesture)
@@ -76,6 +123,8 @@ data class ShortcutsFoldersSettings(
         .put("showAbsoluteNotificationTime", showAbsoluteNotificationTime)
         .put("showNotificationPopupButton", showNotificationPopupButton)
         .put("compactNotificationArrow", compactNotificationArrow)
+        .put("notificationIndicators", JSONArray(NotificationIndicator.entries.filter { it in notificationIndicators }.map { it.id }))
+        .put("indicatorStyle", indicatorStyle.json())
         .put("popupSwipeDistanceDp", popupSwipeDistanceDp.coerceIn(0, 48))
         .put("popupSwipeAngleDegrees", popupSwipeAngleDegrees.coerceIn(10, 90)).toString()
 
@@ -112,6 +161,8 @@ data class ShortcutsFoldersSettings(
                 showAbsoluteNotificationTime = json.optBoolean("showAbsoluteNotificationTime", false),
                 showNotificationPopupButton = json.optBoolean("showNotificationPopupButton", true),
                 compactNotificationArrow = json.optBoolean("compactNotificationArrow", false),
+                notificationIndicators = NotificationIndicator.decode(json.optJSONArray("notificationIndicators")),
+                indicatorStyle = NotificationIndicatorStyle.decode(json.optJSONObject("indicatorStyle")),
                 popupSwipeDistanceDp = json.optInt("popupSwipeDistanceDp", 8).coerceIn(0, 48),
                 popupSwipeAngleDegrees = json.optInt("popupSwipeAngleDegrees", 45).coerceIn(10, 90),
                 silentNotifications = NotificationDisplay.entries.firstOrNull { it.id == json.optString("silentNotifications") }

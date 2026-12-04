@@ -1345,7 +1345,8 @@ internal fun LauncherScreen(
         AppDrawerScreen(
             model = model,
             folderApps = (uiState.folders + listOfNotNull(workFolder, privateFolder, recentFolder)).associate { it.id to uiState.folderItem(it) },
-            notificationsFor = { uiState.notificationPreviewsFor(it) },
+            notificationsFor = { uiState.notificationsFor(it, expanded = false) },
+            folderNotificationPreviews = uiState::notificationPreviewsFor,
             appStackContent = { stack -> if (stack.isWidgetStack) com.galaxyrio.gracelauncher.ui.widgets.WidgetStack(stack, uiState,
                 enabled = drawerOpen && overlay == null && !systemActionAccess && buttonTransition == null,
                 onLongPress = { editFolder(stack) }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))

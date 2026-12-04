@@ -379,6 +379,23 @@
     <string name="popup_notification_suggested_replies">Suggested replies</string>
     <string name="popup_notification_progress">Progress notifications</string>
     <string name="notification_wider_details">Wider notification details</string>
+    <string name="notification_popups_heading">Pop-ups</string>
+    <string name="notification_indicators">Notification indicators</string>
+    <string name="notification_indicator_text">Text</string>
+    <string name="notification_indicator_dot">Dot</string>
+    <string name="notification_indicator_outline">Outline</string>
+    <string name="notification_indicator_shade">Shade</string>
+    <string name="notification_indicator_app_color">Use app color for indicators</string>
+    <string name="notification_outline_radius">Outline corner radius</string>
+    <string name="notification_dot_show_count">Show notification count</string>
+    <string name="notification_shade_opacity">Shade opacity</string>
+    <string name="notification_badge_number" translatable="false">%1$d</string>
+    <string name="notification_badge_overflow" translatable="false">%1$d+</string>
+    <plurals name="notification_badge_count">
+        <item quantity="one">%1$d notification</item>
+        <item quantity="other">%1$d notifications</item>
+    </plurals>
+    <string name="app_has_notifications">Has notifications</string>
     <string name="notification_center_icons">Center icons vertically</string>
     <string name="notification_absolute_time">Show absolute notification time</string>
     <string name="notification_show_popup_button">Show pop-up button</string>

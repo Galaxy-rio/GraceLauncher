@@ -399,6 +399,20 @@
     <string name="popup_notification_suggested_replies">候选回复</string>
     <string name="popup_notification_progress">进度通知</string>
     <string name="notification_wider_details">更宽的通知详情</string>
+    <string name="notification_popups_heading">弹窗</string>
+    <string name="notification_indicators">通知指示器</string>
+    <string name="notification_indicator_text">文字</string>
+    <string name="notification_indicator_dot">角标</string>
+    <string name="notification_indicator_outline">边框</string>
+    <string name="notification_indicator_shade">底色</string>
+    <string name="notification_indicator_app_color">指示器使用应用颜色</string>
+    <string name="notification_outline_radius">边框圆角半径</string>
+    <string name="notification_dot_show_count">显示通知数量</string>
+    <string name="notification_shade_opacity">底色不透明度</string>
+    <plurals name="notification_badge_count">
+        <item quantity="other">%1$d 条通知</item>
+    </plurals>
+    <string name="app_has_notifications">有通知</string>
     <string name="notification_center_icons">垂直居中显示图标</string>
     <string name="notification_absolute_time">显示通知绝对时间</string>
     <string name="notification_show_popup_button">显示打开弹出窗口的按钮</string>
