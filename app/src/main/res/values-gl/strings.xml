@@ -1292,6 +1292,19 @@
     <string name="notification_indicators">Indicadores da notificación</string>
     <string name="notification_indicator_text">Texto</string>
     <string name="notification_indicator_dot">Punto</string>
-    <string name="notification_indicator_outline">Contorna</string>
+    <string name="notification_indicator_outline">Contorno</string>
     <string name="notification_indicator_shade">Sombra</string>
+    <string name="notification_indicator_app_color">Empregar a cor da aplicación para os indicadores</string>
+    <string name="notification_outline_radius">Raio da esquina do contorno</string>
+    <string name="notification_dot_show_count">Amosar o reconto de notificacións</string>
+    <string name="notification_shade_opacity">Opacidade da sombra</string>
+    <plurals name="notification_badge_count">
+        <item quantity="one">%1$d notificación</item>
+        <item quantity="many">%1$d notificaciones</item>
+        <item quantity="other">%1$d notificacións</item>
+    </plurals>
+    <string name="app_has_notifications">Ten notificacións</string>
+    <string name="search_calculator">Calculadora</string>
+    <string name="search_calculator_summary">Amosa o resultado dunha expresión aritmética, como 2 + 2, como primeiro resultado da procura. Ao premer nel, cópiase a resposta.</string>
+    <string name="search_calculator_copied">Copiado %1$s</string>
 </resources>
