@@ -122,20 +122,27 @@ internal fun AppSearchScreen(
         uiState.apps, uiState.privateContentVisible, uiState.settings.privateSpace,
         uiState.privateApps, uiState.shortcutApps, uiState.shownShortcutKeys,
     ) { uiState.allApps }
-    val apps = remember(allApps, uiState.effectiveHiddenAppKeys, settings.hiddenApps) {
-        allApps.filter { it.folderId == null && (settings.hiddenApps || it.key !in uiState.effectiveHiddenAppKeys) }
+    val shortcutsEnabled = settings.enabled && settings.shortcuts
+    val hiddenKeys = uiState.effectiveHiddenAppKeys
+    val apps = remember(allApps, hiddenKeys, settings.hiddenApps, shortcutsEnabled) {
+        allApps.filter { app ->
+            app.folderId == null && (shortcutsEnabled || app.shortcut == null) &&
+                (settings.hiddenApps || app.key !in hiddenKeys)
+        }
     }
     val names = rememberAppSearchNames(apps)
     val allAppsByKey = remember(allApps) { allApps.associateBy { it.key } }
     val appsByKeySet = remember(apps) { apps.map { it.key }.toSet() }
-    val systemShortcuts = if (query.isNotEmpty() && settings.enabled && settings.shortcuts && uiState.hasShortcutAccess) {
+    val searchShortcuts = shortcutsEnabled && query.isNotEmpty()
+    val systemShortcuts = if (searchShortcuts && uiState.hasShortcutAccess) {
         val includePrivate = uiState.settings.privateSpace.exposesApps && uiState.privateSpace.accessible &&
             !uiState.privateSpace.locked
         val catalog = if (includePrivate) allApps else uiState.apps
         indexedShortcuts(actions, catalog, allAppsByKey, includePrivate)
     } else emptyList()
-    val customNames = remember(settings.customShortcuts) {
-        settings.customShortcuts.associate { it.id to SearchNames(it.name) }
+    val customShortcuts = if (searchShortcuts) settings.customShortcuts else emptyList()
+    val customNames = remember(customShortcuts) {
+        customShortcuts.associate { it.id to SearchNames(it.name) }
     }
     val results: List<SearchResult> = remember(apps, allAppsByKey, names, contacts, query, settings, hasContactsAccess, systemShortcuts) {
         if (query.isEmpty()) {
@@ -158,7 +165,7 @@ internal fun AppSearchScreen(
                 .thenByDescending { settings.appUseCounts[it.second.app.key] ?: 0 }
                 .thenComparator { a, b -> LauncherAppOrder.compare(a.second.app, b.second.app) })
                 .take(10).map { it.second }
-            val matchedCustom = settings.customShortcuts.mapNotNull { shortcut ->
+            val matchedCustom = customShortcuts.mapNotNull { shortcut ->
                 // An app alias obeys the hidden-app filter exactly like a
                 // regular app result: a hidden app stays hidden through its alias.
                 if (shortcut.isApp) {

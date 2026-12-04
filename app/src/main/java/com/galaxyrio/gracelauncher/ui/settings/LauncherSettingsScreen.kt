@@ -81,7 +81,7 @@ import kotlinx.coroutines.withContext
 
 internal enum class SettingsPage {
     Root, Productivity, Clock, ClockStyle, Calendar, CalendarSources, CalendarApp, Weather, WeatherApp, Themes, Advanced, Backup, Language, About, HiddenApps, Folders, FolderEditor,
-    Changelog, Licenses, AppLicense, IconPacks, IconDesigner, IconDesignerApp, PrivateSpace, PrivateSpaceEditor, Search,
+    Changelog, Licenses, AppLicense, IconPacks, IconDesigner, IconDesignerApp, PrivateSpace, PrivateSpaceEditor, Search, ShortcutSearch,
     MediaPlayer, MediaPlayerApp, GraceButton, GraceAction, GraceApp, GraceShortcut, GraceFolder, Gestures, WorkProfile, WorkProfileEditor,
     LabGraceButton, LabGesture, LabPopup, LabAccessibility, LabDismiss, Fonts, FontColors, FontShadow, ListAppearance, NotificationAppearance, Alphabet, ShortcutsFolders, AppStacks, WidgetStacks,
     GraceButtonAppearance, GraceButtonPosition, AgendaAppearance, SearchAppearance, MediaPlayerAppearance,
@@ -237,7 +237,8 @@ fun LauncherSettingsScreen(
                     SettingsPage.FeedScreen -> SettingsPlaceholder(stringResource(R.string.settings_feed_screen), "feed_screen_settings", back)
                     SettingsPage.StatusScreen -> SettingsPlaceholder(stringResource(R.string.settings_status_screen), "status_screen_settings", back)
                     SettingsPage.Clock -> ClockSettings(uiState, actions, back) { navigate(SettingsPage.ClockStyle) }
-                    SettingsPage.Search -> SearchSettingsScreen(uiState, actions, back)
+                    SettingsPage.Search -> SearchSettingsScreen(uiState, actions, back) { navigate(SettingsPage.ShortcutSearch) }
+                    SettingsPage.ShortcutSearch -> ShortcutSearchSettings(uiState, actions, back)
                     SettingsPage.ShortcutsFolders -> ShortcutsFoldersSettingsScreen(uiState, actions, back, navigate)
                     SettingsPage.ListPopupGestures -> PopupGestureSettingsScreen(uiState, actions, back, PopupGestureScope.List)
                     SettingsPage.InsidePopupGestures -> PopupGestureSettingsScreen(uiState, actions, back, PopupGestureScope.InsidePopup)
