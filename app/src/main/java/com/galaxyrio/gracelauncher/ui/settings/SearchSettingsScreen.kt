@@ -48,7 +48,7 @@ import com.galaxyrio.gracelauncher.ui.components.AppIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
 
-private const val SearchOptionCount = 7
+private const val SearchOptionCount = 8
 
 @Composable
 internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
@@ -124,6 +124,10 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
                 SearchOptionWithSwitch(stringResource(R.string.search_shortcuts), stringResource(R.string.search_shortcuts_summary),
                     settings.shortcuts, 6, "search_shortcuts", settings.enabled,
                     onOpen = onShortcutSearch, onToggle = { value -> update { it.copy(shortcuts = value) } })
+            }
+            item {
+                SettingsToggleItem(stringResource(R.string.search_calculator), stringResource(R.string.search_calculator_summary),
+                    settings.calculator, 7, SearchOptionCount, "search_calculator", enabled = settings.enabled) { value -> update { it.copy(calculator = value) } }
             }
         }
     }
