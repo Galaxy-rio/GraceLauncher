@@ -7,6 +7,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -184,7 +185,10 @@ internal fun AppSearchScreen(
             // the app matches: typing "2 + 2" is asking for 4, not for an
             // app named 2. The evaluator returns null for anything that is
             // not a complete expression, so ordinary queries are untouched.
-            val calculation = Calculator.evaluate(query)?.let { SearchResult.Calculation(query.trim(), it) }
+            // The calculator is off by default, and when it is off the
+            // expression is never evaluated, so ordinary searches and the
+            // keyboard's Search action keep their current behavior.
+            val calculation = if (settings.calculator) Calculator.evaluate(query)?.let { SearchResult.Calculation(query.trim(), it) } else null
             buildList {
                 calculation?.let { add(it) }
                 matchedApps.forEach { add(SearchResult.App(it.second)) }
@@ -201,13 +205,18 @@ internal fun AppSearchScreen(
             is SearchResult.Calculation -> {
                 // Tapping the result copies it, so it can be pasted into a
                 // message or a note; there is nothing to launch. The toast
-                // only fires when the clipboard actually took the value.
-                // (On Android 13+ the system shows its own copy confirmation
-                // as well; the toast is the feedback on older versions.)
+                // only fires when the clipboard actually took the value, and
+                // only on Android 12L and earlier: Android 13 and later
+                // show a system clipboard confirmation instead.
                 val clipboard = context.getSystemService(ClipboardManager::class.java)
                 if (clipboard != null) {
                     clipboard.setPrimaryClip(ClipData.newPlainText(result.expression, result.result))
-                    Toast.makeText(context, context.getString(R.string.search_calculator_copied, result.result), Toast.LENGTH_SHORT).show()
+                    // Android 13 and later show a system clipboard
+                    // confirmation, so the toast is only needed on
+                    // Android 12L and earlier.
+                    if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.S_V2) {
+                        Toast.makeText(context, context.getString(R.string.search_calculator_copied, result.result), Toast.LENGTH_SHORT).show()
+                    }
                 }
                 onDismiss()
             }
@@ -290,10 +299,10 @@ internal fun AppSearchScreen(
                     is SearchResult.Shortcut -> result.app.label
                     is SearchResult.Custom -> result.shortcut.name
                     is SearchResult.Contact -> result.contact.name
-                    // The whole answer is the label, in the same large style
-                    // as any other first result: the expression is already in
-                    // the search bar, the result is the new information.
-                    is SearchResult.Calculation -> result.expression + " = " + result.result
+                    // The answer on its own: the expression is already
+                    // visible in the search field, and a long expression in
+                    // a single line can cut the answer off.
+                    is SearchResult.Calculation -> result.result
                     SearchResult.Internet -> stringResource(R.string.search_internet_result)
                 }
                 val resultDisplay = when (result) {

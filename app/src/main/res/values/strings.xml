@@ -840,6 +840,8 @@
     <string name="search_hidden_apps_summary">Include apps hidden from the app list</string>
     <string name="search_shortcuts">Shortcut search</string>
     <string name="search_shortcuts_summary">System &amp; custom shortcuts</string>
+    <string name="search_calculator">Calculator</string>
+    <string name="search_calculator_summary">Show the result of an arithmetic expression, like 2 + 2, as the first search result. Tapping it copies the answer.</string>
     <string name="search_custom_shortcuts">Custom shortcuts</string>
     <string name="search_custom_shortcuts_empty">No custom shortcuts yet</string>
     <string name="search_custom_shortcut_create">Create custom shortcuts</string>
