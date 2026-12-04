@@ -1288,4 +1288,10 @@
     <string name="list_symbol_heading">Símbolo</string>
     <string name="list_app_name_heading">Nome da aplicación</string>
     <string name="list_preview_mark_read">Marcar como lido</string>
+    <string name="notification_popups_heading">Fiestras emerxentes</string>
+    <string name="notification_indicators">Indicadores da notificación</string>
+    <string name="notification_indicator_text">Texto</string>
+    <string name="notification_indicator_dot">Punto</string>
+    <string name="notification_indicator_outline">Contorna</string>
+    <string name="notification_indicator_shade">Sombra</string>
 </resources>
