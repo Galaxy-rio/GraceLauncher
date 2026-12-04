@@ -47,7 +47,8 @@ internal fun IconDesignerColorPicker(title: String, choice: IconColor?, theme: I
     onChange: (IconColor?) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier, fallback: Int = theme,
     allowFromApp: Boolean = false, appColor: Int? = null, fontColors: FontColors? = null,
     fromAppLabel: String? = null, fromAppSummary: String? = null,
-    inheritedFontColor: IconColor = IconColor(0, fontColorId = FontColors.WallpaperId)) {
+    inheritedFontColor: IconColor = IconColor(0, fontColorId = FontColors.WallpaperId),
+    onDelete: (() -> Unit)? = null) {
     val scheme = MaterialTheme.colorScheme
     // Keep inherited text colors linked to their palette or Material surface role.
     val selectedColor = choice?.takeUnless { it.fontColorId != null && fontColors != null && fontColors.color(it.fontColorId) == null }
@@ -172,7 +173,13 @@ internal fun IconDesignerColorPicker(title: String, choice: IconColor?, theme: I
                     onChange(automatic.copy(brightnessShift = it.toInt()))
                 }
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (onDelete != null) TextButton(onClick = onDelete,
+                    modifier = Modifier.testTag("icon_designer_color_delete"),
+                    colors = ButtonDefaults.textButtonColors(contentColor = scheme.error)) {
+                    Text(stringResource(R.string.settings_delete))
+                }
+                Spacer(Modifier.weight(1f))
                 TextButton(onClick = { onChange(default); onClose() }, Modifier.testTag("icon_designer_color_reset")) {
                     Text(stringResource(R.string.icon_designer_reset))
                 }
