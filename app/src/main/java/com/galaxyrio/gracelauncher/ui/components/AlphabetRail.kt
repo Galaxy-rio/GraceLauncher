@@ -351,8 +351,11 @@ fun AlphabetRail(
                         // rail; mirror its offset, not the glyph drawn inside it.
                         translationX = inwardDirection * (indicatorSize + railGlyphHalfWidth + indicatorGap - railWidth / 2f +
                             (basePull + extraPull) * wave)
-                        translationY = railTopPx + drift + (state.fingerY - indicatorSize / 2f)
-                            .coerceIn(0f, (railHeightPx - indicatorSize).coerceAtLeast(0f))
+                        // Clamp the center to the first/last glyph, not the whole
+                        // bubble to the rail. Its larger radius may extend beyond
+                        // either end without pushing it away from the selected item.
+                        val centerY = state.fingerY.coerceIn(cellHeightPx / 2f, (entries.size - 0.5f) * cellHeightPx)
+                        translationY = railTopPx + drift + centerY - indicatorSize / 2f
                         alpha = wave
                         scaleX = 0.85f + wave * 0.15f
                         scaleY = scaleX
