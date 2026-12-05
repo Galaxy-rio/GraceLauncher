@@ -662,6 +662,8 @@
     <string name="icon_designer_invert_background">反转图标背景识别</string>
     <string name="icon_designer_invert_background_summary">仅对单层图片生效：改用浅色区域作为符号，而非默认的深色区域</string>
     <string name="icon_designer_tray_color">托盘颜色</string>
+    <string name="icon_designer_tray_opacity">托盘透明度</string>
+    <string name="icon_designer_tray_shadow">托盘阴影</string>
     <string name="icon_designer_symbol_color">符号颜色</string>
     <string name="icon_designer_original_color">原始颜色</string>
     <string name="icon_designer_custom_color">自定义颜色</string>

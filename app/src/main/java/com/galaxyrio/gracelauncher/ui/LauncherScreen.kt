@@ -1457,6 +1457,7 @@ internal fun LauncherScreen(
             GraceButton(settings = uiState.settings.graceButton, editing = editingHome && !drawerOpen,
                 size = buttonBounds.size.dp,
                 artwork = uiState.graceButtonApp?.icon.takeIf { GraceButtonIcon.key in uiState.itemIcons },
+                trayShadowDesign = uiState.graceButtonApp?.trayShadowDesign,
                 design = GraceButtonIcon.choice(uiState.itemIcons[GraceButtonIcon.key]).design ?: GraceButtonIcon.defaults,
                 enabled = overlay == null && !systemActionAccess && buttonTransition == null,
                 hidden = searchTransition != null || drawerTransition != null,

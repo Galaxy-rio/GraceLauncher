@@ -166,7 +166,7 @@ fun AppIcon(app: LauncherApp, modifier: Modifier = Modifier, size: Dp = 38.dp, a
                 }
             }
             app.icon != null -> {
-                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(displaySize))
+                Image(bitmap = app.icon, contentDescription = null, modifier = Modifier.size(displaySize).iconTrayShadow(app.trayShadowDesign))
             }
             app.folderId != null -> {
                 FolderIcon(Modifier, displaySize, when (app.folderId) {

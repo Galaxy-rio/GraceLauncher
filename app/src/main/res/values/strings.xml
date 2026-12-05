@@ -671,6 +671,8 @@
     <string name="icon_designer_invert_background">Invert icon background detection</string>
     <string name="icon_designer_invert_background_summary">For flat images only: use light areas as the symbol instead of dark areas</string>
     <string name="icon_designer_tray_color">Tray color</string>
+    <string name="icon_designer_tray_opacity">Tray opacity</string>
+    <string name="icon_designer_tray_shadow">Tray shadow</string>
     <string name="icon_designer_symbol_color">Symbol color</string>
     <string name="icon_designer_original_color">Original color</string>
     <string name="icon_designer_custom_color">Custom color</string>
