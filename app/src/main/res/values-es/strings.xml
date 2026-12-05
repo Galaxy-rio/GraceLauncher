@@ -1271,7 +1271,6 @@
     <string name="search_shortcuts_summary">Sistema y accesos directos personalizados</string>
     <string name="search_custom_shortcuts">Accesos directos personalizados</string>
     <string name="search_custom_shortcuts_empty">Aún no hay accesos directos personalizados</string>
-    <string name="search_custom_shortcuts_count">%1$d guardados</string>
     <string name="search_custom_shortcut_add">Añadir acceso directo</string>
     <string name="search_custom_shortcut_duplicate">Ya existe un acceso directo con ese nombre y destino</string>
     <string name="search_custom_shortcut_delete">Borrar acceso directo %1$s</string>

@@ -1302,7 +1302,6 @@
     <string name="search_shortcuts_summary">Показывать в результатах поиска ярлыки системных приложений, например, Новая приватная вкладка. Сохраненные Вами ярылки всегда в поиске.</string>
     <string name="search_custom_shortcuts">Пользовательские ярлыки</string>
     <string name="search_custom_shortcuts_empty">Еще нет</string>
-    <string name="search_custom_shortcuts_count">%1$d сохранено</string>
     <string name="search_custom_shortcut_add">Добавить ярлык</string>
     <string name="search_custom_shortcut_duplicate">Ярлык с этим наименованием и связью уже существует</string>
     <string name="search_custom_shortcut_delete">Удалить ярлык</string>

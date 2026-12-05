@@ -1257,7 +1257,6 @@
     <string name="search_shortcuts_summary">Sistema e atallos personalizados</string>
     <string name="search_custom_shortcuts">Atallos personalizados</string>
     <string name="search_custom_shortcuts_empty">Aínda non hai atallos personalizados</string>
-    <string name="search_custom_shortcuts_count">%1$d gardados</string>
     <string name="search_custom_shortcut_add">Engadir atallo</string>
     <string name="search_custom_shortcut_duplicate">Xa existe un atallo con ese nome e destino</string>
     <string name="search_custom_shortcut_delete">Eliminar o atallo %1$s</string>
