@@ -835,7 +835,7 @@
     <string name="category_rule_frequent">Aberta con máis frecuencia</string>
     <string name="category_icon">Icona</string>
     <string name="category_placement">Amosar en</string>
-    <string name="category_home">Pantalla do inicio</string>
+    <string name="category_home">Pantalla de inicio</string>
     <string name="category_notification_levels">Niveis de notificación</string>
     <string name="category_notification_silent">Silencio</string>
     <string name="category_notification_normal">Normal</string>
@@ -1235,9 +1235,9 @@
     <string name="backup_exported">Copia de seguranza gardada.</string>
     <string name="backup_export_failed">A copia de seguranza non se puido gardar.</string>
     <string name="backup_restore_failed">A copia de seguranza non se puido restaurar.</string>
-    <string name="home_screen_enable">Habilitar a pantalla do inicio</string>
+    <string name="home_screen_enable">Habilitar a pantalla de inicio</string>
     <string name="home_disable_scrolling">Desactivar o desprazamento</string>
-    <string name="home_disable_scrolling_summary">Bloquea a pantalla do inicio. É posible que parte do contido da pantalla do inicio estea agochado.</string>
+    <string name="home_disable_scrolling_summary">Bloquea a pantalla do inicio. É posible que parte do contido da pantalla de inicio estea agochado.</string>
     <string name="home_disable_stretch">Desactivar o efecto de estiramento</string>
     <string name="calendar_date_long_press">Manter premida a data</string>
     <string name="calendar_action_open_calendar">Abrir o calendario</string>
@@ -1309,4 +1309,6 @@
     <string name="search_calculator">Calculadora</string>
     <string name="search_calculator_summary">Amosa o resultado dunha expresión aritmética, como 2 + 2, como primeiro resultado da procura. Ao premer nel, cópiase a resposta.</string>
     <string name="search_calculator_copied">Copiado %1$s</string>
+    <string name="settings_wallpaper_effects_home">Aplicar tamén na pantalla de inicio</string>
+    <string name="settings_wallpaper_effects_home_summary">Manter visibles os efectos de atenuación e desenfoque na pantalla de inicio</string>
 </resources>
