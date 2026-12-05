@@ -1133,7 +1133,9 @@ internal fun LauncherScreen(
     val homeLift = if (drawerBackProgress > 0f) drawerVisibility else homeListMotion.home.value.y
     val drawerLift = homeListMotion.drawer.value.y - drawerBackProgress
     val pageLiftDistance = with(LocalDensity.current) { 24.dp.toPx() }
+    val wallpaperEffectsOnHome = uiState.settings.listAppearance.wallpaperEffectsOnHome
     val wallpaperEffectVisibility = when {
+        wallpaperEffectsOnHome -> 1f
         searchTransition != null -> searchTransition.searchBackground
         drawerTransition != null -> drawerTransition.fraction
         searching -> searchAlpha * (1f - backProgress.value)
@@ -1226,7 +1228,8 @@ internal fun LauncherScreen(
       // One wallpaper treatment serves both transparent search and the alphabetical app list.
       val revealDimAlpha = if (drawerTransition != null && uiState.settings.dimWallpaper)
           uiState.settings.wallpaperDimAmount.coerceIn(0, 100) / 100f else dimAlpha
-      Box(Modifier.fillMaxSize().graceReveal(drawerTransition, reveal = true).background(wallpaperTint.copy(alpha = revealDimAlpha)))
+      Box(Modifier.fillMaxSize().graceReveal(drawerTransition.takeUnless { wallpaperEffectsOnHome }, reveal = true)
+          .background(wallpaperTint.copy(alpha = revealDimAlpha)))
       CompositionLocalProvider(LocalFontShadowEnabled provides true,
           LocalLauncherInputEnabled provides (!fullScreen && !editingHome && backProgress.value == 0f && buttonTransition == null)) {
       BoxWithConstraints(
