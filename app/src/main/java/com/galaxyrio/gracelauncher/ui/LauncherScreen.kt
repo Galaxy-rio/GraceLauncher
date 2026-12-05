@@ -159,6 +159,9 @@ import com.galaxyrio.gracelauncher.ui.theme.WallpaperBlur
 import com.galaxyrio.gracelauncher.ui.widgets.LocalWidgetHost
 import com.galaxyrio.gracelauncher.ui.widgets.rememberWidgetHost
 import com.galaxyrio.gracelauncher.ui.theme.wallpaperTint
+import com.galaxyrio.gracelauncher.ui.components.LocalNotificationShadeBlur
+import com.galaxyrio.gracelauncher.ui.components.NotificationShadeBlurSurface
+import com.galaxyrio.gracelauncher.ui.components.rememberNotificationShadeBlur
 import java.time.Duration
 import java.time.Instant
 import kotlinx.coroutines.delay
@@ -1226,10 +1229,14 @@ internal fun LauncherScreen(
     }
     val homeGestureRadius = with(LocalDensity.current) { 24.dp.toPx() }
     val widgetHost = rememberWidgetHost()
+    val shadeBlur = rememberNotificationShadeBlur(popupSettings, visible = !fullScreen &&
+        buttonTransition == null && drawerTransition == null)
     CompositionLocalProvider(LocalLauncherAppearance provides appearance, LocalListAppearance provides uiState.settings.listAppearance,
         LocalHapticFeedback provides haptics, LocalWidgetHost provides widgetHost,
         LocalPopupGestureSettings provides popupSettings,
+        LocalNotificationShadeBlur provides shadeBlur.takeIf { drawerOpen },
         LocalSettingsSystemBarBackground provides { settingsBarBackground = it }) {
+      NotificationShadeBlurSurface(shadeBlur, popupSettings.indicatorStyle.shadeBlurRadius.dp, Modifier.fillMaxSize())
       // One wallpaper treatment serves both transparent search and the alphabetical app list.
       val revealDimAlpha = if (drawerTransition != null && uiState.settings.dimWallpaper)
           uiState.settings.wallpaperDimAmount.coerceIn(0, 100) / 100f else dimAlpha
@@ -1281,7 +1288,7 @@ internal fun LauncherScreen(
                 DateAction.NewTask -> actions.newTask()
             }
         }
-        CompositionLocalProvider(LocalHomeAnimationTarget provides true) {
+        CompositionLocalProvider(LocalHomeAnimationTarget provides true, LocalNotificationShadeBlur provides shadeBlur.takeUnless { drawerOpen }) {
           HorizontalPager(
             state = homePager, beyondViewportPageCount = 1,
             userScrollEnabled = homeEnabled && uiState.settings.widgetScreen.enabled &&

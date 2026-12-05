@@ -111,8 +111,9 @@ internal fun NotificationFrame(app: LauncherApp, display: IconDisplaySettings, i
     val fill = shadeBase.copy(alpha = LocalPopupGestureSettings.current.indicatorStyle.shadeOpacity / 100f)
     val appearance = LocalLauncherAppearance.current
     val frame = Modifier.testTag("notification_frame:${app.key}")
+    @Composable
     fun Modifier.frameShape(shape: Shape) =
-        then(if (shade) Modifier.background(fill, shape) else Modifier)
+        then(if (shade) Modifier.notificationShadeBlur(shape).background(fill, shape) else Modifier)
             .then(if (outline) Modifier.border(stroke, primary, shape) else Modifier)
 
     if (!iconOnly) {
@@ -140,6 +141,7 @@ internal fun NotificationFrame(app: LauncherApp, display: IconDisplaySettings, i
     // Like the stack ripple, use the finished artwork's alpha so packs and per-app designs retain their silhouette.
     // Isolate the cutout from the wallpaper and the actual icon, which is drawn by the row above this frame.
     Box(modifier.then(frame)
+        .then(if (shade) Modifier.notificationShadeBlur(mask = mask) else Modifier)
         .then(if (outline) Modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen } else Modifier)
         .drawWithCache {
             // AppIcon's Image uses ContentScale.Fit, including for non-square pack artwork.

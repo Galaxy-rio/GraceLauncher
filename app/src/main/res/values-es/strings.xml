@@ -1312,6 +1312,8 @@
     <string name="notification_outline_radius">Radio de la esquina del contorno</string>
     <string name="notification_dot_show_count">Mostrar el recuento de notificaciones</string>
     <string name="notification_shade_opacity">Opacidad de la sombra</string>
+    <string name="notification_shade_blur">Desenfocar el fondo</string>
+    <string name="notification_shade_blur_requires_android_17">El desenfoque de esta zona requiere Android 17 o posterior</string>
     <plurals name="notification_badge_count">
         <item quantity="one">%1$d notificación</item>
         <item quantity="many">%1$d notificaciones</item>

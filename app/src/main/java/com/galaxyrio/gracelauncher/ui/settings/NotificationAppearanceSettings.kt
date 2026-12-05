@@ -2,6 +2,7 @@
 
 package com.galaxyrio.gracelauncher.ui.settings
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -37,6 +38,7 @@ import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.displayColor
 import com.galaxyrio.gracelauncher.ui.components.LauncherRowIconSize
 import com.galaxyrio.gracelauncher.ui.components.appStackCornerRadius
+import com.galaxyrio.gracelauncher.ui.theme.rememberWallpaperBlurAvailable
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -76,8 +78,12 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
     var radiusDraft by remember(tab, settings.shortcutsFolders.notificationIndicators) { mutableStateOf<Int?>(null) }
     var opacityDraft by remember(tab, settings.shortcutsFolders.notificationIndicators) { mutableStateOf<Int?>(null) }
     val savedIndicators = settings.shortcutsFolders.indicatorStyle
+    val shadeSelected = NotificationIndicator.Shade in settings.shortcutsFolders.notificationIndicators
+    val blurAvailable = tab == NotificationAppearanceTab.Style && shadeSelected &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && rememberWallpaperBlurAvailable()
+    var blurDraft by remember(tab, shadeSelected, savedIndicators.blurShadeBackground) { mutableStateOf<Int?>(null) }
     val indicatorPreview = savedIndicators.copy(outlineRadiusDp = radiusDraft ?: savedIndicators.outlineRadiusDp,
-        shadeOpacity = opacityDraft ?: savedIndicators.shadeOpacity)
+        shadeOpacity = opacityDraft ?: savedIndicators.shadeOpacity, shadeBlurRadius = blurDraft ?: savedIndicators.shadeBlurRadius)
     val previewState = if (indicatorPreview == savedIndicators) uiState else uiState.copy(
         settings = settings.copy(shortcutsFolders = settings.shortcutsFolders.copy(indicatorStyle = indicatorPreview)))
     val iconSize = settings.iconDesign?.design?.iconSize ?: 100
@@ -118,7 +124,8 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
                 NotificationAppearanceTab.Style -> NotificationControls("list_notification_controls", styleList) {
                     notificationAppearanceControls(settings.shortcutsFolders, actions, indicatorPreview,
                         appStackCornerRadius(LauncherRowIconSize * (iconSize / 100f)).value.roundToInt(),
-                        onPreviewRadius = { radiusDraft = it }, onPreviewOpacity = { opacityDraft = it })
+                        blurAvailable, onPreviewRadius = { radiusDraft = it }, onPreviewOpacity = { opacityDraft = it },
+                        onPreviewBlur = { blurDraft = it })
                 }
                 NotificationAppearanceTab.Font -> NotificationControls("notification_font_controls", fontList) {
                     for (location in listOf(NotificationTextLocation.AppList, NotificationTextLocation.Popup)) {
@@ -160,24 +167,29 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
 }
 
 private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFoldersSettings, actions: LauncherActions,
-    preview: NotificationIndicatorStyle, automaticRadius: Int, onPreviewRadius: (Int?) -> Unit, onPreviewOpacity: (Int?) -> Unit) {
+    preview: NotificationIndicatorStyle, automaticRadius: Int, blurAvailable: Boolean,
+    onPreviewRadius: (Int?) -> Unit, onPreviewOpacity: (Int?) -> Unit, onPreviewBlur: (Int?) -> Unit) {
     val selected = settings.notificationIndicators
     val graphical = selected.count { it != NotificationIndicator.Text }
-    val groupSize = 8 + graphical + if (graphical > 0) 1 else 0
+    val shade = NotificationIndicator.Shade in selected
+    val supportsRegionBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
+    val blurChecked = supportsRegionBlur && settings.indicatorStyle.blurShadeBackground
+    val showBlurSlider = shade && blurChecked
+    val groupSize = 8 + graphical + listOf(graphical > 0, shade, showBlurSlider).count { it }
     var next = 1
     fun toggle(tag: String, title: Int, checked: Boolean, summary: Int? = null, enabled: Boolean = true,
         count: Int = groupSize, defaultChecked: Boolean? = null,
         change: ShortcutsFoldersSettings.(Boolean) -> ShortcutsFoldersSettings) {
         val index = next++
-        item(tag) {
+        animatedSettingsItem(tag) {
             SettingsToggleItem(stringResource(title), summary?.let { stringResource(it) }, checked, index, count, tag,
                 enabled = settings.enabled && enabled, defaultChecked = defaultChecked) { value ->
                 actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.change(value)) }
             }
         }
     }
-    item("notification_heading") { SettingsHeading(stringResource(R.string.list_appearance_tab_notification)) }
-    item("notification_indicators") {
+    animatedSettingsItem("notification_heading") { SettingsHeading(stringResource(R.string.list_appearance_tab_notification)) }
+    animatedSettingsItem("notification_indicators") {
         NotificationIndicatorButtons(selected, groupSize, settings.enabled && LocalSettingsStorageState.current.canEdit) { indicator, checked ->
             actions.updateSettings { current ->
                 val popup = current.shortcutsFolders
@@ -190,7 +202,7 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
         settings.indicatorStyle.useAppColor, defaultChecked = false) { copy(indicatorStyle = indicatorStyle.copy(useAppColor = it)) }
     if (NotificationIndicator.Outline in selected) {
         val index = next++
-        item("notification_outline_radius") {
+        animatedSettingsItem("notification_outline_radius") {
             fun commit(radius: Int?) {
                 actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(
                     indicatorStyle = it.shortcutsFolders.indicatorStyle.copy(outlineRadiusDp = radius))) }
@@ -209,14 +221,36 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
     }
     if (NotificationIndicator.Dot in selected) toggle("notification_dot_show_count", R.string.notification_dot_show_count,
         settings.indicatorStyle.showCount, defaultChecked = false) { copy(indicatorStyle = indicatorStyle.copy(showCount = it)) }
-    if (NotificationIndicator.Shade in selected) {
+    if (shade) {
         val index = next++
-        item("notification_shade_opacity") {
+        animatedSettingsItem("notification_shade_opacity") {
             ListSpacingSlider(stringResource(R.string.notification_shade_opacity), preview.shadeOpacity, NotificationIndicatorStyle.DefaultShadeOpacity,
                 0..100, index, groupSize, "notification_shade_opacity", onPreview = onPreviewOpacity, suffix = "%", enabled = settings.enabled) { value ->
                 actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(
                     indicatorStyle = it.shortcutsFolders.indicatorStyle.copy(shadeOpacity = value))) }
                 onPreviewOpacity(null)
+            }
+        }
+        val blurSummary = when {
+            !supportsRegionBlur -> R.string.notification_shade_blur_requires_android_17
+            !blurAvailable -> R.string.settings_blur_unavailable
+            else -> null
+        }
+        toggle("notification_shade_blur", R.string.notification_shade_blur, blurChecked,
+            summary = blurSummary, enabled = supportsRegionBlur, defaultChecked = false) {
+            copy(indicatorStyle = indicatorStyle.copy(blurShadeBackground = it))
+        }
+        if (showBlurSlider) {
+            val blurIndex = next++
+            animatedSettingsItem("notification_shade_blur_radius") {
+                ListSpacingSlider(stringResource(R.string.settings_wallpaper_blur_amount), preview.shadeBlurRadius,
+                    NotificationIndicatorStyle.DefaultShadeBlurRadius, NotificationIndicatorStyle.ShadeBlurRange,
+                    blurIndex, groupSize, "notification_shade_blur_radius", onPreview = onPreviewBlur,
+                    enabled = settings.enabled && blurAvailable) { value ->
+                    actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(
+                        indicatorStyle = it.shortcutsFolders.indicatorStyle.copy(shadeBlurRadius = value))) }
+                    onPreviewBlur(null)
+                }
             }
         }
     }
@@ -238,7 +272,7 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
     }
     toggle("notification_compact_arrow", R.string.notification_compact_arrow, settings.compactNotificationArrow,
         R.string.notification_compact_arrow_summary, enabled = settings.showNotificationPopupButton) { copy(compactNotificationArrow = it) }
-    item("popups_heading") { SettingsHeading(stringResource(R.string.notification_popups_heading)) }
+    animatedSettingsItem("popups_heading") { SettingsHeading(stringResource(R.string.notification_popups_heading)) }
     next = 0
     toggle("notification_wider_details", R.string.notification_wider_details, settings.widerNotificationDetails,
         R.string.notification_wider_details_summary, count = 1) { copy(widerNotificationDetails = it) }

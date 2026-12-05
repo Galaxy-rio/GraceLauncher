@@ -2,6 +2,9 @@
 
 package com.galaxyrio.gracelauncher.ui.settings
 
+import com.galaxyrio.gracelauncher.ui.components.LocalNotificationShadeBlur
+import com.galaxyrio.gracelauncher.ui.components.NotificationShadeBlurSurface
+import com.galaxyrio.gracelauncher.ui.components.rememberNotificationShadeBlur
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.tween
@@ -209,15 +212,20 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
 internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance, iconSize: Int, showNotifications: Boolean,
     onBack: () -> Unit, controls: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) {
     val preview = remember(showNotifications) { ListAppearancePreviewState(showNotifications) }
+    val popupSettings = uiState.settings.shortcutsFolders
+    val shadeBlur = rememberNotificationShadeBlur(popupSettings, visible = showNotifications)
+    NotificationShadeBlurSurface(shadeBlur, popupSettings.indicatorStyle.shadeBlurRadius.dp, Modifier.matchParentSize())
     val title = if (showNotifications) R.string.settings_notification_appearance else R.string.settings_favorites_app_list
     SettingsPreviewScaffold(uiState, stringResource(title),
         if (showNotifications) "notification_appearance" else "list_appearance", onBack) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val previewMaxHeight = (maxHeight - LocalSettingsBottomInset.current).coerceAtLeast(0.dp) * .45f
             Column(Modifier.fillMaxSize()) {
-                ListAppearancePreview(uiState, list, iconSize,
-                    Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(max = previewMaxHeight)
-                        .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()), popupState = preview)
+                CompositionLocalProvider(LocalNotificationShadeBlur provides shadeBlur) {
+                    ListAppearancePreview(uiState, list, iconSize,
+                        Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(max = previewMaxHeight)
+                            .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()), popupState = preview)
+                }
                 Box(Modifier.weight(1f).fillMaxWidth().settingsPreviewScrim()
                     .padding(start = 16.dp, top = 16.dp, end = 16.dp).clipToBounds()) { controls() }
             }

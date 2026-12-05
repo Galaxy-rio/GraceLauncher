@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -15,6 +16,8 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -36,6 +39,9 @@ import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.LauncherAppRow
 import com.galaxyrio.gracelauncher.ui.components.FolderRow
 import com.galaxyrio.gracelauncher.ui.components.LocalPopupGestureSettings
+import com.galaxyrio.gracelauncher.ui.components.LocalNotificationShadeBlur
+import com.galaxyrio.gracelauncher.ui.components.NotificationShadeBlurSurface
+import com.galaxyrio.gracelauncher.ui.components.rememberNotificationShadeBlur
 import com.galaxyrio.gracelauncher.ui.theme.GraceLauncherTheme
 import java.io.File
 import org.junit.Assert.*
@@ -189,6 +195,96 @@ class AppNotificationUiTest {
         assertCount(102)
         compose.runOnIdle { notifications = emptyList() }
         compose.onNode(hasTestTag("notification_dot:${app.key}") and inDrawer, true).assertDoesNotExist()
+    }
+
+    @SdkSuppress(minSdkVersion = 37)
+    @Test fun shadeBlursOnlyTheBackdropInsideTheNotificationRow() {
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val manager = instrumentation.targetContext.getSystemService(android.view.WindowManager::class.java)
+        org.junit.Assume.assumeTrue(manager.isCrossWindowBlurEnabled)
+        var row = Rect.Zero
+        var rowTop by mutableStateOf(72.dp)
+        var showName by mutableStateOf(true)
+        val disc = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888).apply {
+            android.graphics.Canvas(this).drawCircle(48f, 48f, 48f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG))
+        }
+        var sample by mutableStateOf(app.copy(icon = disc.asImageBitmap()))
+        popupSettings = popupSettings.copy(notificationIndicators = setOf(NotificationIndicator.Shade),
+            indicatorStyle = NotificationIndicatorStyle(shadeOpacity = 0))
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                Box(Modifier.fillMaxSize()) {
+                    // A striped surface stands in for the system wallpaper without changing the device wallpaper.
+                    AndroidView(factory = { context -> android.view.SurfaceView(context).apply {
+                        compositionOrder = -3
+                        holder.addCallback(object : android.view.SurfaceHolder.Callback {
+                            override fun surfaceCreated(holder: android.view.SurfaceHolder) = Unit
+                            override fun surfaceDestroyed(holder: android.view.SurfaceHolder) = Unit
+                            override fun surfaceChanged(holder: android.view.SurfaceHolder, format: Int, width: Int, height: Int) {
+                                val canvas = holder.lockCanvas()
+                                try {
+                                    canvas.drawColor(android.graphics.Color.WHITE)
+                                    val ink = android.graphics.Paint().apply { color = android.graphics.Color.BLACK }
+                                    for (x in 0 until width step 8) canvas.drawRect(x.toFloat(), 0f, x + 4f, height.toFloat(), ink)
+                                } finally { holder.unlockCanvasAndPost(canvas) }
+                            }
+                        })
+                    } }, modifier = Modifier.matchParentSize())
+                    val scene = rememberNotificationShadeBlur(popupSettings, visible = true)
+                    NotificationShadeBlurSurface(scene, popupSettings.indicatorStyle.shadeBlurRadius.dp, Modifier.matchParentSize())
+                    CompositionLocalProvider(LocalNotificationShadeBlur provides scene, LocalPopupGestureSettings provides popupSettings) {
+                        LauncherAppRow(sample, {}, {}, Modifier.padding(start = 24.dp, top = rowTop).width(248.dp)
+                            .onGloballyPositioned { node ->
+                                val origin = node.localToScreen(Offset.Zero)
+                                row = Rect(origin.x, origin.y, origin.x + node.size.width, origin.y + node.size.height)
+                            }, showLabel = showName, notifications = listOf(message))
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        fun visibleContrast(blurred: Boolean, alsoClearAt: Int? = null,
+            probe: Offset = Offset(row.left + row.width * .65f, row.center.y)): Boolean {
+            val image = instrumentation.uiAutomation.takeScreenshot() ?: return false
+            try {
+                fun contrast(y: Int): Int {
+                    val x = probe.x.toInt() - 12
+                    val samples = (x until x + 24).map { android.graphics.Color.red(image.getPixel(it, y)) }
+                    return samples.max() - samples.min()
+                }
+                val inside = contrast(probe.y.toInt())
+                return contrast(row.top.toInt() - 12) > 180 && (alsoClearAt == null || contrast(alsoClearAt) > 180) &&
+                    (if (blurred) inside < 70 else inside > 180)
+            } finally { image.recycle() }
+        }
+        compose.waitUntil(5_000) { visibleContrast(blurred = false) }
+        compose.runOnIdle { popupSettings = popupSettings.copy(indicatorStyle = popupSettings.indicatorStyle.copy(blurShadeBackground = true)) }
+        compose.waitUntil(5_000) { visibleContrast(blurred = true) }
+        val oldCenter = row.center.y.toInt()
+        compose.runOnIdle { rowTop = 168.dp }
+        compose.waitUntil(5_000) { visibleContrast(blurred = true, alsoClearAt = oldCenter) }
+        compose.runOnIdle { popupSettings = popupSettings.copy(indicatorStyle = popupSettings.indicatorStyle.copy(shadeBlurRadius = 0)) }
+        compose.waitUntil(5_000) { visibleContrast(blurred = false) }
+        compose.runOnIdle {
+            showName = false
+            popupSettings = popupSettings.copy(indicatorStyle = popupSettings.indicatorStyle.copy(
+                shadeOpacity = NotificationIndicatorStyle.DefaultShadeOpacity))
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag, true).fetchSemanticsNode().boundsInWindow
+        val windowOrigin = row.topLeft - bounds("app:${app.key}").topLeft
+        val frame = bounds("notification_frame:${app.key}").translate(windowOrigin)
+        val icon = bounds("app:${app.key}:icon").translate(windowOrigin)
+        val rim = Offset(frame.center.x, (frame.top + icon.top) / 2)
+        compose.waitUntil(5_000) { visibleContrast(blurred = false, probe = rim) }
+        compose.runOnIdle { popupSettings = popupSettings.copy(indicatorStyle = popupSettings.indicatorStyle.copy(shadeBlurRadius = 16)) }
+        compose.waitUntil(5_000) { visibleContrast(blurred = true, probe = rim) }
+        // Transparent artwork reveals the blurred center of the same circular backplate.
+        val ring = disc.copy(Bitmap.Config.ARGB_8888, true)
+        android.graphics.Canvas(ring).drawCircle(48f, 48f, 20f, android.graphics.Paint().apply {
+            xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+        })
+        compose.runOnIdle { sample = sample.copy(icon = ring.asImageBitmap()) }
+        compose.waitUntil(5_000) { visibleContrast(blurred = true, probe = icon.center) }
     }
 
     @SdkSuppress(minSdkVersion = 31)

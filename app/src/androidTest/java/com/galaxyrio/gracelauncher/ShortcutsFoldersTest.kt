@@ -262,6 +262,8 @@ class ShortcutsFoldersTest {
         val numbers = "notification_dot_show_count"
         val radius = "notification_outline_radius"
         val opacity = "notification_shade_opacity"
+        val blur = "notification_shade_blur"
+        val strength = "notification_shade_blur_radius"
         compose.onNodeWithTag(colors).assertDoesNotExist()
         toggleMode("dot")
         option(colors).assertIsOff().performClick()
@@ -271,6 +273,42 @@ class ShortcutsFoldersTest {
         option(radius, "${radius}_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(5f) }
         toggleMode("shade")
         option(opacity, "${opacity}_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(70f) }
+        compose.onNodeWithTag(strength).assertDoesNotExist()
+        if (android.os.Build.VERSION.SDK_INT >= 37) {
+            val blurSwitch = option(blur).assertIsOff()
+            val following = compose.onNodeWithTag("popup_single_line_previews", useUnmergedTree = true)
+            val before = following.fetchSemanticsNode().positionInRoot.y
+            val positions = mutableListOf<Float>()
+            compose.mainClock.autoAdvance = false
+            try {
+                blurSwitch.performClick()
+                repeat(8) {
+                    compose.mainClock.advanceTimeByFrame()
+                    positions += following.fetchSemanticsNode().positionInRoot.y
+                }
+            } finally { compose.mainClock.autoAdvance = true }
+            val after = following.fetchSemanticsNode().positionInRoot.y
+            assertTrue("The following row should move through intermediate positions", positions.any { it > before && it < after })
+            val slider = option(strength, "${strength}_slider")
+            if (androidx.compose.ui.semantics.SemanticsProperties.Disabled !in slider.fetchSemanticsNode().config) {
+                slider.performSemanticsAction(SemanticsActions.SetProgress) { it(32f) }
+                compose.runOnIdle {
+                    val style = ShortcutsFoldersSettings.decode(state.settings.shortcutsFolders.encode()).indicatorStyle
+                    assertTrue(style.blurShadeBackground)
+                    assertEquals(32, style.shadeBlurRadius)
+                }
+                toggleMode("shade")
+                compose.onNodeWithTag(strength).assertDoesNotExist()
+                toggleMode("shade")
+                option(strength, "${strength}_slider_reset").assertIsEnabled().performClick()
+            }
+            option(blur, "${blur}_reset").assertIsEnabled().performClick()
+            compose.onNodeWithTag(strength).assertDoesNotExist()
+        } else {
+            option(blur).assertIsNotEnabled()
+            compose.onNodeWithText(androidx.test.platform.app.InstrumentationRegistry.getInstrumentation()
+                .targetContext.getString(R.string.notification_shade_blur_requires_android_17), useUnmergedTree = true).assertExists()
+        }
         compose.runOnIdle {
             val saved = ShortcutsFoldersSettings.decode(state.settings.shortcutsFolders.encode()).indicatorStyle
             assertEquals(NotificationIndicatorStyle(useAppColor = true, outlineRadiusDp = 5, showCount = true, shadeOpacity = 70), saved)

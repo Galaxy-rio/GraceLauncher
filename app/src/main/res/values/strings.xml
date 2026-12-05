@@ -389,6 +389,8 @@
     <string name="notification_outline_radius">Outline corner radius</string>
     <string name="notification_dot_show_count">Show notification count</string>
     <string name="notification_shade_opacity">Shade opacity</string>
+    <string name="notification_shade_blur">Blur background</string>
+    <string name="notification_shade_blur_requires_android_17">Blurring the Shade background requires Android 17 or later</string>
     <string name="notification_badge_number" translatable="false">%1$d</string>
     <string name="notification_badge_overflow" translatable="false">%1$d+</string>
     <plurals name="notification_badge_count">

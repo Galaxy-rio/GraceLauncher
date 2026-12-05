@@ -33,16 +33,22 @@ data class NotificationIndicatorStyle(
     val outlineRadiusDp: Int? = null,
     val showCount: Boolean = false,
     val shadeOpacity: Int = DefaultShadeOpacity,
+    val blurShadeBackground: Boolean = false,
+    val shadeBlurRadius: Int = DefaultShadeBlurRadius,
 ) {
     internal fun json() = JSONObject().apply {
         put("useAppColor", useAppColor)
         outlineRadiusDp?.let { put("outlineRadiusDp", it.coerceIn(RadiusRange)) }
         put("showCount", showCount)
         put("shadeOpacity", shadeOpacity.coerceIn(0, 100))
+        put("blurShadeBackground", blurShadeBackground)
+        put("shadeBlurRadius", shadeBlurRadius.coerceIn(ShadeBlurRange))
     }
 
     companion object {
         const val DefaultShadeOpacity = 25
+        const val DefaultShadeBlurRadius = 16
+        val ShadeBlurRange = 0..48
         val RadiusRange = 0..48
 
         internal fun decode(json: JSONObject?) = if (json == null) NotificationIndicatorStyle() else NotificationIndicatorStyle(
@@ -50,6 +56,8 @@ data class NotificationIndicatorStyle(
             outlineRadiusDp = json.optInt("outlineRadiusDp", -1).takeIf { it >= 0 }?.coerceIn(RadiusRange),
             showCount = json.optBoolean("showCount"),
             shadeOpacity = json.optInt("shadeOpacity", DefaultShadeOpacity).coerceIn(0, 100),
+            blurShadeBackground = json.optBoolean("blurShadeBackground", false),
+            shadeBlurRadius = json.optInt("shadeBlurRadius", DefaultShadeBlurRadius).coerceIn(ShadeBlurRange),
         )
     }
 }

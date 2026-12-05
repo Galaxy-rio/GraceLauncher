@@ -254,6 +254,14 @@ internal fun SettingsList(padding: PaddingValues, content: LazyListScope.() -> U
     )
 }
 
+internal fun LazyListScope.animatedSettingsItem(key: String, content: @Composable () -> Unit) {
+    item(key = key) {
+        Box(Modifier.animateItem(fadeInSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+            fadeOutSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+            placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec())) { content() }
+    }
+}
+
 @Composable
 internal fun connectedShapes(index: Int, count: Int) = when (index) {
     0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
