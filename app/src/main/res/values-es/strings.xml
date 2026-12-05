@@ -1327,4 +1327,6 @@
     <string name="restart_launcher">Reiniciar el launcher</string>
     <string name="icon_designer_tray_opacity">Opacidad de la bandeja</string>
     <string name="icon_designer_tray_shadow">Sombra de la bandeja</string>
+    <string name="popup_hide_during_dnd">Ocultar durante el modo «No molestar»</string>
+    <string name="popup_hide_during_dnd_summary">Las aplicaciones autorizadas para interrumpir el modo «No molestar» siguen apareciendo</string>
 </resources>
