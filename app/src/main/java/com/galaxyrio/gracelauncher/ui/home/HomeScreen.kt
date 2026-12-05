@@ -120,7 +120,7 @@ import com.galaxyrio.gracelauncher.ui.components.stableStatusBarInset
 import com.galaxyrio.gracelauncher.ui.components.desktopBottomInset
 import com.galaxyrio.gracelauncher.ui.components.eventRemainingText
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
-import com.galaxyrio.gracelauncher.ui.theme.rememberBatteryPercent
+import com.galaxyrio.gracelauncher.ui.theme.rememberBatteryState
 import com.galaxyrio.gracelauncher.ui.theme.resolvedFontColor
 import com.galaxyrio.gracelauncher.ui.weather.HomeWeather
 import com.galaxyrio.gracelauncher.ui.widgets.HomeWidget
@@ -514,7 +514,7 @@ internal fun LegacyHomeClockHeader(
     val clockVisible = showClock && visibility.showClock
     val weekdayVisible = showCalendar && visibility.showWeekday
     val dateVisible = showCalendar && visibility.showDate
-    val battery = if (showCalendar && showBattery && visibility.showBattery) rememberBatteryPercent() else null
+    val battery = if (showCalendar && showBattery && visibility.showBattery) rememberBatteryState() else null
     val visibleWeather = weather?.takeIf { visibility.showWeather && it.temperature != null }
     val colors = ClockColorPart.entries.associateWith { resolvedFontColor(clockStyle.colors[it], onWallpaper = true) }
     val digitColors = listOf(ClockColorPart.HourTens, ClockColorPart.HourOnes, ClockColorPart.MinuteTens, ClockColorPart.MinuteOnes,
@@ -608,10 +608,10 @@ internal fun LegacyHomeClockHeader(
                         )
                         if (battery != null) {
                             if (calendarText.isNotEmpty()) Spacer(Modifier.width(8.dp))
-                            Text("$battery%", Modifier.alignByBaseline().then(if (interactive) Modifier.combinedClickable(
+                            Text("${battery.percent}%", Modifier.alignByBaseline().then(if (interactive) Modifier.combinedClickable(
                                 interactionSource = remember { MutableInteractionSource() }, indication = null,
                                 onClick = {}, onLongClick = onLongClick,
-                            ) else Modifier), color = colors.getValue(ClockColorPart.Battery), style = dateStyle)
+                            ) else Modifier), color = batteryWarningColor(battery) ?: colors.getValue(ClockColorPart.Battery), style = dateStyle)
                         }
                         if (visibleWeather != null) {
                             if (smallClockVisible || calendarText.isNotEmpty() || battery != null) Spacer(Modifier.width(10.dp))

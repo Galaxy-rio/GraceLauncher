@@ -1113,6 +1113,8 @@
     <string name="clock_show_date">Show date</string>
     <string name="clock_show_battery">Show battery</string>
     <string name="clock_battery_show_percentage">Show percentage</string>
+    <string name="clock_battery_status_colors">Use battery status colors</string>
+    <string name="clock_battery_status_colors_summary">Red when the battery is low, amber while battery saver is on</string>
     <string name="clock_battery_icon_android">Battery Android</string>
     <string name="clock_battery_icon_android_frame">Battery Android Frame</string>
     <string name="clock_battery_icon_bar">Battery Bar</string>
