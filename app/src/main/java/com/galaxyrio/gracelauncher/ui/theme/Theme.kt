@@ -109,6 +109,7 @@ fun GraceLauncherTheme(
         LocalFontLibrary provides fontLibrary,
         LocalFontColors provides fontColors,
         LocalFontShadow provides fontShadow,
+        LocalWallpaperIsDark provides wallpaperDark,
         LocalWallpaperFontColor provides wallpaperScheme.onSurface,
         LocalLauncherTypography provides typography,
         // Elevation tint must not turn the black sheets back into tinted gray.

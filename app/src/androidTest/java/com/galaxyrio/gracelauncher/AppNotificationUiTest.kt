@@ -13,6 +13,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -139,11 +141,13 @@ class AppNotificationUiTest {
     @Test fun iconOnlyFrameFollowsNonSquareArtworkAndLayersShadeBehindTheOutline() {
         val art = Bitmap.createBitmap(80, 40, Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.WHITE) }
         val rectangular = app.copy(icon = art.asImageBitmap())
+        val backdrop = Color(0xFF808080)
+        var wallpaper by mutableStateOf(WallpaperBrightness.Dark)
         popupSettings = popupSettings.copy(notificationIndicators = setOf(NotificationIndicator.Outline))
         compose.setContent {
-            GraceLauncherTheme(dynamicColor = false) {
+            GraceLauncherTheme(darkTheme = false, dynamicColor = false, fontColors = FontColors(wallpaperBrightness = wallpaper)) {
                 CompositionLocalProvider(LocalPopupGestureSettings provides popupSettings) {
-                    Box(Modifier.fillMaxSize().background(Color.Black)) {
+                    Box(Modifier.fillMaxSize().background(backdrop)) {
                         LauncherAppRow(rectangular, {}, {}, showLabel = false, notifications = listOf(message))
                     }
                 }
@@ -154,14 +158,19 @@ class AppNotificationUiTest {
         val outline = frame.captureToImage().asAndroidBitmap()
         val outside = outline.at(.5f, .1f)
         val stroke = outline.at(.02f, .5f)
-        assertEquals(android.graphics.Color.BLACK, outside)
+        assertEquals(backdrop.toArgb(), outside)
         assertNotEquals(outside, stroke)
         assertEquals(outside, outline.at(.07f, .5f))
         compose.runOnIdle { popupSettings = popupSettings.copy(notificationIndicators = popupSettings.notificationIndicators + NotificationIndicator.Shade) }
         val combined = frame.captureToImage().asAndroidBitmap()
         assertEquals(outside, combined.at(.5f, .1f))
         assertEquals(stroke, combined.at(.02f, .5f))
-        assertNotEquals(outside, combined.at(.07f, .5f))
+        assertEquals(Color.Black.copy(alpha = .25f).compositeOver(backdrop).toArgb(), combined.at(.07f, .5f))
+        compose.runOnIdle { wallpaper = WallpaperBrightness.Light }
+        val lightShade = Color.White.copy(alpha = .25f).compositeOver(backdrop).toArgb()
+        assertEquals(lightShade, frame.captureToImage().asAndroidBitmap().at(.07f, .5f))
+        compose.runOnIdle { popupSettings = popupSettings.copy(indicatorStyle = popupSettings.indicatorStyle.copy(useAppColor = true)) }
+        assertEquals(lightShade, frame.captureToImage().asAndroidBitmap().at(.07f, .5f))
     }
 
     @Test fun drawerBadgeCountsAllVisibleMessagesEvenWithOneTextPreview() {

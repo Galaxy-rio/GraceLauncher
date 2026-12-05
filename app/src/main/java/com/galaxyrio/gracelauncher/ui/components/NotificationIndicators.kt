@@ -44,6 +44,7 @@ import com.galaxyrio.gracelauncher.data.icons.ItemIconStore
 import com.galaxyrio.gracelauncher.data.icons.iconShapePath
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherPaletteMode
+import com.galaxyrio.gracelauncher.ui.theme.LocalWallpaperIsDark
 import kotlin.math.roundToInt
 
 @Composable
@@ -104,10 +105,10 @@ internal fun NotificationFrame(app: LauncherApp, display: IconDisplaySettings, i
     val outline = NotificationIndicator.Outline in indicators
     val shade = NotificationIndicator.Shade in indicators
     val stroke = 2.dp
-    val appColors = indicatorAppColors(app)
-    val primary = appColors?.let { Color(it.first) } ?: themeNotificationDotColor()
-    val fill = (appColors?.let { Color(it.first) } ?: MaterialTheme.colorScheme.surfaceContainerHigh)
-        .copy(alpha = LocalPopupGestureSettings.current.indicatorStyle.shadeOpacity / 100f)
+    val appColor = indicatorAppColors(app)?.let { Color(it.first) }
+    val primary = appColor ?: themeNotificationDotColor()
+    val shadeBase = appColor ?: if (LocalWallpaperIsDark.current) Color.Black else Color.White
+    val fill = shadeBase.copy(alpha = LocalPopupGestureSettings.current.indicatorStyle.shadeOpacity / 100f)
     val appearance = LocalLauncherAppearance.current
     val frame = Modifier.testTag("notification_frame:${app.key}")
     fun Modifier.frameShape(shape: Shape) =
