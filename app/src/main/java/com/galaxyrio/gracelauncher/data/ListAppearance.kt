@@ -71,6 +71,8 @@ data class ListAppearance(
     val leftAlphabet: Boolean = true,
     /** null keeps the automatic, contrast-aware primary tint. */
     val wallpaperDimColor: IconColor? = null,
+    /** Keep the wallpaper dim and blur on HOME instead of only behind the app list and search. */
+    val wallpaperEffectsOnHome: Boolean = false,
     val alphabet: AlphabetAppearance = AlphabetAppearance(),
     val showRecentlyInstalled: Boolean = true,
     /** null uses the localized name of the built-in folder. */
@@ -108,6 +110,7 @@ data class ListAppearance(
         put("fontId", safe.fontId ?: JSONObject.NULL); put("fontSize", safe.fontSize)
         put("fontColor", safe.fontColor?.json())
         put("wallpaperDimColor", safe.wallpaperDimColor?.json())
+        put("wallpaperEffectsOnHome", safe.wallpaperEffectsOnHome)
         put("alphabet", safe.alphabet.json())
         put("names", safe.names.name); put("leftAlphabet", safe.leftAlphabet)
         put("applyNameVisibilityToFolders", safe.applyNameVisibilityToFolders)
@@ -131,6 +134,7 @@ data class ListAppearance(
                 appSpacing = value.optInt("appSpacing", 16), sidePadding = value.optInt("sidePadding", 44),
                 iconNameGap = value.optInt("iconNameGap", 20), fontSize = names.size, fontId = names.fontId, fontColor = names.color,
                 wallpaperDimColor = IconColor.decode(value.optJSONObject("wallpaperDimColor")),
+                wallpaperEffectsOnHome = value.optBoolean("wallpaperEffectsOnHome", false),
                 alphabet = AlphabetAppearance.decode(value.optJSONObject("alphabet")),
                 names = AppNameVisibility.entries.firstOrNull { it.name == value.optString("names") }
                     ?: if (hideFavoriteNames) AppNameVisibility.AppList else AppNameVisibility.Both,

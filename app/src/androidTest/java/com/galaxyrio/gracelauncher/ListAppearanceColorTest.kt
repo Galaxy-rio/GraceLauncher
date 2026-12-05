@@ -127,6 +127,8 @@ class ListAppearanceColorTest {
             val original = ListAppearance(fontColor = IconColor(-1), fontSize = 20, wallpaperDimColor = color)
             assertEquals(original, ListAppearance.decode(original.encode()))
         }
+        assertFalse(ListAppearance.decode(null).wallpaperEffectsOnHome)
+        assertTrue(ListAppearance.decode(ListAppearance(wallpaperEffectsOnHome = true).encode()).wallpaperEffectsOnHome)
         val legacy = ListAppearance.decode("""{"fontColor":{"argb":-1,"dynamic":true},"wallpaperDimColor":{"argb":-1,"dynamic":true}}""")
         assertEquals(IconColor.Theme, legacy.fontColor)
         assertEquals(IconColor.Theme, legacy.wallpaperDimColor)
