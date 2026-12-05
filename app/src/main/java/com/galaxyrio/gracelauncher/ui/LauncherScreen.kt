@@ -1422,6 +1422,8 @@ internal fun LauncherScreen(
         if (!editingHome) AlphabetRail(
             includeHome = homeEnabled,
             enabled = !homePager.isScrollInProgress && !editingWidgetScreen && !editingHomeContent,
+            // Settings, search and other overlays sit on top of the rail and keep their own back swipe.
+            blockBackGesture = overlay == null,
             alphabet = alphabet,
             leftTouchEnabled = uiState.settings.listAppearance.leftAlphabet,
             letters = model.letters,
