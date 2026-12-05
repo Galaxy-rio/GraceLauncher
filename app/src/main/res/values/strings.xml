@@ -379,6 +379,8 @@
     <string name="popup_notification_direct_reply">Direct reply</string>
     <string name="popup_notification_suggested_replies">Suggested replies</string>
     <string name="popup_notification_progress">Progress notifications</string>
+    <string name="popup_hide_during_dnd">Hide during Do Not Disturb</string>
+    <string name="popup_hide_during_dnd_summary">Apps allowed to interrupt Do Not Disturb still show</string>
     <string name="notification_wider_details">Wider notification details</string>
     <string name="notification_popups_heading">Pop-ups</string>
     <string name="notification_indicators">Notification indicators</string>
