@@ -256,6 +256,7 @@
     <string name="shortcut_permission">Set Grace as your default home app to see shortcuts provided by this app.</string>
     <string name="set_default_launcher">Set default launcher</string>
     <string name="choose_default_launcher">Choose default launcher</string>
+    <string name="restart_launcher">Restart launcher</string>
     <string name="shortcut_error">Couldn’t load or open this shortcut</string>
     <string name="no_shortcuts">This app hasn’t provided any shortcuts.</string>
     <string name="retry">Try again</string>
