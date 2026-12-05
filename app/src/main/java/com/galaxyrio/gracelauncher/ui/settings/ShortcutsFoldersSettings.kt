@@ -54,38 +54,44 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
             animatedSettingsItem("notifications_heading") { SettingsHeading(stringResource(R.string.popup_notifications_heading)) }
             animatedSettingsItem("popup_silent") {
                 NotificationDisplayItem(stringResource(R.string.popup_silent_notifications),
-                    settings.silentNotifications, settings.enabled, 0, 6, "popup_silent") { mode ->
+                    settings.silentNotifications, settings.enabled, 0, 7, "popup_silent") { mode ->
                     update { it.copy(silentNotifications = mode) }
                 }
             }
             animatedSettingsItem("popup_normal") {
                 NotificationDisplayItem(stringResource(R.string.popup_normal_notifications),
-                    settings.normalNotifications, settings.enabled, 1, 6, "popup_normal") { mode ->
+                    settings.normalNotifications, settings.enabled, 1, 7, "popup_normal") { mode ->
                     update { it.copy(normalNotifications = mode) }
                 }
             }
             animatedSettingsItem("popup_notification_actions") {
                 SettingsToggleItem(stringResource(R.string.popup_notification_actions), null,
-                    settings.notificationActions, 2, 6, "popup_notification_actions", enabled = settings.enabled) { value ->
+                    settings.notificationActions, 2, 7, "popup_notification_actions", enabled = settings.enabled) { value ->
                     update { it.copy(notificationActions = value) }
                 }
             }
             animatedSettingsItem("popup_notification_direct_reply") {
                 SettingsToggleItem(stringResource(R.string.popup_notification_direct_reply), null,
-                    settings.notificationDirectReply, 3, 6, "popup_notification_direct_reply", enabled = settings.enabled) { value ->
+                    settings.notificationDirectReply, 3, 7, "popup_notification_direct_reply", enabled = settings.enabled) { value ->
                     update { it.copy(notificationDirectReply = value) }
                 }
             }
             animatedSettingsItem("popup_notification_suggested_replies") {
                 SettingsToggleItem(stringResource(R.string.popup_notification_suggested_replies), null,
-                    settings.notificationSuggestedReplies, 4, 6, "popup_notification_suggested_replies", enabled = settings.enabled) { value ->
+                    settings.notificationSuggestedReplies, 4, 7, "popup_notification_suggested_replies", enabled = settings.enabled) { value ->
                     update { it.copy(notificationSuggestedReplies = value) }
                 }
             }
             animatedSettingsItem("popup_notification_progress") {
                 SettingsToggleItem(stringResource(R.string.popup_notification_progress), null,
-                    settings.notificationProgress, 5, 6, "popup_notification_progress", enabled = settings.enabled) { value ->
+                    settings.notificationProgress, 5, 7, "popup_notification_progress", enabled = settings.enabled) { value ->
                     update { it.copy(notificationProgress = value) }
+                }
+            }
+            animatedSettingsItem("popup_hide_during_dnd") {
+                SettingsToggleItem(stringResource(R.string.popup_hide_during_dnd), stringResource(R.string.popup_hide_during_dnd_summary),
+                    settings.hideDuringDnd, 6, 7, "popup_hide_during_dnd", enabled = settings.enabled) { value ->
+                    update { it.copy(hideDuringDnd = value) }
                 }
             }
             animatedSettingsItem("popup_gestures_heading") { SettingsHeading(stringResource(R.string.popup_gestures_heading)) }

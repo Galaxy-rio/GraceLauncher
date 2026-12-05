@@ -79,6 +79,7 @@ data class ShortcutsFoldersSettings(
     val notificationDirectReply: Boolean = true,
     val notificationSuggestedReplies: Boolean = true,
     val notificationProgress: Boolean = true,
+    val hideDuringDnd: Boolean = false,
     val widerNotificationDetails: Boolean = false,
     val centerNotificationIcons: Boolean = true,
     val showAbsoluteNotificationTime: Boolean = false,
@@ -103,8 +104,8 @@ data class ShortcutsFoldersSettings(
             PopupGesture.DoubleTap -> copy(doubleTap = value.normalized())
         }
 
-    fun showsNotification(silent: Boolean, expanded: Boolean): Boolean = enabled &&
-        (if (silent) silentNotifications else normalNotifications).visible(expanded)
+    fun showsNotification(silent: Boolean, expanded: Boolean, blockedByDnd: Boolean = false): Boolean = enabled &&
+        !(hideDuringDnd && blockedByDnd) && (if (silent) silentNotifications else normalNotifications).visible(expanded)
 
     /** Select from already visible, newest-first notifications without changing the full pop-up. */
     fun previewNotifications(notifications: List<AppNotification>): List<AppNotification> =
@@ -126,6 +127,7 @@ data class ShortcutsFoldersSettings(
         .put("notificationDirectReply", notificationDirectReply)
         .put("notificationSuggestedReplies", notificationSuggestedReplies)
         .put("notificationProgress", notificationProgress)
+        .put("hideDuringDnd", hideDuringDnd)
         .put("widerNotificationDetails", widerNotificationDetails)
         .put("centerNotificationIcons", centerNotificationIcons)
         .put("showAbsoluteNotificationTime", showAbsoluteNotificationTime)
@@ -164,6 +166,7 @@ data class ShortcutsFoldersSettings(
                 notificationDirectReply = json.optBoolean("notificationDirectReply", true),
                 notificationSuggestedReplies = json.optBoolean("notificationSuggestedReplies", true),
                 notificationProgress = json.optBoolean("notificationProgress", true),
+                hideDuringDnd = json.optBoolean("hideDuringDnd", false),
                 widerNotificationDetails = json.optBoolean("widerNotificationDetails", false),
                 centerNotificationIcons = json.optBoolean("centerNotificationIcons", true),
                 showAbsoluteNotificationTime = json.optBoolean("showAbsoluteNotificationTime", false),
