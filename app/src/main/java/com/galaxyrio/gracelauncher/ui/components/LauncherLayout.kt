@@ -3,8 +3,11 @@ package com.galaxyrio.gracelauncher.ui.components
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.statusBarsIgnoringVisibility
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.material3.MaterialTheme
@@ -89,6 +92,11 @@ internal fun stableStatusBarInset(): Dp {
         maxOf(WindowInsets.statusBarsIgnoringVisibility.getTop(density), WindowInsets.displayCutout.getTop(density)).toDp()
     }
 }
+
+/** The retained desktop keeps its scroll geometry while an overlay owns the keyboard. */
+@Composable
+internal fun desktopBottomInset(): Dp =
+    WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues().calculateBottomPadding()
 
 /** Fade only foreground content, never paint a status-bar-colored strip over the wallpaper. */
 internal fun Modifier.statusBarContentFade(height: Dp = LauncherLayout.TopFadeHeight): Modifier =
