@@ -1323,4 +1323,6 @@
     <string name="search_calculator">Calculadora</string>
     <string name="search_calculator_summary">Muestra el resultado de una expresión aritmética, como 2 + 2, como primer resultado de búsqueda. Al tocarlo, se copia la respuesta.</string>
     <string name="search_calculator_copied">Copiado %1$s</string>
+    <string name="settings_wallpaper_effects_home">Aplicar también en la pantalla de inicio</string>
+    <string name="settings_wallpaper_effects_home_summary">Mantener visibles los efectos de atenuación y desenfoque en la pantalla de inicio</string>
 </resources>
