@@ -12,7 +12,7 @@ data class ClockBattery(
     val showPercentage: Boolean = true,
     val iconStyle: ClockBatteryIconStyle = ClockBatteryIconStyle.Android,
     /** Red when the battery is low, amber while battery saver is on. */
-    val statusColors: Boolean = true,
+    val statusColors: Boolean = false,
 ) {
     fun normalized(): ClockBattery = if (!showIcon && !showPercentage) copy(showPercentage = true) else this
 

@@ -50,7 +50,7 @@ class ClockIconShadowTest {
     }
 
     @Test fun batteryStatusColorsFollowTheSetting() {
-        var config by mutableStateOf(ClockBattery(showIcon = true))
+        var config by mutableStateOf(ClockBattery(showIcon = true, statusColors = true))
         compose.setContent {
             Box(Modifier.background(Color.Black).padding(12.dp).testTag("battery")) {
                 ClockBatteryContent(LauncherBatteryState(40, isCharging = false, isPowerSave = true),
@@ -67,6 +67,6 @@ class ClockIconShadowTest {
         assertEquals("battery should keep the text color when status colors are off", 0, amberPixels())
 
         assertFalse(ClockBattery.decode(config.json()).statusColors)
-        assertTrue(ClockBattery.decode(org.json.JSONObject()).statusColors)
+        assertFalse(ClockBattery.decode(org.json.JSONObject()).statusColors)
     }
 }
