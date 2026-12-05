@@ -1310,4 +1310,7 @@
     <string name="search_calculator_copied">Copiado %1$s</string>
     <string name="settings_wallpaper_effects_home">Aplicar tamén na pantalla de inicio</string>
     <string name="settings_wallpaper_effects_home_summary">Manter visibles os efectos de atenuación e desenfoque na pantalla de inicio</string>
+    <string name="restart_launcher">Reiniciar o lanzador</string>
+    <string name="icon_designer_tray_opacity">Opacidade da bandexa</string>
+    <string name="icon_designer_tray_shadow">Sombra da bandexa</string>
 </resources>
