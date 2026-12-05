@@ -2,7 +2,6 @@ package com.galaxyrio.gracelauncher.ui.settings
 
 import com.galaxyrio.gracelauncher.ui.theme.LocalFontShadowEnabled
 import android.content.ComponentName
-import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -239,10 +238,6 @@ internal fun ListAppearancePreviewPopup(
     // Only sample notifications are dismissed; no platform notification action is called.
     val sampleState = rememberListPreviewUiState(uiState, list, content)
     val actions = rememberListPreviewActions(state)
-    BackHandler {
-        current.reveal.dragging = false
-        current.reveal.expanded = false
-    }
     // This overlay is outside the inline preview's composition locals. Supply its
     // current notification settings here too, so the real popup layout stays in sync.
     CompositionLocalProvider(

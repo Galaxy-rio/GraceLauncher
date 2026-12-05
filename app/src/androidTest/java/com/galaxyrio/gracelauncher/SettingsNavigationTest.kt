@@ -9,12 +9,15 @@ import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.gracelauncher.data.AppRepository
+import com.galaxyrio.gracelauncher.data.FolderPlacement
 import com.galaxyrio.gracelauncher.data.LauncherApp
+import com.galaxyrio.gracelauncher.data.LauncherFolder
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherScreen
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -149,14 +152,43 @@ class SettingsNavigationTest {
         compose.onNodeWithTag("home_clock").assertIsDisplayed()
     }
 
-    private fun showLauncher(drawer: Boolean) {
+    @Test fun backAnimatesAppAndFolderPopupsBeforeReleasingTheDrawer() {
+        val app = LauncherApp(ComponentName("test.calendar", "Calendar"), "Calendar", null)
+        val folder = LauncherFolder("tools", "Tools", listOf(app.key), FolderPlacement.AppList)
+        showLauncher(drawer = true, state = LauncherUiState(apps = listOf(app), folders = listOf(folder), isLoadingApps = false))
+
+        fun checkClose(tag: String) {
+            val panel = compose.onNodeWithTag(tag)
+            fun progress() = panel.fetchSemanticsNode().config[SemanticsProperties.ProgressBarRangeInfo].current
+            assertEquals(1f, progress(), 0.001f)
+            compose.mainClock.autoAdvance = false
+            compose.runOnUiThread { dispatcher.onBackPressed() }
+            compose.mainClock.advanceTimeBy(80)
+            val closing = progress()
+            assertTrue("Back must leave $tag visible while it shrinks", closing > 0f && closing < 1f)
+            compose.runOnUiThread { dispatcher.onBackPressed() }
+            compose.mainClock.autoAdvance = true
+            panel.assertDoesNotExist()
+            compose.onNodeWithTag("app_drawer").assertIsDisplayed()
+        }
+
+        compose.onNodeWithTag("app:${app.key}").performTouchInput { swipeRight() }
+        checkClose("shortcut_popup")
+        compose.onNodeWithTag("app_drawer").performScrollToNode(hasTestTag("folder:${folder.id}"))
+        compose.onNodeWithTag("folder:${folder.id}").performClick()
+        checkClose("folder_popup")
+    }
+
+    private fun showLauncher(drawer: Boolean, state: LauncherUiState = LauncherUiState(
+        apps = listOf(LauncherApp(ComponentName("test.calendar", "Calendar"), "Calendar", null)),
+    )) {
         compose.setContent {
             val owner = requireNotNull(LocalOnBackPressedDispatcherOwner.current)
             val controller = LocalSoftwareKeyboardController.current
             SideEffect { dispatcher = owner.onBackPressedDispatcher; keyboard = controller }
             GraceLauncherTheme(dynamicColor = false) {
                 LauncherScreen(
-                    LauncherUiState(apps = listOf(LauncherApp(ComponentName("test.calendar", "Calendar"), "Calendar", null))),
+                    state,
                     onDateClick = {}, onClockClick = {}, onLaunchApp = {}, onToggleFavorite = {},
                     initialDrawerOpen = drawer,
                 )
