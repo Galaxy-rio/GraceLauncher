@@ -148,10 +148,11 @@ internal fun AppSearchScreen(
     val customNames = remember(customShortcuts) {
         customShortcuts.associate { it.id to SearchNames(it.name) }
     }
-    val results: List<SearchResult> = remember(apps, allAppsByKey, names, contacts, query, settings, hasContactsAccess, systemShortcuts) {
+    val results: List<SearchResult> = remember(apps, allAppsByKey, names, contacts, query, settings, hasContactsAccess, systemShortcuts, hiddenKeys) {
         if (query.isEmpty()) {
             if (settings.suggestions) {
-                settings.recentApps(allAppsByKey, appsByKeySet).map { SearchResult.App(it) }
+                // Hidden apps can be found by typing, but are never suggested.
+                settings.recentApps(allAppsByKey, appsByKeySet - hiddenKeys).map { SearchResult.App(it) }
             } else emptyList()
         } else {
             val term = SearchQuery(query, settings.fuzzy)

@@ -86,6 +86,21 @@ class LocalizedSearchUiTest {
         compose.onNodeWithTag("app:" + app.key).assertDoesNotExist()
     }
 
+    @Test fun hiddenAppsCanBeSearchedButAreNotSuggested() {
+        val state = LauncherUiState(apps = listOf(app, other), isLoadingApps = false, hiddenAppKeys = setOf(app.key),
+            settings = LauncherSettings(search = SearchSettings(fuzzy = false, recentAppKeys = listOf(app.key, other.key))))
+        val query = TextFieldState("")
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                AppSearchScreen(state, LauncherActions(), {}, {}, {}, queryState = query)
+            }
+        }
+        compose.onNodeWithTag("app:" + other.key).assertIsDisplayed()
+        compose.onNodeWithTag("app:" + app.key).assertDoesNotExist()
+        compose.runOnIdle { query.edit { replace(0, length, "Yandex") } }
+        compose.onNodeWithTag("app:" + app.key).assertIsDisplayed()
+    }
+
     @Test fun sharedAppSelectorRefreshesAliasesAfterRename() {
         var apps by mutableStateOf(listOf(app, other))
         val query = TextFieldState("Yandex")
