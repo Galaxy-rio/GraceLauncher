@@ -39,7 +39,7 @@ internal fun ClockBatteryContent(
     iconColor: Color = color,
 ) {
     if (!config.showIcon && !config.showPercentage) return
-    val warning = batteryWarningColor(battery)
+    val warning = if (config.statusColors) batteryWarningColor(battery) else null
     val description = stringResource(
         if (battery.isCharging) R.string.clock_battery_charging else R.string.clock_battery_level,
         battery.percent,
