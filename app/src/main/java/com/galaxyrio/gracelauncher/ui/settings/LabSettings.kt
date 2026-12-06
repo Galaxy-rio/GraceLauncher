@@ -165,6 +165,14 @@ internal fun LabGestureSettings(uiState: LauncherUiState, actions: LauncherActio
                     actions.updateSettings { it.copy(homeGestures = it.homeGestures.copy(protectSwipeDown = enabled)) }
                 }
             }
+            item { Spacer(Modifier.height(24.dp)) }
+            item {
+                SettingsToggleItem(stringResource(R.string.lab_block_alphabet_back_swipe),
+                    stringResource(R.string.lab_block_alphabet_back_swipe_summary), settings.blockAlphabetBackSwipe,
+                    0, 1, "lab_block_alphabet_back_swipe") { enabled ->
+                    actions.updateSettings { it.copy(homeGestures = it.homeGestures.copy(blockAlphabetBackSwipe = enabled)) }
+                }
+            }
         }
     }
 }
