@@ -92,7 +92,7 @@
     <string name="date_calendar_action">%1$s. Abrir ou conectar calendario</string>
     <string name="clock_action">%1$s. Abrir reloxo</string>
     <string name="settings_clock">Reloxo</string>
-    <string name="clock_choose_app_description">Escolle que aplicación se abre ao tocar o reloxo da pantalla de inicio.</string>
+    <string name="clock_choose_app_description">Escolle a aplicación a abrir ao premer no reloxo da pantalla de inicio.</string>
     <string name="clock_default_app">Aplicación de reloxo predeterminada</string>
     <string name="clock_default_unavailable">Non se atopou ningunha aplicación de reloxo predeterminada. Por favor, escolle unha en Configuración.</string>
     <string name="clock_app_unavailable">Non se puido abrir a aplicación de reloxo. Por favor, escolle unha na Configuración.</string>
@@ -1317,4 +1317,6 @@
     <string name="popup_hide_during_dnd_summary">As aplicacións có permiso para interromper o modo «Non molestar» seguen amosándose</string>
     <string name="clock_battery_status_colors">Empregar cores no estado da batería</string>
     <string name="clock_battery_status_colors_summary">Vermello cando a batería estea baixa, ámbar mentres o aforro da batería estea activado</string>
+    <string name="lab_block_alphabet_back_swipe">Evitar os esvarados cara atrás na listaxe A-Z</string>
+    <string name="lab_block_alphabet_back_swipe_summary">Coa navegación por xestos, esvarar o dedo dende o bordo da pantalla sobre a listaxe A-Z fai desprazar a lista, no lugar de volver cara atrás.</string>
 </resources>
