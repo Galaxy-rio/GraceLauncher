@@ -1313,4 +1313,6 @@
     <string name="restart_launcher">Reiniciar o lanzador</string>
     <string name="icon_designer_tray_opacity">Opacidade da bandexa</string>
     <string name="icon_designer_tray_shadow">Sombra da bandexa</string>
+    <string name="popup_hide_during_dnd">Agochar no modo «Non molestar»</string>
+    <string name="popup_hide_during_dnd_summary">As aplicacións có permiso para interromper o modo «Non molestar» seguen amosándose</string>
 </resources>
