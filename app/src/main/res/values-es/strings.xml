@@ -1329,4 +1329,8 @@
     <string name="icon_designer_tray_shadow">Sombra de la bandeja</string>
     <string name="popup_hide_during_dnd">Ocultar durante el modo «No molestar»</string>
     <string name="popup_hide_during_dnd_summary">Las aplicaciones autorizadas para interrumpir el modo «No molestar» siguen apareciendo</string>
+    <string name="clock_battery_status_colors">Usar colores en el estado de la batería</string>
+    <string name="clock_battery_status_colors_summary">Rojo cuando la batería está baja, ámbar mientras el ahorro de batería está activado</string>
+    <string name="lab_block_alphabet_back_swipe">Evitar el retroceso mediante deslizamiento en la lista A-Z</string>
+    <string name="lab_block_alphabet_back_swipe_summary">Con la navegación por gestos, deslizar el dedo desde el borde de la pantalla sobre la lista A-Z desplaza dicha lista, en lugar de volver atrás.</string>
 </resources>
