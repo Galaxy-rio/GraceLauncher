@@ -793,4 +793,5 @@
     <string name="clock_color_task">Aufgaben Text</string>
     <string name="clock_task_field_title">Aufgaben Titel</string>
     <string name="clock_task_field_countdown">Countdown</string>
+    <string name="tasks_show_overdue">Zeige überfällige Aufgaben</string>
 </resources>
