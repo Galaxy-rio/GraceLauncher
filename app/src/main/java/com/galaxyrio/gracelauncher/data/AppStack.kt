@@ -4,6 +4,12 @@ internal const val AppStackInset = 8f
 private const val AppStackColumnGap = 12f
 internal const val AppStackRowGap = 8f
 
+enum class AppStackDirection { LeftToRight, RightToLeft }
+
+/** Slots follow the layout direction, so mirror them only when the chosen direction differs from it. */
+internal fun appStackColumn(index: Int, columns: Int, mirrored: Boolean): Int =
+    (index % columns).let { if (mirrored) columns - 1 - it else it }
+
 /** Shared by the inline surface and widget-grid footprint, in density-independent units. */
 internal fun appStackColumns(width: Float, iconSize: Float): Int =
     ((width - AppStackInset * 2 + AppStackColumnGap) / (iconSize + AppStackColumnGap)).toInt().coerceAtLeast(2)

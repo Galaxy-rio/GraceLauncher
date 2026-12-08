@@ -26,12 +26,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
@@ -43,6 +45,11 @@ internal fun appStackCornerRadius(iconSize: Dp) = iconSize / 2 + AppStackInset.d
 @Composable
 internal fun appStackBackground(onWallpaper: Boolean) =
     MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (onWallpaper) 0.25f else 1f)
+
+/** The explicit choice, or the direction of the current language. */
+@Composable
+internal fun ListAppearance.resolvedAppStackDirection(): AppStackDirection = appStackDirection
+    ?: if (LocalLayoutDirection.current == LayoutDirection.Rtl) AppStackDirection.RightToLeft else AppStackDirection.LeftToRight
 
 /** One inline container for home, drawer, folders and the widget grid. No visible name. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -58,6 +65,8 @@ internal fun AppStack(
     val inputEnabled = enabled && LocalLauncherInputEnabled.current
     val appearance = LocalLauncherAppearance.current
     val displayedIconSize = iconSize * (appearance.iconSize / 100f)
+    val rightToLeft = uiState.settings.listAppearance.resolvedAppStackDirection() == AppStackDirection.RightToLeft
+    val mirrored = rightToLeft != (LocalLayoutDirection.current == LayoutDirection.Rtl)
     val symbolColor = if (onWallpaper) appearance.text else LocalContentColor.current
     val apps = uiState.popupItems(uiState.folderItem(stack), emptyList()).mapNotNull { entry ->
         if (entry.widget != null) null else uiState.findItem(entry.key)?.takeIf { it.folderId == null }
@@ -82,8 +91,8 @@ internal fun AppStack(
     BoxWithConstraints(modifier.fillMaxWidth().testTag("app_stack:${stack.id}")
         .onGloballyPositioned {
             val bounds = it.boundsInWindow()
-            anchor = Rect(bounds.left + anchorInset, bounds.top + anchorInset,
-                bounds.left + anchorInset + anchorSize, bounds.top + anchorInset + anchorSize)
+            val left = if (rightToLeft) bounds.right - anchorInset - anchorSize else bounds.left + anchorInset
+            anchor = Rect(left, bounds.top + anchorInset, left + anchorSize, bounds.top + anchorInset + anchorSize)
         }
         .popupRowGestureInput("stack:${stack.id}", gestureEnabled, popupSettings,
             resolve = { gestures?.resolveGesture?.invoke(owner, it, null) },
@@ -94,7 +103,7 @@ internal fun AppStack(
         val density = LocalDensity.current
         val columns = appStackColumns(maxWidth.value, displayedIconSize.value)
         val inset = AppStackInset.dp
-        // Anchor the first icon's LEFT edge, rather than centering it in a wide cell.
+        // Anchor the first icon's outer edge, rather than centering it in a wide cell.
         val step = (maxWidth - inset * 2 - displayedIconSize) / (columns - 1)
         val rowStep = displayedIconSize + AppStackRowGap.dp
         val overflow = apps.size > columns
@@ -118,7 +127,7 @@ internal fun AppStack(
                 var bounds by remember { mutableStateOf(Rect.Zero) }
                 val interactions = remember { MutableInteractionSource() }
                 val rippleMask = app.icon.takeUnless { appearance.themedIcons && app.monochromeIcon != null }
-                Box(Modifier.offset(x = inset + step * (index % columns), y = inset + rowStep * (index / columns))
+                Box(Modifier.offset(x = inset + step * appStackColumn(index, columns, mirrored), y = inset + rowStep * (index / columns))
                     .size(displayedIconSize).graphicsLayer { this.alpha = alpha }
                     .then(if (!visible) Modifier.clearAndSetSemantics {} else Modifier)
                     .combinedClickable(enabled = inputEnabled && visible,
@@ -143,7 +152,7 @@ internal fun AppStack(
                 }
             } }
             if (overflow) {
-                val target = with(density) { IntOffset((inset + step * (columns - 1)).roundToPx(),
+                val target = with(density) { IntOffset((inset + step * appStackColumn(columns - 1, columns, mirrored)).roundToPx(),
                     (inset + rowStep * (rows - 1)).roundToPx()) }
                 val arrow by animateIntOffsetAsState(target, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "stackArrow")
                 val rotation by animateFloatAsState(if (open) 180f else 0f,

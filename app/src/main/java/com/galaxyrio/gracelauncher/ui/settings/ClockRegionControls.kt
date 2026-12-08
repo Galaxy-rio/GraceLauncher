@@ -490,7 +490,7 @@ internal fun ClockControlSegment(index: Int, count: Int, tag: String,
 }
 
 @Composable
-private fun <T> ClockChoices(options: List<T>, selected: T, enabled: Boolean, tag: String,
+internal fun <T> ClockChoices(options: List<T>, selected: T, enabled: Boolean, tag: String,
     label: @Composable (T) -> String, onSelect: (T) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         options.forEachIndexed { index, option ->

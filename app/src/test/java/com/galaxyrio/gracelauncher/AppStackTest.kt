@@ -27,6 +27,11 @@ class AppStackTest {
         assertEquals(8f, AppStackInset, 0.001f)
     }
 
+    @Test fun mirroringStartsEachRowAtTheOppositeEdge() {
+        assertEquals(listOf(0, 1, 2, 3, 0), (0..4).map { appStackColumn(it, 4, mirrored = false) })
+        assertEquals(listOf(3, 2, 1, 0, 3), (0..4).map { appStackColumn(it, 4, mirrored = true) })
+    }
+
     @Test fun stackRestoresAsAFullWidthRowWithoutChangingAppsOrWidgets() {
         val entries = listOf(PopupItem("app"), PopupItem("stack", grid = WidgetGridPlacement(1, 1, 1, 3)),
             PopupItem("widget", HomeLayout(widgetId = 1), WidgetGridPlacement(0, 2, 2, 2)))

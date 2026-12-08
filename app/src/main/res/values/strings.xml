@@ -1024,6 +1024,10 @@
     <string name="app_stack_delete_confirmation">Delete “%1$s”? The apps inside will stay installed.</string>
     <string name="app_stack_expand">Expand app stack</string>
     <string name="app_stack_collapse">Collapse app stack</string>
+    <string name="settings_app_stack">App stack</string>
+    <string name="app_stack_direction">Direction</string>
+    <string name="app_stack_left_to_right">Left-to-right</string>
+    <string name="app_stack_right_to_left">Right-to-left</string>
     <string name="app_stack_empty">Choose apps or shortcuts below.</string>
     <string name="lab_popup">Pop up</string>
     <string name="lab_popup_distance">Extra swipe distance</string>

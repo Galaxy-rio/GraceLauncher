@@ -80,6 +80,8 @@ data class ListAppearance(
     /** Folder contents keep their labels unless explicitly linked to the outer list. */
     val applyNameVisibilityToFolders: Boolean = false,
     val appList: AppListLayout = AppListLayout(),
+    /** null follows the layout direction of the current language. */
+    val appStackDirection: AppStackDirection? = null,
     val symbolHorizontalOffset: Int = 0,
     val hideSymbol: Boolean = false,
     val symbolText: ListTextAppearance = ListTextAppearance(size = 18),
@@ -117,6 +119,7 @@ data class ListAppearance(
         put("showRecentlyInstalled", safe.showRecentlyInstalled)
         put("recentlyInstalledName", safe.recentlyInstalledName ?: JSONObject.NULL)
         put("appList", safe.appList.json())
+        put("appStackDirection", safe.appStackDirection?.name)
         put("symbolHorizontalOffset", safe.symbolHorizontalOffset)
         put("hideSymbol", safe.hideSymbol)
         put("symbolText", safe.symbolText.json())
@@ -143,6 +146,7 @@ data class ListAppearance(
                 showRecentlyInstalled = value.optBoolean("showRecentlyInstalled", true),
                 recentlyInstalledName = if (value.isNull("recentlyInstalledName")) null else value.optString("recentlyInstalledName"),
                 appList = AppListLayout.decode(value.optJSONObject("appList")),
+                appStackDirection = AppStackDirection.entries.firstOrNull { it.name == value.optString("appStackDirection") },
                 symbolHorizontalOffset = value.optInt("symbolHorizontalOffset", 0),
                 hideSymbol = value.optBoolean("hideSymbol", false),
                 // Older lists used the name's font and color for section symbols and notification previews.

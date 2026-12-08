@@ -84,7 +84,7 @@ internal enum class SettingsPage {
     Changelog, Licenses, AppLicense, IconPacks, IconDesigner, IconDesignerApp, PrivateSpace, PrivateSpaceEditor, Search, ShortcutSearch,
     MediaPlayer, MediaPlayerApp, GraceButton, GraceAction, GraceApp, GraceShortcut, GraceFolder, Gestures, WorkProfile, WorkProfileEditor,
     LabGraceButton, LabGesture, LabPopup, LabAccessibility, LabDismiss, Fonts, FontColors, FontShadow, ListAppearance, NotificationAppearance, Alphabet, ShortcutsFolders, AppStacks, WidgetStacks,
-    GraceButtonAppearance, GraceButtonPosition, AgendaAppearance, SearchAppearance, MediaPlayerAppearance,
+    GraceButtonAppearance, GraceButtonPosition, AgendaAppearance, SearchAppearance, MediaPlayerAppearance, AppStackAppearance,
     WidgetScreen, WidgetScreenEditor, HomeScreen, Homepage, AppList, FeedScreen, StatusScreen, DigitalWellbeing, TabletsFoldables,
     Wallpaper, WallpaperDesigner, Screens,
     AppCategories, CategoryEditor, TasksOrg, TaskLists, ListPopupGestures, InsidePopupGestures,
@@ -321,10 +321,12 @@ fun LauncherSettingsScreen(
                         onWallpaper = { navigate(SettingsPage.Wallpaper) },
                         onAlphabet = { navigate(SettingsPage.Alphabet) }, onGraceButton = { navigate(SettingsPage.GraceButtonAppearance) },
                         onAgenda = { navigate(SettingsPage.AgendaAppearance) }, onSearch = { navigate(SettingsPage.SearchAppearance) },
-                        onMediaPlayer = { navigate(SettingsPage.MediaPlayerAppearance) })
+                        onMediaPlayer = { navigate(SettingsPage.MediaPlayerAppearance) },
+                        onAppStack = { navigate(SettingsPage.AppStackAppearance) })
                     SettingsPage.GraceButtonAppearance -> IconDesignerSettings(uiState, actions, GraceButtonIcon.key, back,
                         onChooseApp = {}, onSelectApp = {}, onPositionAndSize = { navigate(SettingsPage.GraceButtonPosition) })
                     SettingsPage.GraceButtonPosition -> GraceButtonPositionSettings(uiState, actions, back)
+                    SettingsPage.AppStackAppearance -> AppStackAppearanceSettings(uiState, actions, back)
                     SettingsPage.AgendaAppearance -> AgendaAppearanceSettings(uiState, actions, back)
                     SettingsPage.SearchAppearance -> SettingsPlaceholder(stringResource(R.string.settings_search), "search_appearance", back)
                     SettingsPage.MediaPlayerAppearance -> MediaPlayerAppearanceSettings(uiState, actions, back)
