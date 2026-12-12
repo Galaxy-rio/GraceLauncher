@@ -8,6 +8,7 @@ import com.galaxyrio.gracelauncher.ui.components.LocalLauncherInputEnabled
 import com.galaxyrio.gracelauncher.data.PopupGesture
 import com.galaxyrio.gracelauncher.data.PopupGestureScope
 import com.galaxyrio.gracelauncher.ui.performPopupGesture
+import com.galaxyrio.gracelauncher.ui.popupGestureScope
 import com.galaxyrio.gracelauncher.ui.resolvePopupGesture
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -56,6 +57,9 @@ import com.galaxyrio.gracelauncher.data.notifications.AppNotification
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.AppStack
+import com.galaxyrio.gracelauncher.ui.components.AppStackSurface
+import com.galaxyrio.gracelauncher.ui.components.AppRowGestures
+import com.galaxyrio.gracelauncher.ui.components.LocalAppStackExpansion
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherLayout
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
@@ -117,6 +121,7 @@ fun ShortcutPopup(
     val isPrivateFolder = app.folderId == PrivateSpaceFolderId
     val gestureScope = rememberCoroutineScope()
     val gestureLock = remember { Mutex() }
+    val stackExpansion = LocalAppStackExpansion.current
     val gesturesEnabled = LocalLauncherInputEnabled.current && reveal.expanded && !reveal.dragging
     val inputEnabled by rememberUpdatedState(gesturesEnabled)
     val latestState by rememberUpdatedState(uiState)
@@ -141,11 +146,12 @@ fun ShortcutPopup(
         return true
     }
     fun resolve(item: LauncherApp, gesture: PopupGesture, note: AppNotification? = null) =
-        uiState.resolvePopupGesture(item, gesture, note, PopupGestureScope.InsidePopup,
+        uiState.resolvePopupGesture(item, gesture, note, item.popupGestureScope(PopupGestureScope.InsidePopup),
             canOpenPopup = canOpenChild(item), cachedShortcuts = actions.cachedShortcuts)
 
     suspend fun perform(item: LauncherApp, gesture: PopupGesture, bounds: Rect, note: AppNotification? = null): Boolean {
         if (!gestureLock.tryLock()) return false
+        stackExpansion?.collapse()
         try {
             return performPopupGesture(item, gesture, note, state = { latestState }, actions = { latestActions },
                 canContinue = { inputEnabled && gestureScope.isActive && reveal.expanded && !reveal.dragging },
@@ -154,7 +160,7 @@ fun ShortcutPopup(
                     val answer = CompletableDeferred<Boolean>()
                     confirmation = found.size to answer
                     try { answer.await() } finally { confirmation = null }
-                }, scope = PopupGestureScope.InsidePopup, canOpenPopup = canOpenChild(item),
+                }, scope = item.popupGestureScope(PopupGestureScope.InsidePopup), canOpenPopup = canOpenChild(item),
                 onNotificationOpened = { dismiss() })
         } finally {
             gestureLock.unlock()
@@ -339,7 +345,10 @@ fun ShortcutPopup(
                     onLaunchItem(item, bounds); if (!isPrivateFolder) onDismiss()
                 }, onDetails = onDetails, onEdit = { onDetails(uiState.folderItem(stack)) },
                     enabled = !reveal.dragging && reveal.expanded,
-                    iconSize = 36.dp, onWallpaper = false,
+                    surface = AppStackSurface.Popup,
+                    gestures = AppRowGestures(resolveGesture = ::resolve, onGesture = { owner, gesture, bounds, note ->
+                        gestureScope.launch { perform(owner, gesture, bounds, note) }
+                    }),
                     modifier = Modifier.padding(horizontal = (12f - com.galaxyrio.gracelauncher.data.AppStackInset).dp, vertical = 4.dp))
                 widget != null -> {
                     PopupWidgetItem(widget, selected = editingWidget == entry.key,

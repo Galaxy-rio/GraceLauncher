@@ -36,6 +36,7 @@ import com.galaxyrio.gracelauncher.data.LauncherFolder
 import com.galaxyrio.gracelauncher.data.widgetStackIndicatorHeight
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.LocalLauncherInputEnabled
+import com.galaxyrio.gracelauncher.ui.components.LocalAppStackExpansion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -74,6 +75,7 @@ internal fun WidgetStack(
         }
     }
     val inputEnabled = enabled && LocalLauncherInputEnabled.current
+    val appStackExpansion = LocalAppStackExpansion.current
     val direction = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 1f else -1f
     val scheme = MaterialTheme.colorScheme
     val height = style.height.coerceIn(80, 1200)
@@ -107,6 +109,7 @@ internal fun WidgetStack(
                     try {
                         val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
                         if (down.isConsumed) return@awaitEachGesture
+                        val pageAtDown = pager.currentPage
                         val velocity = VelocityTracker()
                         velocity.addPosition(down.uptimeMillis, down.position)
                         var previous = down.position
@@ -148,6 +151,7 @@ internal fun WidgetStack(
                                 else -> 0
                             }
                             val target = (pager.currentPage + step).coerceIn(0, widgets.lastIndex)
+                            if (released && target != pageAtDown) appStackExpansion?.collapse()
                             settle = scope.launch {
                                 pager.animateScrollToPage(target, animationSpec = pageAnimationSpec)
                                 widgets.getOrNull(target)?.key?.let { select?.invoke(it) }

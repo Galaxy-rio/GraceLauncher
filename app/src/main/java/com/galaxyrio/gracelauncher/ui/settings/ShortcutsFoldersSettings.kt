@@ -96,13 +96,18 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
             }
             animatedSettingsItem("popup_gestures_heading") { SettingsHeading(stringResource(R.string.popup_gestures_heading)) }
             animatedSettingsItem("open_list_gesture") {
-                SettingsActionItem(stringResource(R.string.popup_list_gesture), null, 0, 2, "open_list_gesture") {
+                SettingsActionItem(stringResource(R.string.popup_list_gesture), null, 0, 3, "open_list_gesture") {
                     navigate(SettingsPage.ListPopupGestures)
                 }
             }
             animatedSettingsItem("open_inside_popup_gesture") {
-                SettingsActionItem(stringResource(R.string.popup_inside_gesture), null, 1, 2, "open_inside_popup_gesture") {
+                SettingsActionItem(stringResource(R.string.popup_inside_gesture), null, 1, 3, "open_inside_popup_gesture") {
                     navigate(SettingsPage.InsidePopupGestures)
+                }
+            }
+            animatedSettingsItem("open_app_stack_gesture") {
+                SettingsActionItem(stringResource(R.string.app_stack_gestures), null, 2, 3, "open_app_stack_gesture") {
+                    navigate(SettingsPage.AppStackGestures)
                 }
             }
         }
@@ -126,14 +131,18 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
 internal fun PopupGestureSettingsScreen(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
     scope: PopupGestureScope) {
     val settings = uiState.settings.shortcutsFolders
-    val title = if (scope == PopupGestureScope.List) R.string.popup_list_gesture else R.string.popup_inside_gesture
+    val title = when (scope) {
+        PopupGestureScope.List -> R.string.popup_list_gesture
+        PopupGestureScope.InsidePopup -> R.string.popup_inside_gesture
+        PopupGestureScope.AppStack -> R.string.app_stack_gestures
+    }
     fun update(gesture: PopupGesture, change: (PopupGestureActions) -> PopupGestureActions) = actions.updateSettings {
         val current = it.shortcutsFolders
         it.copy(shortcutsFolders = current.withGesture(gesture, change(current.gesture(gesture, scope)), scope))
     }
     SettingsScaffold(stringResource(title), "popup_gestures_${scope.name}", onBack) { padding ->
         SettingsList(padding) {
-            PopupGesture.entries.forEach { gesture ->
+            scope.gestures.forEach { gesture ->
                 animatedSettingsItem("popup_gesture:${gesture.id}") {
                     val options = settings.gesture(gesture, scope).normalized()
                     val order = if (scope == PopupGestureScope.InsidePopup) options.order

@@ -1014,6 +1014,13 @@
     <string name="widget_screen_add_items">Add apps, shortcuts &amp; widgets</string>
     <string name="widget_screen_open">Open widget screen</string>
     <string name="app_stacks_title">App stacks</string>
+    <string name="app_stack_appearance">App stack</string>
+    <string name="app_stack_inherit_size">Use app list icon size</string>
+    <string name="app_stack_justify">Justify</string>
+    <string name="app_stack_shade">Background color</string>
+    <string name="app_stack_follow_wallpaper">Follow wallpaper</string>
+    <string name="app_stack_show_dot">Show notification dot</string>
+    <string name="app_stack_gestures">Gestures in app stacks</string>
     <string name="app_stack_create">Create app stack</string>
     <string name="app_stack_edit">Edit app stack</string>
     <string name="app_stacks_empty">No app stacks yet</string>

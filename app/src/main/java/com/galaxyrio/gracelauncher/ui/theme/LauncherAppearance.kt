@@ -27,6 +27,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.core.content.ContextCompat
 import com.galaxyrio.gracelauncher.data.IconDisplaySettings
+import com.galaxyrio.gracelauncher.data.IconDesign
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.WallpaperTextMode
 import com.galaxyrio.gracelauncher.data.IconColor
@@ -63,7 +64,7 @@ fun rememberLauncherAppearance(mode: WallpaperTextMode, themedIcons: Boolean, ic
     return LauncherAppearance(
         darkText = text.luminance() < 0.5f,
         themedIcons = themedIcons,
-        iconSize = iconSize.coerceIn(80, 150),
+        iconSize = iconSize.coerceIn(IconDesign.IconSizeRange),
         iconDisplay = iconDisplay,
         textColor = text,
         textShadow = resolvedFontShadow().shadow,

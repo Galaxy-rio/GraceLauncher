@@ -71,8 +71,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
         draft = transform(draft).normalized()
         actions.updateSettings { it.copy(listAppearance = transform(it.listAppearance).normalized()) }
     }
-    fun saveSize() {
-        val value = iconSize
+    fun saveSize(value: Int) {
         actions.updateSettings { current ->
             val defaults = IconDesign.defaults(uiState.themedIcons)
             val icon = current.iconDesign ?: ItemIcon.Theme
@@ -138,8 +137,8 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                     item("icon_size") {
                         DesignerSegment(0, 4, "list_icon_size") {
                             Text(stringResource(R.string.icon_designer_icon_size_title))
-                            DesignerSlider(stringResource(R.string.icon_designer_icon_size), iconSize.toFloat(), 100f, 80f..150f,
-                                enabled, "list_icon_size_slider", onFinished = { saveSize() }) { iconSize = it.roundToInt() }
+                            DesignerSlider(stringResource(R.string.icon_designer_icon_size), iconSize.toFloat(), 100f, IconDesign.IconSizeRange.sliderRange,
+                                enabled, "list_icon_size_slider", onFinished = { saveSize(it.roundToInt()) }) { iconSize = it.roundToInt() }
                         }
                     }
                     item("app_spacing") {
@@ -214,7 +213,7 @@ internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance,
     val preview = remember(showNotifications) { ListAppearancePreviewState(showNotifications) }
     val popupSettings = uiState.settings.shortcutsFolders
     val shadeBlur = rememberNotificationShadeBlur(popupSettings, visible = showNotifications)
-    NotificationShadeBlurSurface(shadeBlur, popupSettings.indicatorStyle.shadeBlurRadius.dp, Modifier.matchParentSize())
+    NotificationShadeBlurSurface(shadeBlur, Modifier.matchParentSize())
     val title = if (showNotifications) R.string.settings_notification_appearance else R.string.settings_favorites_app_list
     SettingsPreviewScaffold(uiState, stringResource(title),
         if (showNotifications) "notification_appearance" else "list_appearance", onBack) { padding ->
@@ -240,7 +239,7 @@ internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance,
 internal fun ListSpacingSlider(label: String, value: Int, default: Int, range: IntRange, index: Int, count: Int, tag: String,
     onPreview: (Int) -> Unit, suffix: String = "dp", centered: Boolean = false, enabled: Boolean = true, onCommit: (Int) -> Unit) {
     DesignerSegment(index, count, tag) {
-        DesignerSlider(label, value.toFloat(), default.toFloat(), range.first.toFloat()..range.last.toFloat(),
+        DesignerSlider(label, value.toFloat(), default.toFloat(), range.sliderRange,
             LocalSettingsStorageState.current.canEdit && enabled, "${tag}_slider", suffix, centered = centered,
             onFinished = { onCommit(it.roundToInt()) }, onChange = { onPreview(it.roundToInt()) })
     }

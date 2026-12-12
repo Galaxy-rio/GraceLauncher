@@ -136,6 +136,10 @@ import com.galaxyrio.gracelauncher.ui.overlays.ShortcutRevealState
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
 import com.galaxyrio.gracelauncher.ui.components.AppStack
+import com.galaxyrio.gracelauncher.ui.components.AppStackExpansion
+import com.galaxyrio.gracelauncher.ui.components.AppStackSurface
+import com.galaxyrio.gracelauncher.ui.components.LocalAppStackExpansion
+import com.galaxyrio.gracelauncher.ui.components.collapseAppStackOnTap
 import com.galaxyrio.gracelauncher.ui.drawer.AppDrawerScreen
 import com.galaxyrio.gracelauncher.ui.drawer.AppListModel
 import com.galaxyrio.gracelauncher.ui.home.HomeScreen
@@ -713,6 +717,12 @@ internal fun LauncherScreen(
     val latestUiState by rememberUpdatedState(uiState)
     val latestActions by rememberUpdatedState(actions)
     val popupGestureScope = rememberCoroutineScope()
+    val stackExpansion = remember { AppStackExpansion() }
+    val windowFocused = androidx.compose.ui.platform.LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) { if (!windowFocused) stackExpansion.collapse() }
+    LaunchedEffect(drawerOpen, homePager.settledPage, overlay, systemActionAccess, editingHome, editingWidgetScreen, editingHomeContent) {
+        stackExpansion.collapse()
+    }
     var popupGestureJob by remember { mutableStateOf<Job?>(null) }
     val privateExpanded = privateListOpen && uiState.privateContentVisible && uiState.settings.privateSpace.display == PrivateSpaceDisplay.List
     val privateFolder = uiState.privateFolder.takeIf {
@@ -773,7 +783,10 @@ internal fun LauncherScreen(
     }
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) popupGestureJob?.cancel()
+            if (event == Lifecycle.Event.ON_PAUSE) {
+                popupGestureJob?.cancel()
+                stackExpansion.collapse()
+            }
             val transition = currentButtonTransition ?: return@LifecycleEventObserver
             when (event) {
                 Lifecycle.Event.ON_PAUSE -> {
@@ -900,6 +913,7 @@ internal fun LauncherScreen(
     )
 
     suspend fun returnHome() {
+        stackExpansion.collapse()
         popupGestureJob?.cancel()
         drawerOpen = !latestUiState.settings.homeLayout.enabled; selectedLetter = null; overlay = null; editingHome = false
         editingWidgetScreen = false
@@ -929,6 +943,7 @@ internal fun LauncherScreen(
         if (selectedLetter !in model.letters) selectedLetter = null
     }
     BackHandler(enabled = buttonTransition == null && overlay != LauncherOverlay.Search && !(overlay == null && drawerOpen)) {
+        stackExpansion.collapse()
         when {
             overlay != null -> overlay = (overlay as? LauncherOverlay.AppDetails)?.returnTo
             editingHome -> { editingHome = false; drawerOpen = !homeEnabled }
@@ -939,6 +954,7 @@ internal fun LauncherScreen(
         }
     }
     BackHandler(enabled = buttonTransition == null && overlay == null && drawerOpen && !homeEnabled) {
+        stackExpansion.collapse()
         selectedLetter = null
         drawerState.requestScrollToItem(0)
     }
@@ -1073,6 +1089,7 @@ internal fun LauncherScreen(
     var pendingDismiss by remember { mutableStateOf<Pair<List<AppNotification>, CompletableDeferred<Boolean>>?>(null) }
     val executeGesture: (LauncherApp, PopupGesture, Rect, AppNotification?) -> Unit = execute@{ owner, gesture, bounds, notification ->
         if (popupGestureJob?.isActive == true || overlay != null) return@execute
+        stackExpansion.collapse()
         val fromDrawer = drawerOpen
         val fromPage = homePager.currentPage
         popupGestureJob = popupGestureScope.launch {
@@ -1169,6 +1186,7 @@ internal fun LauncherScreen(
     fun performGestureAction(target: GraceButtonTarget, origin: GraceButtonOrigin, fromButton: Boolean = true) {
         if (!target.active || buttonTransition != null || systemActionAccess) return
         if (target.action == GraceButtonAction.AppList && drawerOpen) return
+        stackExpansion.collapse()
         val buttonSettings = uiState.settings.graceButton
         instantButtonEntrance = fromButton && !buttonSettings.animationsEnabled &&
             target.action in listOf(GraceButtonAction.Search, GraceButtonAction.AppList)
@@ -1230,13 +1248,15 @@ internal fun LauncherScreen(
     val homeGestureRadius = with(LocalDensity.current) { 24.dp.toPx() }
     val widgetHost = rememberWidgetHost()
     val shadeBlur = rememberNotificationShadeBlur(popupSettings, visible = !fullScreen &&
-        buttonTransition == null && drawerTransition == null)
+        buttonTransition == null && drawerTransition == null, stack = uiState.settings.listAppearance.appStack)
+    Box(Modifier.fillMaxSize().collapseAppStackOnTap(stackExpansion)) {
     CompositionLocalProvider(LocalLauncherAppearance provides appearance, LocalListAppearance provides uiState.settings.listAppearance,
+        LocalAppStackExpansion provides stackExpansion,
         LocalHapticFeedback provides haptics, LocalWidgetHost provides widgetHost,
         LocalPopupGestureSettings provides popupSettings,
         LocalNotificationShadeBlur provides shadeBlur.takeIf { drawerOpen },
         LocalSettingsSystemBarBackground provides { settingsBarBackground = it }) {
-      NotificationShadeBlurSurface(shadeBlur, popupSettings.indicatorStyle.shadeBlurRadius.dp, Modifier.fillMaxSize())
+      NotificationShadeBlurSurface(shadeBlur, Modifier.fillMaxSize())
       // One wallpaper treatment serves both transparent search and the alphabetical app list.
       val revealDimAlpha = if (drawerTransition != null && uiState.settings.dimWallpaper)
           uiState.settings.wallpaperDimAmount.coerceIn(0, 100) / 100f else dimAlpha
@@ -1352,7 +1372,7 @@ internal fun LauncherScreen(
                 onEditingChange = { editingWidgetScreen = it },
                 onEdit = { editingWidgetScreen = false; overlay = LauncherOverlay.SettingsDestination("WidgetScreenEditor") },
                 onLaunchApp = onLaunchApp, onAppDetails = { overlay = LauncherOverlay.AppDetails(it) },
-                onOpenFolder = openFolder)
+                onOpenFolder = openFolder, stackGestures = rowGestures)
             }
            }
           }
@@ -1369,7 +1389,7 @@ internal fun LauncherScreen(
                 enabled = drawerOpen && overlay == null && !systemActionAccess && buttonTransition == null,
                 onLongPress = { editFolder(stack) }, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
             else AppStack(stack, uiState,
-                gestures = rowGestures,
+                gestures = rowGestures, surface = AppStackSurface.Drawer,
                 onLaunch = { app, bounds -> actions.launchAppAt?.invoke(app, bounds) ?: onLaunchApp(app) },
                 onDetails = { overlay = LauncherOverlay.AppDetails(it, fromAppList = true) }, onEdit = { editFolder(stack) },
                 modifier = Modifier.padding(horizontal = (8f - com.galaxyrio.gracelauncher.data.AppStackInset).dp, vertical = 4.dp)) },
@@ -1433,6 +1453,7 @@ internal fun LauncherScreen(
             topOffset = railLayout.topDp.dp,
             touchHeight = maxHeight,
             onLetterSelected = { letter ->
+                stackExpansion.collapse()
                 if (letter == null) {
                     drawerOpen = !homeEnabled
                     selectedLetter = null
@@ -1477,16 +1498,19 @@ internal fun LauncherScreen(
         }
       }
       }
-      LauncherOverlays(
+      CompositionLocalProvider(LocalNotificationShadeBlur provides shadeBlur) {
+        LauncherOverlays(
           favoritesSurface = !drawerOpen,
           overlay = overlay, uiState = uiState, actions = screenActions, onChange = { overlay = it },
           onLaunchApp = onLaunchApp, onToggleFavorite = onToggleFavorite, onRequestCalendar = onDateClick,
           searchBackProgress = searchBackProgress,
           searchEnterAlpha = searchAlpha, searchQuery = searchQuery,
           searchTransition = searchTransition,
-      )
+        )
+      }
       if (systemActionAccess) GraceSystemAccessDialog { systemActionAccess = false }
       buttonTransition?.let { GraceButtonTransitionOverlay(it) }
+    }
     }
 }
 

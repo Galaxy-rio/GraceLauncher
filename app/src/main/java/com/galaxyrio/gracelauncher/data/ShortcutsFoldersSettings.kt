@@ -87,22 +87,30 @@ data class ShortcutsFoldersSettings(
     val compactNotificationArrow: Boolean = false,
     val notificationIndicators: Set<NotificationIndicator> = NotificationIndicator.defaults,
     val indicatorStyle: NotificationIndicatorStyle = NotificationIndicatorStyle(),
+    val appStackGestures: Map<PopupGesture, PopupGestureActions> = mapOf(
+        PopupGesture.SwipeLeft to swipeLeft, PopupGesture.SwipeRight to swipeRight),
 ) {
-    fun gesture(gesture: PopupGesture, scope: PopupGestureScope = PopupGestureScope.List): PopupGestureActions =
-        if (scope == PopupGestureScope.InsidePopup) insideGestures[gesture] ?: DefaultInsideGestures.getValue(gesture)
-        else when (gesture) {
+    fun gesture(gesture: PopupGesture, scope: PopupGestureScope = PopupGestureScope.List): PopupGestureActions = when (scope) {
+        PopupGestureScope.InsidePopup -> insideGestures[gesture] ?: DefaultInsideGestures.getValue(gesture)
+        PopupGestureScope.AppStack -> if (gesture == PopupGesture.DoubleTap) PopupGestureActions()
+            else appStackGestures[gesture] ?: PopupGestureActions.defaults(gesture)
+        PopupGestureScope.List -> when (gesture) {
             PopupGesture.SwipeLeft -> swipeLeft
             PopupGesture.SwipeRight -> swipeRight
             PopupGesture.DoubleTap -> doubleTap
         }
+    }
 
-    fun withGesture(gesture: PopupGesture, value: PopupGestureActions, scope: PopupGestureScope = PopupGestureScope.List): ShortcutsFoldersSettings =
-        if (scope == PopupGestureScope.InsidePopup) copy(insideGestures = insideGestures + (gesture to value.normalized()))
-        else when (gesture) {
+    fun withGesture(gesture: PopupGesture, value: PopupGestureActions, scope: PopupGestureScope = PopupGestureScope.List): ShortcutsFoldersSettings = when (scope) {
+        PopupGestureScope.InsidePopup -> copy(insideGestures = insideGestures + (gesture to value.normalized()))
+        PopupGestureScope.AppStack -> if (gesture == PopupGesture.DoubleTap) this
+            else copy(appStackGestures = appStackGestures + (gesture to value.normalized()))
+        PopupGestureScope.List -> when (gesture) {
             PopupGesture.SwipeLeft -> copy(swipeLeft = value.normalized())
             PopupGesture.SwipeRight -> copy(swipeRight = value.normalized())
             PopupGesture.DoubleTap -> copy(doubleTap = value.normalized())
         }
+    }
 
     fun showsNotification(silent: Boolean, expanded: Boolean, blockedByDnd: Boolean = false): Boolean = enabled &&
         !(hideDuringDnd && blockedByDnd) && (if (silent) silentNotifications else normalNotifications).visible(expanded)
@@ -122,6 +130,9 @@ data class ShortcutsFoldersSettings(
         .put("reduceRepeatedSenders", reduceRepeatedSenders)
         .put("insideGestures", JSONObject().apply {
             PopupGesture.entries.forEach { put(it.id, gesture(it, PopupGestureScope.InsidePopup).json()) }
+        })
+        .put("appStackGestures", JSONObject().apply {
+            PopupGestureScope.AppStack.gestures.forEach { put(it.id, gesture(it, PopupGestureScope.AppStack).json()) }
         })
         .put("notificationActions", notificationActions)
         .put("notificationDirectReply", notificationDirectReply)
@@ -149,10 +160,14 @@ data class ShortcutsFoldersSettings(
                 else PopupGestureActions.defaults(PopupGesture.SwipeLeft))
             val right = PopupGestureActions.decode(json.optJSONArray("swipeRight"), PopupGestureActions.defaults(PopupGesture.SwipeRight))
             val inside = json.optJSONObject("insideGestures")
+            val stack = json.optJSONObject("appStackGestures")
             ShortcutsFoldersSettings(
                 enabled = json.optBoolean("enabled", true),
                 swipeLeft = left,
                 swipeRight = right,
+                appStackGestures = mapOf(
+                    PopupGesture.SwipeLeft to PopupGestureActions.decode(stack?.optJSONArray("swipeLeft"), left),
+                    PopupGesture.SwipeRight to PopupGestureActions.decode(stack?.optJSONArray("swipeRight"), right)),
                 insideGestures = if (inside == null) PopupGestureActions.legacyInsideGestures(left, right,
                     json.optBoolean("notificationSwipeRightDismiss", true))
                 else PopupGesture.entries.associateWith { gesture ->
