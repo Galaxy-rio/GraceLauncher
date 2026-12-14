@@ -124,7 +124,7 @@ private fun AppStackControls(draft: AppStackAppearance, controls: LazyListState,
     LazyColumn(Modifier.fillMaxSize().clip(settingsPreviewControlsShape()).testTag("app_stack_appearance_controls"),
         state = controls, contentPadding = PaddingValues(bottom = 24.dp + LocalSettingsBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
-        val layoutCount = if (draft.inheritIconSize) 2 else 3
+        val layoutCount = if (draft.inheritIconSize) 3 else 4
         item("layout") { SettingsHeading(stringResource(R.string.list_layout_heading)) }
         item("inherit") {
             SettingsToggleItem(stringResource(R.string.app_stack_inherit_size), null, draft.inheritIconSize,
@@ -136,9 +136,15 @@ private fun AppStackControls(draft: AppStackAppearance, controls: LazyListState,
                 onPreview = { onPreview(draft.copy(iconSize = it)) }) { value -> save { it.copy(iconSize = value) } }
         }
         item("alignment") {
-            DesignerSegment(layoutCount - 1, layoutCount, "app_stack_alignment") {
+            DesignerSegment(layoutCount - 2, layoutCount, "app_stack_alignment") {
                 Text(stringResource(R.string.grace_button_alignment))
                 AppStackAlignmentButtons(draft.alignment, enabled) { value -> save { it.copy(alignment = value) } }
+            }
+        }
+        item("full_width") {
+            SettingsToggleItem(stringResource(R.string.app_stack_show_full_width), null, draft.showFullWidth,
+                layoutCount - 1, layoutCount, "app_stack_show_full_width", enabled = enabled, defaultChecked = defaults.showFullWidth) { value ->
+                save { it.copy(showFullWidth = value) }
             }
         }
         item("background") { SettingsHeading(stringResource(R.string.popup_widget_background)) }
@@ -231,23 +237,30 @@ private fun AppStackPreview(uiState: LauncherUiState, style: AppStackAppearance,
     val title = stringResource(R.string.app_stack_appearance)
     BoxWithConstraints(modifier.testTag("app_stack_preview")) {
         val columns = appStackColumns(maxWidth.value, LauncherRowIconSize.value)
-        // At the default size, one partial row makes alignment visible even on a wide display.
-        val sample = remember(sources, columns, title, uiState.settings.shortcutsFolders) {
-            val apps = List(columns + 2) { index ->
+        val iconSize = LauncherRowIconSize.value * style.iconPercent(listSize) / 100f
+        val shortCount = (appStackColumns(maxWidth.value, iconSize) - 1).coerceIn(1, 3)
+        // A short stack shows the width setting alongside the existing expandable example.
+        val sample = remember(sources, columns, shortCount, title, uiState.settings.shortcutsFolders) {
+            val apps = List(shortCount + columns + 2) { index ->
                 sources[index % sources.size].copy(componentName = ComponentName("stack.preview.app$index", "Sample"))
             }
-            val stack = LauncherFolder("stack-preview", title, apps.map(LauncherApp::key), FolderPlacement.None, isAppStack = true)
+            val keys = apps.map(LauncherApp::key)
+            val short = LauncherFolder("stack-preview-short", title, keys.take(shortCount), FolderPlacement.None, isAppStack = true)
+            val stack = LauncherFolder("stack-preview", title, keys.drop(shortCount), FolderPlacement.None, isAppStack = true)
             val first = apps.first()
             val note = AppNotification("stack-preview", first.packageName, "", "", 0L, 0L, false, false, badgeCount = 17)
-            LauncherUiState(apps = apps, folders = listOf(stack), notifications = mapOf(first.packageName to listOf(note)),
+            LauncherUiState(apps = apps, folders = listOf(short, stack), notifications = mapOf(first.packageName to listOf(note)),
                 settings = LauncherSettings(shortcutsFolders = uiState.settings.shortcutsFolders.copy(
                     enabled = true, normalNotifications = NotificationDisplay.Normal)))
         }
-        val stack = sample.folders.single()
-        val expansion = remember { AppStackExpansion().apply { expand(AppStackSurface.Home, stack.key) } }
+        val expansion = remember { AppStackExpansion().apply { expand(AppStackSurface.Home, sample.folders.last().key) } }
         CompositionLocalProvider(LocalLauncherAppearance provides appearance, LocalLauncherInputEnabled provides true,
             LocalPopupGestureSettings provides sample.settings.shortcutsFolders, LocalAppTransitions provides null) {
-            AppStack(stack, sample, onLaunch = { _, _ -> }, onDetails = {}, onEdit = {}, style = style, expansion = expansion)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                sample.folders.forEach { stack ->
+                    AppStack(stack, sample, onLaunch = { _, _ -> }, onDetails = {}, onEdit = {}, style = style, expansion = expansion)
+                }
+            }
         }
     }
 }

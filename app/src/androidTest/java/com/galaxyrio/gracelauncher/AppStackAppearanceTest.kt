@@ -113,6 +113,10 @@ class AppStackAppearanceTest {
             compose.onNodeWithTag("app_stack_appearance_controls").performScrollToNode(hasTestTag(tag))
             return compose.onNodeWithTag(tag)
         }
+        val preview = compose.onNodeWithTag("app_stack:stack-preview-short", true)
+        val fullWidth = preview.fetchSemanticsNode().boundsInRoot.width
+        control("app_stack_show_full_width").assertIsOn().performClick().assertIsOff()
+        assertTrue(preview.fetchSemanticsNode().boundsInRoot.width < fullWidth)
         control("app_stack_inherit_size").performClick()
         control("app_stack_icon_size_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
         control("app_stack_align:Center").performClick()
@@ -138,6 +142,7 @@ class AppStackAppearanceTest {
             val appearance = state.settings.listAppearance
             val style = appearance.appStack
             assertFalse(style.inheritIconSize)
+            assertFalse(style.showFullWidth)
             assertEquals(40, style.iconPercent(100))
             assertEquals(AppStackAlignment.Center, style.alignment)
             assertEquals(AppStackShade.Custom, style.shade)
@@ -158,6 +163,50 @@ class AppStackAppearanceTest {
             assertEquals(40, state.settings.iconDesign?.design?.iconSize)
             assertFalse(state.settings.listAppearance.appStack.inheritIconSize)
         }
+    }
+
+    @Test fun compactBackgroundHugsTheOuterIconsAndKeepsTheFullRowGrid() {
+        val legacy = ListAppearance.decode("""{"appStack":{"alignment":"Left"}}""").appStack
+        assertTrue(legacy.showFullWidth)
+        var style by mutableStateOf(legacy.copy(shade = AppStackShade.Dark, shadeOpacity = 100))
+        var count by mutableIntStateOf(3)
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                val group = stack.copy(appKeys = stack.appKeys.take(count))
+                val state = LauncherUiState(apps = apps, folders = listOf(group))
+                Box(Modifier.width(280.dp).background(Color.White).testTag("stack_frame")) {
+                    AppStack(group, state, onLaunch = { _, _ -> }, onDetails = {}, onEdit = {}, style = style)
+                }
+            }
+        }
+        val frame = compose.onNodeWithTag("stack_frame")
+        fun checkRow(left: Int, right: Int) {
+            val image = frame.captureToImage().asAndroidBitmap()
+            val row = 0 until image.width
+            fun painted(x: Int) = image.getPixel(x, image.height / 2) != Color.White.toArgb()
+            val scale = image.width / 280f
+            assertEquals(left * scale, row.first(::painted).toFloat(), 1.5f)
+            assertEquals(right * scale, row.last(::painted) + 1f, 1.5f)
+        }
+        checkRow(0, 280)
+        compose.runOnIdle { style = style.copy(showFullWidth = false) }
+        // Five slots at 56dp pitch. The tray leaves 8dp around the outer 40dp icons.
+        checkRow(0, 168)
+        compose.runOnIdle { style = style.copy(alignment = AppStackAlignment.Right) }
+        checkRow(112, 280)
+        compose.runOnIdle { style = style.copy(alignment = AppStackAlignment.Center) }
+        checkRow(56, 224)
+        val first = compose.onNodeWithContentDescription(apps.first().label, useUnmergedTree = true)
+        assertEquals(64f, (first.getUnclippedBoundsInRoot().left - frame.getUnclippedBoundsInRoot().left).value, .6f)
+        compose.runOnIdle { count = 1 }
+        checkRow(112, 168)
+        compose.runOnIdle { count = 5 }
+        checkRow(0, 280)
+        compose.runOnIdle {
+            count = 3
+            style = style.copy(alignment = AppStackAlignment.Justify)
+        }
+        checkRow(0, 280)
     }
 
     @Test fun popupsSettingsOpensAnIndependentTwoSwipeEditor() {

@@ -1017,6 +1017,7 @@
     <string name="app_stack_appearance">App stack</string>
     <string name="app_stack_inherit_size">Use app list icon size</string>
     <string name="app_stack_justify">Justify</string>
+    <string name="app_stack_show_full_width">Show full width</string>
     <string name="app_stack_shade">Background color</string>
     <string name="app_stack_follow_wallpaper">Follow wallpaper</string>
     <string name="app_stack_show_dot">Show notification dot</string>

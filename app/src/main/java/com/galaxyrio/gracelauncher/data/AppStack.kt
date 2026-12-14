@@ -16,6 +16,7 @@ data class AppStackAppearance(
     val blurRadius: Int = NotificationIndicatorStyle.DefaultShadeBlurRadius,
     val showDot: Boolean = false,
     val showCount: Boolean = false,
+    val showFullWidth: Boolean = true,
 ) {
     fun iconPercent(listSize: Int) = (if (inheritIconSize) listSize else iconSize).coerceIn(IconDesign.IconSizeRange)
     fun normalized() = copy(iconSize = iconSize.coerceIn(IconDesign.IconSizeRange), shadeOpacity = shadeOpacity.coerceIn(0, 100),
@@ -25,6 +26,7 @@ data class AppStackAppearance(
         put("inheritIconSize", inheritIconSize)
         put("iconSize", iconSize)
         put("alignment", alignment.name)
+        put("showFullWidth", showFullWidth)
         put("shade", shade.name)
         put("customColor", customColor)
         put("shadeOpacity", shadeOpacity)
@@ -42,6 +44,7 @@ data class AppStackAppearance(
                 inheritIconSize = value.optBoolean("inheritIconSize", defaults.inheritIconSize),
                 iconSize = value.optInt("iconSize", defaults.iconSize),
                 alignment = AppStackAlignment.entries.find { it.name == value.optString("alignment") } ?: defaults.alignment,
+                showFullWidth = value.optBoolean("showFullWidth", defaults.showFullWidth),
                 shade = AppStackShade.entries.find { it.name == value.optString("shade") } ?: defaults.shade,
                 customColor = value.optInt("customColor", defaults.customColor),
                 shadeOpacity = value.optInt("shadeOpacity", defaults.shadeOpacity),

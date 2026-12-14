@@ -90,7 +90,7 @@ internal fun AppStack(
     val offset by animateFloatAsState(resistedSignedPopupPull(pull, resistance),
         animationSpec = if (dragging) snap() else spring(dampingRatio = .58f, stiffness = 420f), label = "stackPull")
     val gestureEnabled = inputEnabled && gestures?.onGesture != null
-    BoxWithConstraints(modifier.fillMaxWidth().testTag("app_stack:${stack.id}")
+    val rowInput = Modifier.testTag("app_stack:${stack.id}")
         .onGloballyPositioned { if (apps.isEmpty()) anchor = it.boundsInWindow() }
         .popupRowGestureInput("stack:${stack.id}", gestureEnabled, popupSettings,
             resolve = { gestures?.resolveGesture?.invoke(owner, it, null) },
@@ -98,7 +98,8 @@ internal fun AppStack(
             // The widget grid loses input when a panel opens, so finish its swipe before opening the panel.
             onPopupDrag = if (onWallpaper && !gridManaged && gestures != null) ({ gestures.onDrag(owner, anchor, it) }) else null,
             onPopupDragEnd = { gestures?.onDragEnd?.invoke(it) },
-            onPull = { distance, active -> pull = distance; dragging = active })) {
+            onPull = { distance, active -> pull = distance; dragging = active })
+    BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val columns = appStackColumns(maxWidth.value, displayedIconSize.value)
         val inset = AppStackInset.dp
@@ -117,10 +118,14 @@ internal fun AppStack(
             return appStackSlotX(maxWidth.value, displayedIconSize.value, columns, occupied,
                 index % columns, alignment, toggle).dp
         }
+        // Keep the full row's grid. Trim only the unused space outside the first and last icons.
+        val compact = !style.showFullWidth && alignment != AppStackAlignment.Justify && apps.size in 1 until columns
+        val start = if (compact) slotX(0) - inset else 0.dp
+        val width = if (compact) slotX(apps.lastIndex) + displayedIconSize + inset - start else maxWidth
         val height by animateDpAsState(appStackHeight(rows, displayedIconSize.value).dp,
             MaterialTheme.motionScheme.defaultSpatialSpec(), label = "stackHeight")
         val shape = RoundedCornerShape(appStackCornerRadius(displayedIconSize))
-        Box(Modifier.fillMaxWidth().height(height).graphicsLayer { translationX = offset }
+        Box(Modifier.offset(x = start).width(width).height(height).then(rowInput).graphicsLayer { translationX = offset }
             .then(if (style.blurBackground) Modifier.notificationShadeBlur(shape, radius = style.blurRadius.dp) else Modifier)
             .clip(shape).background(style.shadeColor().copy(alpha = style.shadeOpacity / 100f))
             .then(if (gridManaged) Modifier else Modifier.combinedClickable(enabled = inputEnabled,
@@ -143,7 +148,7 @@ internal fun AppStack(
                     style.showCount -> pluralStringResource(R.plurals.notification_badge_count, count, count)
                     else -> stringResource(R.string.app_has_notifications)
                 }
-                Box(Modifier.offset(x = slotX(index), y = inset + rowStep * (index / columns))
+                Box(Modifier.offset(x = slotX(index) - start, y = inset + rowStep * (index / columns))
                     .size(displayedIconSize).graphicsLayer { this.alpha = alpha }
                     .then(if (!visible) Modifier.clearAndSetSemantics {} else Modifier)
                     .combinedClickable(enabled = inputEnabled && visible,
