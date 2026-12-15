@@ -1326,4 +1326,5 @@
     <string name="app_stack_follow_wallpaper">Segundo o fondo da pantalla</string>
     <string name="app_stack_show_dot">Amosar o punto de notificación</string>
     <string name="app_stack_gestures">Xestos nas pías de aplicacións</string>
+    <string name="app_stack_show_full_width">Amosar o ancho completo</string>
 </resources>
