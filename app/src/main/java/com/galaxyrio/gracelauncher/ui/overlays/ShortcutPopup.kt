@@ -59,7 +59,9 @@ import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.AppStack
 import com.galaxyrio.gracelauncher.ui.components.AppStackSurface
 import com.galaxyrio.gracelauncher.ui.components.AppRowGestures
+import com.galaxyrio.gracelauncher.ui.components.DesktopLayout
 import com.galaxyrio.gracelauncher.ui.components.LocalAppStackExpansion
+import com.galaxyrio.gracelauncher.ui.components.LocalListAppearance
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherLayout
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
@@ -68,6 +70,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
+
+// Only launcher popups have a source column. Standalone panels and settings previews stay centered.
+internal val LocalPopupDesktopLayout = staticCompositionLocalOf { DesktopLayout.Compact }
 
 @Stable
 class ShortcutRevealState(expanded: Boolean = true, dragging: Boolean = false, val animationsEnabled: Boolean = true) {
@@ -396,6 +401,8 @@ internal fun SwipeRevealPanel(
     content: @Composable ColumnScope.(maxListHeight: Dp) -> Unit,
 ) {
     val windowSize = LocalWindowInfo.current.containerSize
+    val desktop = LocalPopupDesktopLayout.current
+    val list = LocalListAppearance.current
     val density = LocalDensity.current
     val margin = with(density) { 32.dp.roundToPx() }
     val maxListHeight = with(density) { windowSize.height.toDp() } * 0.55f
@@ -434,13 +441,17 @@ internal fun SwipeRevealPanel(
         if (finishedClosing) currentOnDismiss()
     }
     var origin by remember { mutableStateOf(Offset.Zero) }
-    Box(Modifier.fillMaxSize().imePadding().onGloballyPositioned { origin = it.boundsInWindow().topLeft }) {
+    Box(Modifier.fillMaxSize().imePadding()) {
         Box(Modifier.matchParentSize().clickable(
             interactionSource = remember { MutableInteractionSource() }, indication = null,
             onClick = reveal::requestDismiss,
         ).clearAndSetSemantics {})
         Layout(
-            modifier = Modifier.fillMaxSize(),
+            // Match the desktop's horizontal safe area without narrowing the outside-dismiss target.
+            modifier = Modifier.fillMaxSize()
+                .then(if (desktop.wide) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                    else Modifier)
+                .onGloballyPositioned { origin = it.boundsInWindow().topLeft },
             content = {
                 LauncherPanelTheme {
                     Surface(
@@ -461,18 +472,29 @@ internal fun SwipeRevealPanel(
                 }
             },
         ) { measurables, constraints ->
-            val panelWidth = (constraints.maxWidth - margin * 2).coerceIn(1, 440.dp.roundToPx())
+            val source = anchor.translate(-origin)
+            val width = constraints.maxWidth
+            val panelWidth: Int
+            val left: Int
+            if (desktop.wide) {
+                // The same app can be visible in both panes. Use the actual icon that opened this panel.
+                val outer = desktop.outerMargin(width.toDp(), list).roundToPx()
+                panelWidth = (width / 2 - outer).coerceAtLeast(1)
+                left = if (source.center.x < width / 2f) outer else width - outer - panelWidth
+            } else {
+                panelWidth = (width - margin * 2).coerceIn(1, 440.dp.roundToPx())
+                left = (width - panelWidth) / 2
+            }
             // Measure content at its final size: only the container/clip morphs,
             // so neither text nor icons are stretched during the hero transition.
             val panel = measurables[1].measure(Constraints(
                 minWidth = panelWidth, maxWidth = panelWidth,
                 maxHeight = (constraints.maxHeight - margin * 2).coerceAtLeast(1),
             ))
-            val left = (constraints.maxWidth - panel.width) / 2
-            val top = (anchor.center.y - origin.y - panel.height / 2f).roundToInt()
+            val top = (source.center.y - panel.height / 2f).roundToInt()
                 .coerceIn(margin, (constraints.maxHeight - panel.height - margin).coerceAtLeast(margin))
             val target = Rect(left.toFloat(), top.toFloat(), (left + panel.width).toFloat(), (top + panel.height).toFloat())
-            val frame = popupMorphFrame(anchor.translate(-origin), target, spatial.value, 24.dp.toPx())
+            val frame = popupMorphFrame(source, target, spatial.value, 24.dp.toPx())
             val container = measurables[0].measure(Constraints.fixed(
                 frame.bounds.width.roundToInt().coerceAtLeast(1), frame.bounds.height.roundToInt().coerceAtLeast(1),
             ))

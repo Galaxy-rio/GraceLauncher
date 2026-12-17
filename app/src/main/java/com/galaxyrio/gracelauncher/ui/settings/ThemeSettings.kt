@@ -261,6 +261,7 @@ internal fun <T> SettingsSelectionDialog(
     onDismiss: () -> Unit,
     footer: @Composable () -> Unit = {},
     itemLeading: (@Composable (T) -> Unit)? = null,
+    itemEnabled: (T) -> Boolean = { true },
     leadingButton: (@Composable () -> Unit)? = null,
 ) {
     AlertDialog(
@@ -270,7 +271,7 @@ internal fun <T> SettingsSelectionDialog(
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
                 Column(Modifier.selectableGroup()) {
                     items.forEach { item ->
-                        val enabled = LocalSettingsStorageState.current.canEdit
+                        val enabled = LocalSettingsStorageState.current.canEdit && itemEnabled(item)
                         Row(
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
                                 .testTag("$tag:${itemKey(item)}")
@@ -284,7 +285,8 @@ internal fun <T> SettingsSelectionDialog(
                         ) {
                             RadioButton(selected = item == selectedItem, onClick = null, enabled = enabled)
                             itemLeading?.invoke(item)
-                            Text(itemLabel(item), style = MaterialTheme.typography.bodyLarge)
+                            Text(itemLabel(item), style = MaterialTheme.typography.bodyLarge,
+                                color = if (enabled) Color.Unspecified else MaterialTheme.colorScheme.onSurface.copy(alpha = .38f))
                         }
                     }
                 }

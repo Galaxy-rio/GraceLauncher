@@ -496,6 +496,8 @@
     <string name="settings_remember_screen_position">记住上次停留的页面</string>
     <string name="settings_remember_screen_position_summary">解锁或从应用返回时，显示上次停留的页面。关闭后始终返回主页。</string>
     <string name="settings_tablets_foldables">平板与折叠屏</string>
+    <string name="settings_dual_column_home">在主屏幕上使用双栏应用列表</string>
+    <string name="settings_right_screen">屏幕右侧内容</string>
     <string name="settings_lab">实验室</string>
     <string name="lab_accessibility">无障碍</string>
     <string name="lab_prefer_non_accessibility">尽量不使用无障碍权限</string>

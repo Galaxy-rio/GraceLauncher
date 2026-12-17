@@ -61,7 +61,8 @@ sealed interface LauncherOverlay {
     data class AppDetails(val app: LauncherApp, val popupOwner: LauncherApp? = null, val returnTo: Folder? = null, val fromAppList: Boolean = false) : LauncherOverlay
     data class IconDesigner(val app: LauncherApp, val popupOwner: LauncherApp? = null, val returnTo: Folder? = null, val fromAppList: Boolean = false) : LauncherOverlay
     data class EditPopup(val app: LauncherApp, val fromAppList: Boolean = false) : LauncherOverlay
-    data class Folder(val folder: LauncherFolder, val anchor: Rect, val reveal: ShortcutRevealState = ShortcutRevealState()) : LauncherOverlay
+    data class Folder(val folder: LauncherFolder, val anchor: Rect, val reveal: ShortcutRevealState = ShortcutRevealState(),
+        val fromAppList: Boolean = false) : LauncherOverlay
     data class FolderSettings(val folderId: String) : LauncherOverlay
     data class Categories(val app: LauncherApp, val fromAppList: Boolean = false) : LauncherOverlay
     data class CategoryApps(val name: String) : LauncherOverlay

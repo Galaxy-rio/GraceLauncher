@@ -39,6 +39,8 @@ data class FontLibrary(
 
 enum class AppNameVisibility { Both, Favorites, AppList, Neither }
 
+enum class RightScreen { Widget, AppList }
+
 data class ListTextAppearance(val fontId: String? = null, val size: Int = 16, val color: IconColor? = null) {
     internal fun normalized(minSize: Int = 10) = copy(size = size.coerceIn(minSize, 32))
 
@@ -88,6 +90,8 @@ data class ListAppearance(
     val notificationTitle: NotificationTextAppearance = NotificationTextAppearance.fromList(notificationText, 16),
     val notificationBody: NotificationTextAppearance = NotificationTextAppearance.fromList(notificationText, 14),
     val appStack: AppStackAppearance = AppStackAppearance(),
+    val dualColumnHome: Boolean = true,
+    val rightScreen: RightScreen = RightScreen.Widget,
 ) {
     val appNameText = ListTextAppearance(fontId, fontSize, fontColor)
 
@@ -120,6 +124,8 @@ data class ListAppearance(
         put("recentlyInstalledName", safe.recentlyInstalledName ?: JSONObject.NULL)
         put("appList", safe.appList.json())
         put("appStack", safe.appStack.json())
+        put("dualColumnHome", safe.dualColumnHome)
+        put("rightScreen", safe.rightScreen.name)
         put("symbolHorizontalOffset", safe.symbolHorizontalOffset)
         put("hideSymbol", safe.hideSymbol)
         put("symbolText", safe.symbolText.json())
@@ -147,6 +153,8 @@ data class ListAppearance(
                 recentlyInstalledName = if (value.isNull("recentlyInstalledName")) null else value.optString("recentlyInstalledName"),
                 appList = AppListLayout.decode(value.optJSONObject("appList")),
                 appStack = AppStackAppearance.decode(value.optJSONObject("appStack")),
+                dualColumnHome = value.optBoolean("dualColumnHome", true),
+                rightScreen = RightScreen.entries.firstOrNull { it.name == value.optString("rightScreen") } ?: RightScreen.Widget,
                 symbolHorizontalOffset = value.optInt("symbolHorizontalOffset", 0),
                 hideSymbol = value.optBoolean("hideSymbol", false),
                 // Older lists used the name's font and color for section symbols and notification previews.

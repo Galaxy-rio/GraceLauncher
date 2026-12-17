@@ -5,6 +5,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.galaxyrio.gracelauncher.data.RightScreen
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.settings.LauncherSettingsScreen
@@ -51,6 +52,34 @@ class ProductivityStructureTest {
         assertTrue(haptics.bottom <= wellbeing.fetchSemanticsNode().boundsInRoot.top)
         wellbeing.performClick()
         compose.onNodeWithTag("digital_wellbeing").assertIsDisplayed()
+    }
+
+    @Test fun tabletsAndFoldablesRememberTheRightScreenWhenSwitchingLayouts() {
+        var state by mutableStateOf(LauncherUiState())
+        val actions = LauncherActions(updateSettings = { change -> state = state.copy(settings = change(state.settings)) })
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherSettingsScreen(state, actions, onBack = {}, initialPage = "Productivity")
+            }
+        }
+
+        setting("settings_tablets_foldables").performClick()
+        compose.onNodeWithTag("tablets_foldables_settings").assertIsDisplayed()
+        compose.onNodeWithTag("right_screen").assertDoesNotExist()
+        compose.onNodeWithTag("dual_column_home").assertIsOn().performClick().assertIsOff()
+        setting("right_screen").assertTextContains(context.getString(R.string.widget_screen_title)).performClick()
+        compose.onNodeWithTag("right_screen:Widget").assertIsSelected()
+        compose.onNodeWithTag("right_screen:Feed").assertIsNotEnabled()
+        compose.onNodeWithTag("right_screen:Status").assertIsNotEnabled()
+        compose.onNodeWithTag("right_screen:AppList").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(RightScreen.AppList, state.settings.listAppearance.rightScreen) }
+        setting("dual_column_home").performClick().assertIsOn()
+        compose.onNodeWithTag("right_screen").assertDoesNotExist()
+        setting("dual_column_home").performClick()
+        setting("right_screen").assertTextContains(context.getString(R.string.settings_folder_app_list)).performClick()
+        compose.onNodeWithTag("right_screen:AppList").assertIsSelected()
+        compose.onNodeWithTag("right_screen:Widget").performClick()
+        compose.runOnIdle { assertEquals(RightScreen.Widget, state.settings.listAppearance.rightScreen) }
     }
 
     @Test fun listAndInsidePopupEditorsStoreIndependentActions() {

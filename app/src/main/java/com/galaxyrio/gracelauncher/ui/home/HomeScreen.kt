@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +60,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +96,7 @@ import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.CategoryIcon
 import com.galaxyrio.gracelauncher.data.LauncherFolder
+import com.galaxyrio.gracelauncher.data.PopupItem
 import com.galaxyrio.gracelauncher.data.ScheduleEvent
 import com.galaxyrio.gracelauncher.data.ClockStyle
 import com.galaxyrio.gracelauncher.data.ClockRegions
@@ -161,6 +164,8 @@ fun HomeScreen(
     onWeatherClick: () -> Unit = {},
     onCalendarClick: () -> Unit = onDateClick,
     onCalendarLongClick: (() -> Unit)? = null,
+    wideLayout: Boolean = false,
+    dualColumn: Boolean = false,
 ) {
     val now by rememberHomeTime()
     val headphones by rememberHeadphonesConnected()
@@ -172,6 +177,11 @@ fun HomeScreen(
     val categoryIcons = uiState.appCategories.associate { it.key to it.icon }
     val entriesByKey = entries.associateBy { it.key }
     val favoriteFolders = (uiState.folders + uiState.favoriteFolders).associateBy { it.id }
+    val rows = remember(entries, dualColumn, favoriteFolders) {
+        homeRows(entries, dualColumn, favoriteFolders.values)
+    }
+    val rowKeys = rows.keys.toList()
+    val horizontalPadding = if (wideLayout) 0.dp else uiState.settings.listAppearance.horizontalPadding
     val media = uiState.homeMedia ?: if (uiState.settings.mediaPlayer && uiState.settings.mediaAlwaysVisible &&
         !uiState.isLoadingSettings && !uiState.settingsLoadFailed) NowPlaying(
         sessionId = IdleMediaSessionId, playerName = stringResource(R.string.settings_media_player),
@@ -181,18 +191,17 @@ fun HomeScreen(
     val listState = rememberLazyListState()
     val homeLayout = uiState.settings.homeLayout
     var topOffset by remember(homeLayout.topOffsetDp) { mutableFloatStateOf(homeLayout.topOffsetDp) }
-    var capturedBaseline by rememberSaveable { mutableStateOf<Float?>(null) }
+    var capturedBaseline by key(wideLayout, dualColumn) { rememberSaveable { mutableStateOf<Float?>(null) } }
     var baselinePinned by rememberSaveable { mutableStateOf(true) }
-    val itemHeights = remember { mutableStateMapOf<String, Int>() }
+    val rowHeights = remember(wideLayout, dualColumn) { mutableStateMapOf<String, Int>() }
     val density = LocalDensity.current
     val context = LocalContext.current
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val saveOrder by rememberUpdatedState<(List<String>) -> Unit>({ keys ->
-        // A category remains one sortable homepage item even though it renders several rows.
-        actions.reorderFavorites(keys.map { homeContent.owners[it] ?: it }.distinct())
+        actions.reorderFavorites(rows.homeOrder(keys, homeContent.owners))
     })
-    val reorder = remember(listState) {
-        FavoritesReorderState(listState, entries.map { it.key }, { saveOrder(it) }) {
+    val reorder = remember(listState, dualColumn) {
+        FavoritesReorderState(listState, rowKeys, { saveOrder(it) }) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
@@ -212,8 +221,8 @@ fun HomeScreen(
         selectedWidget = null
     }
     BackHandler(enabled = selectedWidget != null) { finishEditing() }
-    LaunchedEffect(entries) {
-        reorder.synchronize(entries.map { it.key })
+    LaunchedEffect(entries, rowKeys) {
+        reorder.synchronize(rowKeys)
         drafts.keys.toList().forEach { key ->
             if (entries.none { it.key == key } || entriesByKey[key]?.widget == drafts[key]) drafts.remove(key)
         }
@@ -280,7 +289,7 @@ fun HomeScreen(
         val baselineOffset = homeLayout.baselineOffsetDp ?: capturedBaseline
         val baselineTop = (topSpace + topOffset.dp + (baselineOffset ?: 0f).dp).coerceIn(minimumTop, maximumTop)
         val baselineIndex = reorder.keys.indexOf(GraceWidget.Baseline.key)
-        val aboveHeights = reorder.keys.take(baselineIndex.coerceAtLeast(0)).map { itemHeights[it] }
+        val aboveHeights = reorder.keys.take(baselineIndex.coerceAtLeast(0)).map { rowHeights[it] }
         val prefixHeight = if (aboveHeights.all { it != null }) with(density) { aboveHeights.filterNotNull().sum().toDp() } else null
         // Once measured, use real leading space, not scrollable virtual padding.
         // A short home list must still stretch immediately at its top boundary.
@@ -340,23 +349,17 @@ fun HomeScreen(
             userScrollEnabled = !editingLayout && reorder.draggingKey == null && !resizing,
             overscrollEffect = null,
         ) {
-            items(reorder.keys.mapNotNull(entriesByKey::get), key = { FavoritesReorderState.itemKey(it.key) }) { entry ->
+            homeCells(rows, dualColumn, reorder, selectedWidget, rowHeights) { entry, cell ->
                 val grace = GraceWidget.fromKey(entry.key)
                 val widget = drafts[entry.key] ?: entry.widget
                 val app = uiState.findItem(entry.key)
-                val dragging = reorder.draggingKey == entry.key
-                val offset by rememberReorderTranslation(reorder, entry.key)
                 var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
                 val currentStart by rememberUpdatedState(startDrag)
                 val currentDrag by rememberUpdatedState(drag)
-                Box(Modifier.fillMaxWidth()
+                Box(cell
                     // Keep the scroll viewport full-width; only ordinary rows reserve list gutters.
-                    .padding(horizontal = if (widget?.widgetFullWidth == true) 0.dp else uiState.settings.listAppearance.horizontalPadding)
-                    .then(if (dragging) Modifier else Modifier.animateItem())
-                    .zIndex(if (dragging || reorder.drop?.key == entry.key) 3f else if (selectedWidget == entry.key) 2f else 0f)
-                    .graphicsLayer { translationY = offset }
+                    .padding(horizontal = if (widget?.widgetFullWidth == true) 0.dp else horizontalPadding)
                     .onGloballyPositioned { coordinates = it }
-                    .onSizeChanged { itemHeights[entry.key] = it.height }
                     .testTag("home_item:${entry.key}")
                     .pointerInput(grace, inputEnabled, homeLayout.editingLocked) {
                         if (grace != null && grace != GraceWidget.Baseline && inputEnabled && !homeLayout.editingLocked) {
@@ -380,7 +383,8 @@ fun HomeScreen(
                                 if (baselineOffset == null && baselinePinned && !listState.isScrollInProgress && inputEnabled) {
                                     val measured = ((it.positionInWindow().y - windowOffset.y - contentShift.value) / density.density - resolvedTop.value).coerceIn(0f, 1600f)
                                     capturedBaseline = measured
-                                    actions.updateSettings { current ->
+                                    // A measured wide row must not become the saved phone baseline.
+                                    if (!wideLayout) actions.updateSettings { current ->
                                         if (current.homeLayout.baselineOffsetDp != null) current else
                                             current.copy(homeLayout = current.homeLayout.copy(baselineOffsetDp = measured))
                                     }
@@ -481,8 +485,34 @@ fun HomeScreen(
                 val current = (topSpace.value + topOffset + anchorOffset).coerceIn(minimumTop.value, maximumTop.value)
                 topOffset = (current + delta).coerceIn(minimumTop.value, maximumTop.value) - topSpace.value - anchorOffset
             }, onFinished = { onTopOffsetChange(topOffset) },
-            modifier = Modifier.padding(horizontal = uiState.settings.listAppearance.horizontalPadding)
+            modifier = Modifier.padding(horizontal = horizontalPadding)
                 .offset(y = (if (baselineIndex >= 0) baselineTop else resolvedTop) - 20.dp))
+    }
+}
+
+private fun LazyListScope.homeCells(
+    rows: Map<String, List<PopupItem>>,
+    dualColumn: Boolean,
+    reorder: FavoritesReorderState,
+    selectedWidget: String?,
+    rowHeights: MutableMap<String, Int>,
+    cell: @Composable (PopupItem, Modifier) -> Unit,
+) {
+    items(reorder.keys.mapNotNull(rows::get), key = { FavoritesReorderState.itemKey(it.first().key) }) { row ->
+        val rowKey = row.first().key
+        val dragging = reorder.draggingKey == rowKey
+        val offset by rememberReorderTranslation(reorder, rowKey)
+        // Measure and drag whole rows, including the taller of two notification previews.
+        val modifier = Modifier.fillMaxWidth()
+            .then(if (dragging) Modifier else Modifier.animateItem())
+            .zIndex(if (dragging || reorder.drop?.key == rowKey) 3f else if (selectedWidget == rowKey) 2f else 0f)
+            .graphicsLayer { translationY = offset }
+            .onSizeChanged { rowHeights[rowKey] = it.height }
+        if (!dualColumn) cell(row.first(), modifier)
+        else Row(modifier) {
+            row.forEach { entry -> key(entry.key) { cell(entry, Modifier.weight(1f)) } }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
+        }
     }
 }
 
