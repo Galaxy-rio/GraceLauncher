@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.ThemeMode
-import com.galaxyrio.gracelauncher.data.icons.IconPackStatus
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
@@ -53,9 +52,7 @@ import com.materialkolor.ktx.toneColor
 @Composable
 internal fun ThemeSettings(
     uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
-    onClockStyle: () -> Unit, onIconPacks: () -> Unit, onFonts: () -> Unit, onWallpaper: () -> Unit,
-    onListAppearance: () -> Unit, onAppStackAppearance: () -> Unit, onNotificationAppearance: () -> Unit, onAlphabet: () -> Unit,
-    onGraceButton: () -> Unit = {}, onAgenda: () -> Unit = {}, onSearch: () -> Unit = {}, onMediaPlayer: () -> Unit = {},
+    navigate: (SettingsPage) -> Unit,
 ) {
     var dialog by rememberSaveable { mutableStateOf<String?>(null) }
     val settings = uiState.settings
@@ -75,7 +72,7 @@ internal fun ThemeSettings(
             onDismiss = { dialog = null },
         )
     }
-    SettingsScaffold(stringResource(R.string.settings_themes), "settings_themes", onBack) { padding ->
+    SettingsScaffold(stringResource(R.string.settings_theme_wallpaper), "settings_themes", onBack) { padding ->
         SettingsList(padding) {
             item { SettingsHeading(stringResource(R.string.settings_theme_section)) }
             item {
@@ -102,71 +99,12 @@ internal fun ThemeSettings(
                     settings.amoledMode, 4, 5, "settings_amoled_mode",
                 ) { value -> actions.updateSettings { it.copy(amoledMode = value) } }
             }
-            item { SettingsHeading(stringResource(R.string.settings_personalization)) }
+            item { Spacer(Modifier.height(16.dp)) }
             item {
-                val packs = settings.enabledIconPackPackages
-                val packNames = packs.map { pkg -> uiState.iconPacks.firstOrNull { it.packageName == pkg }?.label ?: pkg }
-                val summary = when {
-                    packs.isEmpty() -> stringResource(R.string.icon_pack_system)
-                    uiState.iconPackStatus == IconPackStatus.Unavailable -> stringResource(R.string.icon_pack_unavailable)
-                    else -> packNames.joinToString(" → ")
-                }
-                SettingsActionItem(stringResource(R.string.settings_icons), summary, 0, 3, "settings_icon_pack") {
-                    onIconPacks()
-                    actions.refreshIconPacks()
-                }
+                SettingsActionItem(stringResource(R.string.settings_wallpaper), stringResource(R.string.settings_wallpaper_effects_summary),
+                    0, 1, "settings_wallpaper") { navigate(SettingsPage.Wallpaper) }
             }
-            item {
-                val fonts = settings.fontLibrary.selected.map { appFontLabel(it) }
-                val systemFont = appFontLabel("system")
-                SettingsActionItem(stringResource(R.string.settings_font), fonts.joinToString(" → ").ifEmpty { systemFont },
-                    1, 3, "settings_font", onClick = onFonts)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_wallpaper), null, 2, 3,
-                    "settings_wallpaper", onClick = onWallpaper)
-            }
-            item { SettingsHeading(stringResource(R.string.settings_components)) }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_clock_style), null,
-                    0, 9, "settings_clock_style", onClick = onClockStyle)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_agenda), null, 1, 9,
-                    "settings_agenda_appearance", onClick = onAgenda)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_media_player), null, 2, 9,
-                    "settings_media_appearance", onClick = onMediaPlayer)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_search), null, 3, 9,
-                    "settings_search_appearance", onClick = onSearch)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_grace_button), null, 4, 9,
-                    "settings_grace_button_appearance", onClick = onGraceButton)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_alphabet), null, 5, 9, "settings_alphabet", onClick = onAlphabet)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_favorites_app_list), null, 6, 9, "settings_list_appearance", onClick = onListAppearance)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.app_stack_appearance), null, 7, 9, "settings_app_stack_appearance", onClick = onAppStackAppearance)
-            }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_notification_appearance), null, 8, 9,
-                    "settings_notification_appearance", onClick = onNotificationAppearance)
-            }
-            item { SettingsHeading(stringResource(R.string.settings_misc)) }
-            item {
-                SettingsToggleItem(
-                    stringResource(R.string.settings_hide_status_bar), stringResource(R.string.settings_hide_status_bar_summary),
-                    settings.hideStatusBar, 0, 1, "settings_hide_status_bar",
-                ) { value -> actions.updateSettings { it.copy(hideStatusBar = value) } }
-            }
+            relatedSettings(navigate, SettingsPage.IconsFonts to R.string.settings_icons_fonts)
         }
     }
 }

@@ -104,7 +104,7 @@ class AppStackAppearanceTest {
         val actions = LauncherActions(updateSettings = { update -> state = state.copy(settings = update(state.settings)) })
         compose.setContent {
             GraceLauncherTheme(dynamicColor = false) {
-                LauncherSettingsScreen(state, actions, {}, initialPage = "Themes")
+                LauncherSettingsScreen(state, actions, {}, initialPage = "Groups")
             }
         }
         compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_app_stack_appearance"))
@@ -156,8 +156,8 @@ class AppStackAppearanceTest {
             assertFalse(state.settings.shortcutsFolders.indicatorStyle.showCount)
         }
         compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_list_appearance"))
-        compose.onNodeWithTag("settings_list_appearance").performClick()
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("related_listappearance"))
+        compose.onNodeWithTag("related_listappearance").performClick()
         compose.onNodeWithTag("list_icon_size_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(40f) }
         compose.runOnIdle {
             assertEquals(40, state.settings.iconDesign?.design?.iconSize)

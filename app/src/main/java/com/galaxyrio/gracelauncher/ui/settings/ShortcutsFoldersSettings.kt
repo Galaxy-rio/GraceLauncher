@@ -34,14 +34,12 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
     navigate: (SettingsPage) -> Unit) {
     val settings = uiState.settings.shortcutsFolders
     var requestAccess by rememberSaveable { mutableStateOf(false) }
-    fun update(change: (ShortcutsFoldersSettings) -> ShortcutsFoldersSettings) =
-        actions.updateSettings { it.copy(shortcutsFolders = change(it.shortcutsFolders)) }
 
     SettingsScaffold(stringResource(R.string.popups_title), "shortcuts_folders_settings", onBack) { padding ->
         SettingsList(padding) {
             animatedSettingsItem("shortcuts_folders_enabled") {
                 SettingsFeatureBanner(stringResource(R.string.shortcuts_folders_enable), settings.enabled, "shortcuts_folders_enabled") { value ->
-                    update { it.copy(enabled = value) }
+                    actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(enabled = value)) }
                 }
             }
             if (!uiState.media.hasAccess) animatedSettingsItem("notifications_access") {
@@ -52,6 +50,68 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
                 }
             }
             animatedSettingsItem("notifications_heading") { SettingsHeading(stringResource(R.string.popup_notifications_heading)) }
+            animatedSettingsItem("popup_notifications") {
+                SettingsActionItem(stringResource(R.string.settings_popup_notifications),
+                    stringResource(if (settings.enabled) R.string.settings_popup_notifications_summary
+                        else R.string.settings_popup_notifications_disabled),
+                    0, 2, "settings_popup_notifications", enabled = settings.enabled) {
+                    navigate(SettingsPage.PopupNotifications)
+                }
+            }
+            animatedSettingsItem("notification_appearance") {
+                SettingsActionItem(stringResource(R.string.settings_popup_appearance), stringResource(R.string.settings_popup_appearance_summary),
+                    1, 2, "settings_notification_appearance") { navigate(SettingsPage.NotificationAppearance) }
+            }
+            animatedSettingsItem("popup_gestures_heading") { SettingsHeading(stringResource(R.string.popup_gestures_heading)) }
+            animatedSettingsItem("open_list_gesture") {
+                SettingsActionItem(stringResource(R.string.popup_list_gesture), null, 0, 3, "open_list_gesture") {
+                    navigate(SettingsPage.ListPopupGestures)
+                }
+            }
+            animatedSettingsItem("open_inside_popup_gesture") {
+                SettingsActionItem(stringResource(R.string.popup_inside_gesture), null, 1, 3, "open_inside_popup_gesture") {
+                    navigate(SettingsPage.InsidePopupGestures)
+                }
+            }
+            animatedSettingsItem("open_app_stack_gesture") {
+                SettingsActionItem(stringResource(R.string.app_stack_gestures), null, 2, 3, "open_app_stack_gesture") {
+                    navigate(SettingsPage.AppStackGestures)
+                }
+            }
+            animatedSettingsItem("popup_advanced_heading") { SettingsHeading(stringResource(R.string.settings_advanced)) }
+            animatedSettingsItem("popup_swipe") {
+                SettingsActionItem(stringResource(R.string.settings_popup_swipe), stringResource(R.string.settings_popup_swipe_summary),
+                    0, 2, "lab_open_popup") { navigate(SettingsPage.LabPopup) }
+            }
+            animatedSettingsItem("popup_dismiss") {
+                SettingsActionItem(stringResource(R.string.lab_swipe_dismiss), stringResource(R.string.settings_dismiss_summary),
+                    1, 2, "lab_open_dismiss") { navigate(SettingsPage.LabDismiss) }
+            }
+        }
+    }
+    if (requestAccess) AlertDialog(
+        onDismissRequest = { requestAccess = false },
+        title = { Text(stringResource(R.string.notification_allow)) },
+        text = { Text(stringResource(R.string.media_access_explanation)) },
+        confirmButton = {
+            TextButton(onClick = { requestAccess = false; actions.requestMediaAccess() }, modifier = Modifier.testTag("media_access_continue")) {
+                Text(stringResource(R.string.media_open_settings))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { requestAccess = false }) { Text(stringResource(R.string.settings_cancel)) }
+        },
+    )
+}
+
+@Composable
+internal fun PopupNotificationsSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
+    val settings = uiState.settings.shortcutsFolders
+    fun update(change: (ShortcutsFoldersSettings) -> ShortcutsFoldersSettings) =
+        actions.updateSettings { it.copy(shortcutsFolders = change(it.shortcutsFolders)) }
+
+    SettingsScaffold(stringResource(R.string.settings_popup_notifications), "popup_notifications_settings", onBack) { padding ->
+        SettingsList(padding) {
             animatedSettingsItem("popup_silent") {
                 NotificationDisplayItem(stringResource(R.string.popup_silent_notifications),
                     settings.silentNotifications, settings.enabled, 0, 7, "popup_silent") { mode ->
@@ -94,37 +154,8 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
                     update { it.copy(hideDuringDnd = value) }
                 }
             }
-            animatedSettingsItem("popup_gestures_heading") { SettingsHeading(stringResource(R.string.popup_gestures_heading)) }
-            animatedSettingsItem("open_list_gesture") {
-                SettingsActionItem(stringResource(R.string.popup_list_gesture), null, 0, 3, "open_list_gesture") {
-                    navigate(SettingsPage.ListPopupGestures)
-                }
-            }
-            animatedSettingsItem("open_inside_popup_gesture") {
-                SettingsActionItem(stringResource(R.string.popup_inside_gesture), null, 1, 3, "open_inside_popup_gesture") {
-                    navigate(SettingsPage.InsidePopupGestures)
-                }
-            }
-            animatedSettingsItem("open_app_stack_gesture") {
-                SettingsActionItem(stringResource(R.string.app_stack_gestures), null, 2, 3, "open_app_stack_gesture") {
-                    navigate(SettingsPage.AppStackGestures)
-                }
-            }
         }
     }
-    if (requestAccess) AlertDialog(
-        onDismissRequest = { requestAccess = false },
-        title = { Text(stringResource(R.string.notification_allow)) },
-        text = { Text(stringResource(R.string.media_access_explanation)) },
-        confirmButton = {
-            TextButton(onClick = { requestAccess = false; actions.requestMediaAccess() }, modifier = Modifier.testTag("media_access_continue")) {
-                Text(stringResource(R.string.media_open_settings))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { requestAccess = false }) { Text(stringResource(R.string.settings_cancel)) }
-        },
-    )
 }
 
 @Composable

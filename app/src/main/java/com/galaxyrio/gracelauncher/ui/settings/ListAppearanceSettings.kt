@@ -16,7 +16,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.Saver
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
@@ -214,7 +213,7 @@ internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance,
     val popupSettings = uiState.settings.shortcutsFolders
     val shadeBlur = rememberNotificationShadeBlur(popupSettings, visible = showNotifications)
     NotificationShadeBlurSurface(shadeBlur, Modifier.matchParentSize())
-    val title = if (showNotifications) R.string.settings_notification_appearance else R.string.settings_favorites_app_list
+    val title = if (showNotifications) R.string.settings_popup_appearance else R.string.desktop_list_appearance
     SettingsPreviewScaffold(uiState, stringResource(title),
         if (showNotifications) "notification_appearance" else "list_appearance", onBack) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {

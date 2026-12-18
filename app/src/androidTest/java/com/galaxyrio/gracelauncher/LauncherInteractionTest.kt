@@ -387,7 +387,7 @@ class LauncherInteractionTest {
         showLauncher()
         compose.onNodeWithTag("launcher_fab").performTouchInput { longClick() }
         awaitSurface("settings_root")
-        assertRoundedRipple(compose.onNodeWithTag("settings_category_productivity"), "ripple-settings-action.png")
+        assertRoundedRipple(compose.onNodeWithTag("settings_category_homescreen"), "ripple-settings-action.png")
     }
 
     @Test

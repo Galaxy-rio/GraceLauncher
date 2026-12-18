@@ -17,7 +17,7 @@ import com.galaxyrio.gracelauncher.ui.LauncherUiState
 
 @Composable
 internal fun ScreenSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
-    SettingsScaffold(stringResource(R.string.settings_screens), "settings_screens", onBack) { padding ->
+    SettingsScaffold(stringResource(R.string.desktop_page_behavior), "settings_screens", onBack) { padding ->
         SettingsList(padding) {
             item { Spacer(Modifier.height(24.dp)) }
             item {
@@ -46,7 +46,7 @@ private enum class RightScreenChoice(val title: Int, val screen: RightScreen? = 
 }
 
 @Composable
-internal fun TabletsFoldablesSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
+internal fun TabletsFoldablesSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit, navigate: (SettingsPage) -> Unit) {
     val list = uiState.settings.listAppearance
     val selected = RightScreenChoice.entries.first { it.screen == list.rightScreen }
     var showChoices by rememberSaveable { mutableStateOf(false) }
@@ -66,7 +66,7 @@ internal fun TabletsFoldablesSettings(uiState: LauncherUiState, actions: Launche
     }
     SettingsScaffold(stringResource(R.string.settings_tablets_foldables), "tablets_foldables_settings", onBack) { padding ->
         SettingsList(padding) {
-            item { Spacer(Modifier.height(24.dp)) }
+            item { SettingsHeading(stringResource(R.string.home_layout_heading)) }
             item {
                 SettingsToggleItem(stringResource(R.string.settings_dual_column_home), null, list.dualColumnHome,
                     0, if (list.dualColumnHome) 1 else 2, "dual_column_home") { enabled ->
@@ -77,6 +77,16 @@ internal fun TabletsFoldablesSettings(uiState: LauncherUiState, actions: Launche
                 SettingsActionItem(stringResource(R.string.settings_right_screen), stringResource(selected.title),
                     1, 2, "right_screen") { showChoices = true }
             }
+            item { SettingsHeading(stringResource(R.string.desktop_screen_rotation)) }
+            item {
+                SettingsActionItem(stringResource(R.string.desktop_page_behavior), stringResource(R.string.desktop_page_behavior_summary),
+                    0, 1, "lab_open_screens") { navigate(SettingsPage.Screens) }
+            }
+            relatedSettings(navigate,
+                SettingsPage.HomeScreen to R.string.settings_home_screen,
+                SettingsPage.AppListSettings to R.string.settings_folder_app_list,
+                SettingsPage.WidgetScreen to R.string.widget_screen_title,
+            )
         }
     }
 }

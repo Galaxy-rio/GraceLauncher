@@ -99,7 +99,8 @@ class ListAppearanceColorTest {
         assertEquals(old.appNameText, old.notificationText)
         assertEquals(old.appNameText.copy(size = 18), old.symbolText)
         state = state.copy(settings = state.settings.copy(listAppearance = old))
-        showSettings("Themes")
+        showSettings("Root")
+        scrollTo("settings_category_applistsettings", "settings_list").performClick()
         scrollTo("settings_list_appearance", "settings_list").performClick()
 
         fun listControl(tag: String) = scrollTo(tag, "list_appearance_controls")
@@ -129,6 +130,8 @@ class ListAppearanceColorTest {
         assertEquals(saved, ListAppearance.decode(saved.encode()))
 
         compose.onNodeWithTag("settings_back").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
+        scrollTo("settings_category_shortcutsfolders", "settings_list").performClick()
         scrollTo("settings_notification_appearance", "settings_list").performClick()
         val title = nodeText("app:list.preview.notifications/Sample:label").layoutInput
         assertEquals(30.sp, title.style.fontSize)
@@ -232,9 +235,9 @@ class ListAppearanceColorTest {
     @Test fun bothColorPickersSaveOnBackAndResetIndependently() {
         state = state.copy(settings = state.settings.copy(dimWallpaper = true,
             listAppearance = ListAppearance(wallpaperDimColor = IconColor(0xFF274B62.toInt()))))
-        showSettings("Themes")
-        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_list_appearance"))
-        compose.onNodeWithTag("settings_list_appearance").performClick()
+        showSettings("Root")
+        scrollTo("settings_category_applistsettings", "settings_list").performClick()
+        scrollTo("settings_list_appearance", "settings_list").performClick()
         scrollTo("list_font_color", "list_appearance_controls")
         compose.onNodeWithTag("list_font_color").performClick()
         compose.onNodeWithTag("list_appearance_preview").assertIsDisplayed()
@@ -245,8 +248,9 @@ class ListAppearanceColorTest {
         compose.onNodeWithTag("list_font_color").assertIsDisplayed()
         compose.runOnIdle { assertEquals(IconColor(0xFFFFCC00.toInt()), state.settings.listAppearance.fontColor) }
         compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_wallpaper"))
-        compose.onNodeWithTag("settings_wallpaper").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
+        scrollTo("settings_category_themes", "settings_list").performClick()
+        scrollTo("settings_wallpaper", "settings_list").performClick()
         scrollTo("settings_dim_wallpaper_color")
         compose.onNodeWithTag("settings_dim_wallpaper_color").performClick()
         compose.onNodeWithTag("icon_designer_color_reset").performScrollTo().performClick()
