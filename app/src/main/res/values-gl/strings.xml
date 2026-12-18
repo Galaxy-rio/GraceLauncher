@@ -1327,4 +1327,6 @@
     <string name="app_stack_show_dot">Amosar o punto de notificación</string>
     <string name="app_stack_gestures">Xestos nas pías de aplicacións</string>
     <string name="app_stack_show_full_width">Amosar o ancho completo</string>
+    <string name="settings_dual_column_home">Amosar as aplicacións en dúas columnas na pantalla de inicio</string>
+    <string name="settings_right_screen">Lado dereito da pantalla</string>
 </resources>
