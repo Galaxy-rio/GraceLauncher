@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_tasks">Görevler</string>
+    <string name="tasks_org">Tasks. org</string>
+    <string name="tasks_enable">Tasks. org\'u etkinleştir</string>
+    <string name="tasks_connection">Bağlantı</string>
+    <string name="tasks_data">Görev verisi</string>
+    <string name="tasks_show_overdue">Gecikmiş görevleri göster</string>
+    <string name="tasks_sorting">görev sırası</string>
+    <string name="tasks_sort_by">Sırala</string>
+    <string name="tasks_undated_first">Önceki tarihli görevler</string>
+    <string name="tasks_connect">Tasks. org\'a bağlan</string>
+    <string name="tasks_access_summary">Bu cihazda Tasks.org içinde depolanan görevleri okuma erişimine izin ver</string>
+    <string name="tasks_get_app">Tasks. org\'u edin</string>
+    <string name="tasks_update_app">Tasks.org\'u güncelle</string>
+    <string name="tasks_open_app">Tasks.org\'u aç</string>
+    <string name="tasks_app_permissions">Uygulama izinleri</string>
+    <string name="tasks_choose_lists">Görev listelerini seç</string>
+    <string name="tasks_all_lists">Tüm liste</string>
+    <string name="tasks_no_lists">Görev listesi bulunamadı</string>
+    <string name="tasks_unnamed_list">İsimsiz liste</string>
+    <string name="tasks_refresh_summary">Tasks.org\'da değişiklik olduğunda ve başlatıcıya dönüldüğünde güncellenir.</string>
+    <string name="tasks_disabled">Kapalı</string>
+    <string name="tasks_loading">Görevler yükleniyor</string>
+    <string name="tasks_connected">Bağlandı</string>
+    <string name="tasks_not_installed">Tasks.org yüklü değil</string>
+    <string name="tasks_permission_required">Göreve erişim izni gerekiyor</string>
+    <string name="tasks_update_required">Tasks.org uygulamasını yerel görev erişimini destekleyen bir sürüme güncelleyin</string>
+    <string name="tasks_error">Görevler yüklenemedi</string>
+    <string name="clock_task_region">Görev alanı</string>
+    <plurals name="tasks_lists_selected">
+        <item quantity="one">%1$d liste seçildi</item>
+        <item quantity="other">%1$d listeler seçildi</item>
+    </plurals>
+    <string name="clock_content_alignment_divider">Sola/Sağa hizalı</string>
+    <string name="clock_content_unselected">Seçilmedi</string>
+    <string name="clock_task_count">Gösterilecek numara</string>
+    <string name="clock_color_task">Görev yazısı</string>
+    <string name="clock_task_field_title">Görev başlığı</string>
+    <string name="clock_task_field_countdown">Geri sayım</string>
+    <string name="clock_task_field_due_date">Son tarih</string>
+    <string name="clock_task_field_due_time">Son saat</string>
+    <string name="clock_task_field_start_date">Tarih başlangıcı</string>
+    <string name="clock_task_field_priority">Öncelik</string>
+</resources>
