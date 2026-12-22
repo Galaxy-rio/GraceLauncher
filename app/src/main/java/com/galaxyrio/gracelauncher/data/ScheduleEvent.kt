@@ -100,6 +100,6 @@ fun eventCountdown(
     return when {
         minutes < 60 -> EventCountdown(CountdownUnit.Minutes, value = minutes)
         minutes < 24 * 60 -> EventCountdown(CountdownUnit.Hours, value = minutes / 60, minutes = minutes % 60)
-        else -> EventCountdown(CountdownUnit.Days, value = minutes / (24 * 60))
+        else -> EventCountdown(CountdownUnit.Days, value = minutes / (24 * 60) + if (event.isAllDay) 1 else 0)
     }
 }
