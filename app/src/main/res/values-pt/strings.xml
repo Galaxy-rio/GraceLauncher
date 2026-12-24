@@ -459,6 +459,8 @@
     <string name="icon_designer_square_aspect_ratio">Proporção</string>
     <string name="icon_designer_cookie_sides">Biscoito · %1$d lados</string>
     <string name="icon_designer_color">Cor</string>
+    <string name="settings_tab_colors">Cores</string>
+    <string name="settings_media_playback">Reprodução</string>
     <string name="icon_designer_tray_color">Cor da bandeja</string>
     <string name="icon_designer_symbol_color">Cor do símbolo</string>
     <string name="icon_designer_original_color">Cor original</string>
@@ -529,7 +531,7 @@
     <string name="licenses_unknown">Não indicada</string>
     <string name="licenses_full_text">Texto integral</string>
     <string name="licenses_named_full_text">%1$s · Texto integral</string>
-    <string name="clock_style_apply">Aplicar</string>
+    <string name="settings_reset_to_saved">Repor as últimas definições guardadas</string>
     <string name="clock_layout">Esquema do relógio</string>
     <string name="clock_single_line">Horizontal</string>
     <string name="clock_two_lines">Vertical</string>
@@ -814,7 +816,6 @@
     <string name="clock_alignment_divider">Separador de alinhamento</string>
     <string name="clock_move_left">Mover à esquerda</string>
     <string name="clock_move_right">Mover à direita</string>
-    <string name="clock_unsaved_message">As alterações ao relógio e ao calendário não foram guardadas.</string>
     <string name="calendar_reading">Dados do calendário</string>
     <string name="calendar_read_days">Dias a antecipar</string>
     <plurals name="calendar_days_value">
@@ -884,7 +885,6 @@
     <string name="media_progress_style_wavy">Ondulação</string>
     <string name="media_progress_style_circular">Circular</string>
     <string name="media_progress">Barra de progresso</string>
-    <string name="media_unsaved_message">As alterações ao reprodutor não foram guardadas.</string>
     <string name="settings_language">Idioma</string>
     <string name="settings_allow_screen_rotation">Permitir rotação do ecrã</string>
     <string name="icon_designer_color_done">Aplicar</string>
@@ -998,7 +998,7 @@
     <string name="tasks_overdue_days">Vencida há %1$d d</string>
     <string name="app_stack_empty">Escolha as aplicações ou atalhos.</string>
     <string name="lab_popup">Pop-up</string>
-    <string name="lab_swipe_dismiss">Deslizar para rejeitar</string>
+    <string name="lab_swipe_dismiss">Resistência e distância ao deslizar para rejeitar</string>
     <string name="lab_dismiss_resistance">Resistência do deslize</string>
     <string name="tasks_refresh_summary">Atualizar nas alterações Tasks.Org e ao retornar a Grace Launcher</string>
     <string name="calendar_open_events">Eventos em aberto</string>
@@ -1092,7 +1092,6 @@
     <string name="agenda_today_heading">Hoje</string>
     <string name="agenda_choose_create_action">Escolha o que adicionar</string>
     <string name="agenda_new_task">Nova tarefa</string>
-    <string name="agenda_unsaved_message">As alterações à agenda não foram guardadas.</string>
     <string name="weather_settings_update_notifier">Para atualização automática: Breezy Weather -&gt; Definições -&gt; Módulos externos -&gt; Notificador de atualização de localização -&gt; Grace Launcher.</string>
     <string name="weather_gadgetbridge_weathermaster_setup">WeatherMaster: ative a partilha Gadgetbridge, as atualizações em segundo plano sharing e defina a localização padrão.</string>
     <string name="clock_font_import_error">Não foi possível importar o tipo de letra. Escolha um ficheiro TTF, OTF ou TTC com dígitos para relógio com, no máximo, 20 MB.</string>

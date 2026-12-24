@@ -41,7 +41,6 @@
     <string name="media_progress_style_wavy">مموّج</string>
     <string name="media_progress_style_circular">دائري</string>
     <string name="media_progress">شريط التقدم</string>
-    <string name="media_unsaved_message">لم تُحفَظ التغييرات التي أجريتها على مشغّل الوسائط.</string>
     <string name="settings_none">لا شيء</string>
     <string name="settings_grace_button">Grace زر</string>
     <string name="grace_button_position_size">الموضع والحجم</string>
@@ -562,6 +561,8 @@
     <string name="icon_designer_square_aspect_ratio">نسبة الأبعاد</string>
     <string name="icon_designer_cookie_sides">مضلّع · %1$d أضلاع</string>
     <string name="icon_designer_color">اللون</string>
+    <string name="settings_tab_colors">الألوان</string>
+    <string name="settings_media_playback">التشغيل</string>
     <string name="icon_designer_invert_background">عكس اكتشاف خلفية الأيقونة</string>
     <string name="icon_designer_invert_background_summary">للصور المسطّحة فقط: استخدام المناطق الفاتحة كرمز بدلًا من الداكنة</string>
     <string name="icon_designer_tray_color">لون الخلفية</string>
@@ -669,7 +670,7 @@
     <string name="licenses_full_text">النص الكامل</string>
     <string name="licenses_named_full_text">%1$s · النص الكامل</string>
     <string name="licenses_link_unavailable">لا يوجد تطبيق متاح لفتح هذا الرابط.</string>
-    <string name="clock_style_apply">تطبيق</string>
+    <string name="settings_reset_to_saved">استعادة آخر إعدادات محفوظة</string>
     <string name="clock_layout">تخطيط الساعة</string>
     <string name="clock_font_default">الافتراضي · Josefin Sans</string>
     <string name="clock_font_import">استيراد خط</string>
@@ -838,7 +839,7 @@
     <string name="widget_configuration_launch_error">تعذّر فتح إعدادات هذه الأداة. حاول مرة أخرى.</string>
     <string name="media_keep_while_playing">الإبقاء أثناء التشغيل</string>
     <string name="media_keep_while_playing_summary">ترتد السحبات إلى مكانها بدلًا من إغلاق المشغّل أثناء التشغيل</string>
-    <string name="lab_swipe_dismiss">السحب للإغلاق</string>
+    <string name="lab_swipe_dismiss">مقاومة السحب للإغلاق ومسافته</string>
     <string name="lab_dismiss_resistance">مقاومة السحب</string>
     <string name="lab_dismiss_resistance_summary" formatted="false">مشتركة بين الإشعارات ومشغّل الوسائط. القيم الأعلى تخلق مقاومة أكبر؛ 0% يتبع إصبعك.</string>
     <string name="lab_dismiss_threshold">عتبة الاختراق</string>
@@ -1047,7 +1048,6 @@
     <string name="clock_alignment_divider">فاصل المحاذاة</string>
     <string name="clock_move_left">تحريك لليسار</string>
     <string name="clock_move_right">تحريك لليمين</string>
-    <string name="clock_unsaved_message">لم تُحفظ تغييرات الساعة والتقويم.</string>
     <string name="clock_rotate_above_primary">تدوير المناطق أعلى الأساسية</string>
     <string name="clock_rotate_primary">تدوير المنطقة الأساسية</string>
     <string name="clock_rotate_all">تدوير كل المناطق</string>
@@ -1067,5 +1067,4 @@
     <string name="agenda_today_heading">اليوم</string>
     <string name="agenda_choose_create_action">اختر ما تريد إضافته</string>
     <string name="agenda_new_task">مهمة جديدة</string>
-    <string name="agenda_unsaved_message">لم تُحفظ تغييرات جدول أعمالك.</string>
 </resources>

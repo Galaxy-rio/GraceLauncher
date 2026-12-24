@@ -2,7 +2,12 @@
 
 package com.galaxyrio.gracelauncher.ui.settings
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -22,14 +27,33 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+
+/** Move the controls in toolbar order, including when the device uses a right-to-left layout. */
+internal fun <S> AnimatedContentTransitionScope<S>.settingsTabTransition(forward: Boolean): ContentTransform {
+    val direction = if (forward) AnimatedContentTransitionScope.SlideDirection.Start
+        else AnimatedContentTransitionScope.SlideDirection.End
+    return (slideIntoContainer(direction, tween(300, easing = FastOutSlowInEasing)) togetherWith
+        slideOutOfContainer(direction, tween(300, easing = FastOutSlowInEasing))).using(null)
+}
+
+/** An outgoing pane keeps its colors while it slides away, but no longer accepts input. */
+internal fun Modifier.editorPaneInput(active: Boolean): Modifier =
+    if (active) this else clearAndSetSemantics { }.pointerInput(Unit) {
+        awaitPointerEventScope {
+            while (true) awaitPointerEvent(PointerEventPass.Initial).changes.forEach { it.consume() }
+        }
+    }
 
 /** Shared editor mode switch; the host owns its position and bottom inset. */
 @Composable

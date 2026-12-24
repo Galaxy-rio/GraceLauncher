@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.annotation.DrawableRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -65,30 +66,34 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
                 }
             }
             item {
+                SettingsActionItem(stringResource(R.string.settings_search_appearance), stringResource(R.string.settings_coming_soon),
+                    0, 1, "settings_search_appearance", leading = { SettingsIcon(R.drawable.ms_design_services) }) {
+                    navigate(SettingsPage.SearchAppearance)
+                }
+            }
+            item { Spacer(Modifier.height(16.dp)) }
+            item {
                 SettingsActionItem(stringResource(R.string.settings_search_scope), stringResource(R.string.settings_search_scope_summary),
-                    0, SearchOptionCount, "search_scope", enabled = settings.enabled) { navigate(SettingsPage.SearchScope) }
+                    0, SearchOptionCount, "search_scope", enabled = settings.enabled, leading = { SettingsIcon(R.drawable.ms_search) }) {
+                    navigate(SettingsPage.SearchScope)
+                }
             }
             item {
                 SettingsActionItem(stringResource(R.string.search_files), stringResource(R.string.settings_coming_soon),
-                    1, SearchOptionCount, "search_files", enabled = false, onClick = {})
+                    1, SearchOptionCount, "search_files", enabled = false, leading = { SettingsIcon(R.drawable.ms_folder) }, onClick = {})
             }
             item {
                 val title = stringResource(R.string.search_internet_setting)
                 val engineLabel = if (settings.engine == SearchEngine.Custom && settings.customEngineName.isNotBlank()) {
                     settings.customEngineName
                 } else settings.engine.label()
-                SearchOptionWithSwitch(title, engineLabel, settings.internet, 2, "search_internet", settings.enabled,
+                SearchOptionWithSwitch(title, engineLabel, settings.internet, 2, "search_internet", settings.enabled, R.drawable.ms_travel_explore,
                     onOpen = { engineDialog = "select" }, onToggle = { value -> update { it.copy(internet = value) } })
             }
             item {
                 SearchOptionWithSwitch(stringResource(R.string.search_shortcuts), stringResource(R.string.search_shortcuts_summary),
-                    settings.shortcuts, 3, "search_shortcuts", settings.enabled,
+                    settings.shortcuts, 3, "search_shortcuts", settings.enabled, R.drawable.ms_link,
                     onOpen = { navigate(SettingsPage.ShortcutSearch) }, onToggle = { value -> update { it.copy(shortcuts = value) } })
-            }
-            item { Spacer(Modifier.height(16.dp)) }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_search_appearance), stringResource(R.string.settings_coming_soon),
-                    0, 1, "settings_search_appearance") { navigate(SettingsPage.SearchAppearance) }
             }
             relatedSettings(navigate, SettingsPage.HiddenApps to R.string.settings_hide_apps)
         }
@@ -186,8 +191,9 @@ internal fun SearchScopeSettings(uiState: LauncherUiState, actions: LauncherActi
 
 @Composable
 private fun SearchOptionWithSwitch(title: String, summary: String, checked: Boolean, index: Int, tag: String,
-    enabled: Boolean, onOpen: () -> Unit, onToggle: (Boolean) -> Unit) {
-    SettingsActionItem(title, summary, index, SearchOptionCount, tag, enabled = enabled, onClick = onOpen, trailing = {
+    enabled: Boolean, @DrawableRes icon: Int, onOpen: () -> Unit, onToggle: (Boolean) -> Unit) {
+    SettingsActionItem(title, summary, index, SearchOptionCount, tag, enabled = enabled, onClick = onOpen,
+        leading = { SettingsIcon(icon) }, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             VerticalDivider(Modifier.height(32.dp))
             Switch(checked, onCheckedChange = onToggle, enabled = enabled && LocalSettingsStorageState.current.canEdit,

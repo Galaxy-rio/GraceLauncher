@@ -42,50 +42,51 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
                     actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(enabled = value)) }
                 }
             }
+            appearanceLinks(navigate, NotificationAppearanceTab.entries)
+            animatedSettingsItem("notifications_heading") { SettingsHeading(stringResource(R.string.popup_notifications_heading)) }
+            val notificationCount = if (uiState.media.hasAccess) 1 else 2
             if (!uiState.media.hasAccess) animatedSettingsItem("notifications_access") {
-                Column {
-                    SettingsActionItem(stringResource(R.string.notification_allow), stringResource(R.string.media_access_required),
-                        0, 1, "notifications_access", leading = { LauncherIcon(LauncherSymbol.Notifications) }) { requestAccess = true }
-                    Spacer(Modifier.height(12.dp))
+                SettingsActionItem(stringResource(R.string.notification_allow), stringResource(R.string.media_access_required),
+                    0, notificationCount, "notifications_access", leading = { LauncherIcon(LauncherSymbol.Notifications) }) {
+                    requestAccess = true
                 }
             }
-            animatedSettingsItem("notifications_heading") { SettingsHeading(stringResource(R.string.popup_notifications_heading)) }
             animatedSettingsItem("popup_notifications") {
                 SettingsActionItem(stringResource(R.string.settings_popup_notifications),
                     stringResource(if (settings.enabled) R.string.settings_popup_notifications_summary
                         else R.string.settings_popup_notifications_disabled),
-                    0, 2, "settings_popup_notifications", enabled = settings.enabled) {
+                    notificationCount - 1, notificationCount, "settings_popup_notifications", enabled = settings.enabled,
+                    leading = { SettingsIcon(R.drawable.ms_notifications_unread) }) {
                     navigate(SettingsPage.PopupNotifications)
                 }
             }
-            animatedSettingsItem("notification_appearance") {
-                SettingsActionItem(stringResource(R.string.settings_popup_appearance), stringResource(R.string.settings_popup_appearance_summary),
-                    1, 2, "settings_notification_appearance") { navigate(SettingsPage.NotificationAppearance) }
-            }
             animatedSettingsItem("popup_gestures_heading") { SettingsHeading(stringResource(R.string.popup_gestures_heading)) }
             animatedSettingsItem("open_list_gesture") {
-                SettingsActionItem(stringResource(R.string.popup_list_gesture), null, 0, 3, "open_list_gesture") {
+                SettingsActionItem(stringResource(R.string.popup_list_gesture), null, 0, 3, "open_list_gesture",
+                    leading = { SettingsIcon(R.drawable.ms_format_list_bulleted) }) {
                     navigate(SettingsPage.ListPopupGestures)
                 }
             }
             animatedSettingsItem("open_inside_popup_gesture") {
-                SettingsActionItem(stringResource(R.string.popup_inside_gesture), null, 1, 3, "open_inside_popup_gesture") {
+                SettingsActionItem(stringResource(R.string.popup_inside_gesture), null, 1, 3, "open_inside_popup_gesture",
+                    leading = { SettingsIcon(R.drawable.ms_touch_app) }) {
                     navigate(SettingsPage.InsidePopupGestures)
                 }
             }
             animatedSettingsItem("open_app_stack_gesture") {
-                SettingsActionItem(stringResource(R.string.app_stack_gestures), null, 2, 3, "open_app_stack_gesture") {
+                SettingsActionItem(stringResource(R.string.app_stack_gestures), null, 2, 3, "open_app_stack_gesture",
+                    leading = { SettingsIcon(R.drawable.ms_steppers) }) {
                     navigate(SettingsPage.AppStackGestures)
                 }
             }
             animatedSettingsItem("popup_advanced_heading") { SettingsHeading(stringResource(R.string.settings_advanced)) }
             animatedSettingsItem("popup_swipe") {
-                SettingsActionItem(stringResource(R.string.settings_popup_swipe), stringResource(R.string.settings_popup_swipe_summary),
-                    0, 2, "lab_open_popup") { navigate(SettingsPage.LabPopup) }
+                SettingsActionItem(stringResource(R.string.settings_popup_tuning), stringResource(R.string.settings_popup_swipe_summary),
+                    0, 2, "lab_open_popup", leading = { SettingsIcon(R.drawable.ms_gesture) }) { navigate(SettingsPage.LabPopup) }
             }
             animatedSettingsItem("popup_dismiss") {
                 SettingsActionItem(stringResource(R.string.lab_swipe_dismiss), stringResource(R.string.settings_dismiss_summary),
-                    1, 2, "lab_open_dismiss") { navigate(SettingsPage.LabDismiss) }
+                    1, 2, "lab_open_dismiss", leading = { SettingsIcon(R.drawable.ms_linear_scale) }) { navigate(SettingsPage.LabDismiss) }
             }
         }
     }

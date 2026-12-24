@@ -114,7 +114,6 @@
     <string name="media_progress_style_wavy">Волна</string>
     <string name="media_progress_style_circular">Круговой</string>
     <string name="media_progress">Прогресс</string>
-    <string name="media_unsaved_message">Ваши изменения в медиаплеере не были сохранены.</string>
     <string name="settings_none">Нет</string>
     <string name="settings_grace_button">Кнопка Grace</string>
     <string name="settings_grace_button_summary">Кнопка быстрых действий</string>
@@ -597,6 +596,8 @@
     <string name="icon_designer_square_aspect_ratio">Соотношение сторон</string>
     <string name="icon_designer_cookie_sides">Печенье · сторон: %1$d</string>
     <string name="icon_designer_color">Цвет</string>
+    <string name="settings_tab_colors">Цвета</string>
+    <string name="settings_media_playback">Воспроизведение</string>
     <string name="icon_designer_invert_background">Инвертировать распознавание фона значка</string>
     <string name="icon_designer_invert_background_summary">Только для плоских изображений: использовать светлые области как символ вместо тёмных</string>
     <string name="icon_designer_tray_color">Цвет подложки</string>
@@ -726,7 +727,7 @@
     <string name="licenses_named_full_text">%1$s · Полный текст</string>
     <string name="licenses_link_unavailable">Нет приложения для открытия этой ссылки.</string>
     <!-- Clock style -->
-    <string name="clock_style_apply">Применить</string>
+    <string name="settings_reset_to_saved">Восстановить последние сохранённые настройки</string>
     <string name="clock_layout">Расположение часов</string>
     <string name="clock_single_line">Горизонтально</string>
     <string name="clock_two_lines">Вертикально</string>
@@ -911,7 +912,7 @@
     <string name="widget_configuration_launch_error">Не удалось открыть настройки виджета. Пожалуйста, попробуйте снова.</string>
     <string name="media_keep_while_playing">Показывать во время воспроизведения</string>
     <string name="media_keep_while_playing_summary">При свайпах плеер возвращается в исходное положение, вместо выключения плеера во время воспроизведения</string>
-    <string name="lab_swipe_dismiss">Свайп для закрытия</string>
+    <string name="lab_swipe_dismiss">Сопротивление и расстояние смахивания для закрытия</string>
     <string name="lab_dismiss_resistance">Сила свайпов</string>
     <string name="lab_dismiss_resistance_summary" formatted="false">Влияние на уведомления и медиаплеер. Чем выше значение, тем требуется больший свайп, 0% - движение следует за пальцем.</string>
     <string name="lab_dismiss_threshold">Порог срабатывания</string>
@@ -1100,7 +1101,6 @@
     <string name="clock_alignment_divider">Разделитель</string>
     <string name="clock_move_left">Сдвинуть влево</string>
     <string name="clock_move_right">Сдвинуть вправо</string>
-    <string name="clock_unsaved_message">Изменения для часов и календаря не были сохранены.</string>
     <string name="clock_rotate_above_primary">Развернуть области над основной</string>
     <string name="clock_rotate_primary">Развернуть основную область</string>
     <string name="clock_rotate_all">Развернуть все области</string>
@@ -1224,7 +1224,6 @@
     <string name="agenda_today_heading">Сегодня</string>
     <string name="agenda_choose_create_action">Выбрать что добавить</string>
     <string name="agenda_new_task">Новая задача</string>
-    <string name="agenda_unsaved_message">Изменения повестки не были сохранены.</string>
     <string name="widget_stacks_title">Стеки виджетов</string>
     <string name="widget_stack_create">Добавить стек виджетов</string>
     <string name="widget_stacks_empty">Создать стек виджетов для нескольких виджетов в одном месте.</string>

@@ -42,7 +42,6 @@ import com.galaxyrio.gracelauncher.ui.theme.rememberWallpaperBlurAvailable
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
-private enum class NotificationAppearanceTab { Style, Font, Color }
 
 private enum class NotificationTextField(val location: NotificationTextLocation, val body: Boolean) {
     ListTitle(NotificationTextLocation.AppList, false), ListBody(NotificationTextLocation.AppList, true),
@@ -63,11 +62,12 @@ private val DraftColorSaver = Saver<IconColor?, String>(
 
 @Composable
 internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
-    onAppList: () -> Unit, onManageFonts: () -> Unit) {
+    onAppList: () -> Unit, onManageFonts: () -> Unit,
+    initialTab: NotificationAppearanceTab = NotificationAppearanceTab.Style) {
     val settings = uiState.settings
     val saved = settings.listAppearance
     val enabled = LocalSettingsStorageState.current.canEdit
-    var tab by rememberSaveable { mutableStateOf(NotificationAppearanceTab.Style) }
+    var tab by rememberSaveable { mutableStateOf(initialTab) }
     val styleList = rememberLazyListState()
     val fontList = rememberLazyListState()
     val colorList = rememberLazyListState()
@@ -79,8 +79,6 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
     var opacityDraft by remember(tab, settings.shortcutsFolders.notificationIndicators) { mutableStateOf<Int?>(null) }
     val savedIndicators = settings.shortcutsFolders.indicatorStyle
     val shadeSelected = NotificationIndicator.Shade in settings.shortcutsFolders.notificationIndicators
-    val blurAvailable = tab == NotificationAppearanceTab.Style && shadeSelected &&
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN && rememberWallpaperBlurAvailable()
     var blurDraft by remember(tab, shadeSelected, savedIndicators.blurShadeBackground) { mutableStateOf<Int?>(null) }
     val indicatorPreview = savedIndicators.copy(outlineRadiusDp = radiusDraft ?: savedIndicators.outlineRadiusDp,
         shadeOpacity = opacityDraft ?: savedIndicators.shadeOpacity, shadeBlurRadius = blurDraft ?: savedIndicators.shadeBlurRadius)
@@ -91,18 +89,35 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
     fun save(field: NotificationTextField, update: (NotificationTextAppearance) -> NotificationTextAppearance) {
         if (enabled) actions.updateSettings { it.copy(listAppearance = field.change(it.listAppearance, update)) }
     }
-    val editingOpacity = tab == NotificationAppearanceTab.Color
-    fun NotificationTextAppearance.withSliderValue(field: NotificationTextField, value: Int) =
-        if (editingOpacity) withOpacity(field.location, value) else withTypography(field.location) { it.copy(size = value) }
+    fun NotificationTextAppearance.withSliderValue(source: NotificationAppearanceTab, field: NotificationTextField, value: Int) =
+        if (source == NotificationAppearanceTab.Color) withOpacity(field.location, value)
+        else withTypography(field.location) { it.copy(size = value) }
 
     // Only overlay the active edit. Changes from storage or the font manager remain visible in other fields.
     val preview = colorField?.let { field -> field.change(saved) { it.withColor(field.location, draftColor) } }
-        ?: slider?.let { (field, value) -> field.change(saved) { it.withSliderValue(field, value) } } ?: saved
-    fun changeNumber(field: NotificationTextField, value: Int, commit: Boolean) {
+        ?: slider?.let { (field, value) -> field.change(saved) { it.withSliderValue(tab, field, value) } } ?: saved
+    fun changeNumber(source: NotificationAppearanceTab, field: NotificationTextField, value: Int, commit: Boolean) {
+        // Both lists are composed during the slide. Never interpret a late size event as opacity.
+        if (source != tab || colorField != null) return
         if (commit) {
-            save(field) { it.withSliderValue(field, value) }
+            save(field) { it.withSliderValue(source, field, value) }
             slider = null
         } else slider = field to value
+    }
+    fun finishSliders() {
+        slider?.let { (field, value) -> changeNumber(tab, field, value, commit = true) }
+        if (!enabled || tab != NotificationAppearanceTab.Style) return
+        val radius = radiusDraft
+        val opacity = opacityDraft
+        val blur = blurDraft
+        if (radius == null && opacity == null && blur == null) return
+        actions.updateSettings { current ->
+            val popup = current.shortcutsFolders
+            val style = popup.indicatorStyle
+            current.copy(shortcutsFolders = popup.copy(indicatorStyle = style.copy(
+                outlineRadiusDp = radius ?: style.outlineRadiusDp,
+                shadeOpacity = opacity ?: style.shadeOpacity, shadeBlurRadius = blur ?: style.shadeBlurRadius)))
+        }
     }
     fun closeColor() {
         val field = colorField ?: return
@@ -120,48 +135,53 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
     ListPreviewScaffold(previewState, preview, iconSize, showNotifications = true,
         onBack = { if (colorField != null) closeColor() else onBack() }) {
         Box(Modifier.fillMaxSize()) {
-            when (tab) {
-                NotificationAppearanceTab.Style -> NotificationControls("list_notification_controls", styleList) {
-                    notificationAppearanceControls(settings.shortcutsFolders, actions, indicatorPreview,
-                        appStackCornerRadius(LauncherRowIconSize * (iconSize / 100f)).value.roundToInt(),
-                        blurAvailable, onPreviewRadius = { radiusDraft = it }, onPreviewOpacity = { opacityDraft = it },
-                        onPreviewBlur = { blurDraft = it })
-                }
-                NotificationAppearanceTab.Font -> NotificationControls("notification_font_controls", fontList) {
-                    for (location in listOf(NotificationTextLocation.AppList, NotificationTextLocation.Popup)) {
-                        notificationHeading(location)
-                        val list = location == NotificationTextLocation.AppList
-                        val count = if (list) 5 else 4
-                        if (list) item("app_name") {
-                            SettingsActionItem(stringResource(R.string.list_app_name_heading),
-                                stringResource(R.string.notification_app_name_settings), 0, count, "notification_app_name", onClick = onAppList)
-                        }
-                        NotificationTextField.entries.filter { it.location == location }.forEachIndexed { index, field ->
-                            val first = index * 2 + if (list) 1 else 0
-                            val text = field.line(preview).typographyAt(location)
-                            item("font:${field.name}") {
-                                SettingsActionItem(stringResource(if (field.body) R.string.notification_body_font else R.string.notification_title_font),
-                                    appFontLabel(text.fontId), first, count, "notification_font:${field.name}") { fontField = field }
-                            }
-                            item("size:${field.name}") {
-                                ListSpacingSlider(stringResource(if (field.body) R.string.notification_body_size else R.string.notification_title_size),
-                                    text.size, field.defaultSize, 8..32, first + 1, count, "notification_size:${field.name}",
-                                    onPreview = { changeNumber(field, it, false) }, suffix = "sp", onCommit = { changeNumber(field, it, true) })
-                            }
+            AnimatedContent(tab, modifier = Modifier.fillMaxSize().clip(settingsPreviewControlsShape()),
+                transitionSpec = { settingsTabTransition(targetState.ordinal > initialState.ordinal) },
+                label = "notificationAppearanceControls") { displayed ->
+                val active = displayed == tab
+                when (displayed) {
+                    NotificationAppearanceTab.Style -> {
+                        val blurAvailable = shadeSelected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
+                            rememberWallpaperBlurAvailable()
+                        NotificationControls("list_notification_controls", styleList, active) {
+                            notificationAppearanceControls(settings.shortcutsFolders, actions, indicatorPreview,
+                                appStackCornerRadius(LauncherRowIconSize * (iconSize / 100f)).value.roundToInt(),
+                                blurAvailable, onPreviewRadius = { if (displayed == tab) radiusDraft = it },
+                                onPreviewOpacity = { if (displayed == tab) opacityDraft = it },
+                                onPreviewBlur = { if (displayed == tab) blurDraft = it })
                         }
                     }
+                    NotificationAppearanceTab.Font -> NotificationControls("notification_font_controls", fontList, active) {
+                        notificationFontControls(preview, onAppList,
+                            onFont = { if (displayed == tab) fontField = it },
+                            onSize = { field, value, commit -> changeNumber(displayed, field, value, commit) })
+                    }
+                    NotificationAppearanceTab.Color -> NotificationColorsPane(preview, settings.fontColors, colorList, colorField, active,
+                        onOpen = { field ->
+                            if (displayed == tab && colorField == null) {
+                                finishSliders()
+                                draftColor = field.line(saved).colorAt(field.location)
+                                colorField = field
+                            }
+                        },
+                        onColor = { if (displayed == tab && colorField != null) draftColor = it }, onClose = ::closeColor,
+                        onOpacity = { field, value, commit -> changeNumber(displayed, field, value, commit) })
                 }
-                NotificationAppearanceTab.Color -> NotificationColorsPane(preview, settings.fontColors, colorList, colorField,
-                    onOpen = { field -> draftColor = field.line(saved).colorAt(field.location); colorField = field },
-                    onColor = { draftColor = it }, onClose = ::closeColor, onOpacity = ::changeNumber)
             }
-            if (colorField == null) SettingsModeToolbar(
-                labels = listOf(stringResource(R.string.clock_tab_style), stringResource(R.string.settings_font), stringResource(R.string.icon_designer_color)),
-                selectedIndex = tab.ordinal, enabled = true, tag = "notification_appearance_toolbar",
-                itemTags = NotificationAppearanceTab.entries.map { "notification_tab:${it.name}" },
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .padding(bottom = FloatingToolbarDefaults.ScreenOffset + LocalSettingsBottomInset.current),
-            ) { slider = null; tab = NotificationAppearanceTab.entries[it] }
+            AnimatedVisibility(colorField == null, modifier = Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+                SettingsModeToolbar(
+                    labels = NotificationAppearanceTab.entries.map { stringResource(it.tab.label) },
+                    selectedIndex = tab.ordinal, enabled = true, tag = "notification_appearance_toolbar",
+                    itemTags = NotificationAppearanceTab.entries.map { "notification_tab:${it.name}" },
+                    modifier = Modifier.padding(bottom = FloatingToolbarDefaults.ScreenOffset + LocalSettingsBottomInset.current),
+                ) { index ->
+                    if (colorField == null && index != tab.ordinal) {
+                        finishSliders()
+                        tab = NotificationAppearanceTab.entries[index]
+                    }
+                }
+            }
         }
     }
 }
@@ -169,6 +189,7 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
 private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFoldersSettings, actions: LauncherActions,
     preview: NotificationIndicatorStyle, automaticRadius: Int, blurAvailable: Boolean,
     onPreviewRadius: (Int?) -> Unit, onPreviewOpacity: (Int?) -> Unit, onPreviewBlur: (Int?) -> Unit) {
+    val interactive = settings.enabled
     val selected = settings.notificationIndicators
     val graphical = selected.count { it != NotificationIndicator.Text }
     val shade = NotificationIndicator.Shade in selected
@@ -183,14 +204,14 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
         val index = next++
         animatedSettingsItem(tag) {
             SettingsToggleItem(stringResource(title), summary?.let { stringResource(it) }, checked, index, count, tag,
-                enabled = settings.enabled && enabled, defaultChecked = defaultChecked) { value ->
+                enabled = interactive && enabled, defaultChecked = defaultChecked) { value ->
                 actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.change(value)) }
             }
         }
     }
     animatedSettingsItem("notification_heading") { SettingsHeading(stringResource(R.string.list_appearance_tab_notification)) }
     animatedSettingsItem("notification_indicators") {
-        NotificationIndicatorButtons(selected, groupSize, settings.enabled && LocalSettingsStorageState.current.canEdit) { indicator, checked ->
+        NotificationIndicatorButtons(selected, groupSize, interactive && LocalSettingsStorageState.current.canEdit) { indicator, checked ->
             actions.updateSettings { current ->
                 val popup = current.shortcutsFolders
                 val selection = if (checked) popup.notificationIndicators + indicator else popup.notificationIndicators - indicator
@@ -211,7 +232,7 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
             DesignerSegment(index, groupSize, "notification_outline_radius") {
                 val range = NotificationIndicatorStyle.RadiusRange
                 DesignerSlider(stringResource(R.string.notification_outline_radius), (preview.outlineRadiusDp ?: automaticRadius).toFloat(),
-                    automaticRadius.toFloat(), range.first.toFloat()..range.last.toFloat(), settings.enabled && LocalSettingsStorageState.current.canEdit,
+                    automaticRadius.toFloat(), range.first.toFloat()..range.last.toFloat(), interactive && LocalSettingsStorageState.current.canEdit,
                     "notification_outline_radius_slider", suffix = "dp",
                     valueText = if (preview.outlineRadiusDp == null) stringResource(R.string.text_auto) else null,
                     resetEnabled = preview.outlineRadiusDp != null, onReset = { commit(null) },
@@ -225,7 +246,7 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
         val index = next++
         animatedSettingsItem("notification_shade_opacity") {
             ListSpacingSlider(stringResource(R.string.notification_shade_opacity), preview.shadeOpacity, NotificationIndicatorStyle.DefaultShadeOpacity,
-                0..100, index, groupSize, "notification_shade_opacity", onPreview = onPreviewOpacity, suffix = "%", enabled = settings.enabled) { value ->
+                0..100, index, groupSize, "notification_shade_opacity", onPreview = onPreviewOpacity, suffix = "%", enabled = interactive) { value ->
                 actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(
                     indicatorStyle = it.shortcutsFolders.indicatorStyle.copy(shadeOpacity = value))) }
                 onPreviewOpacity(null)
@@ -246,7 +267,7 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
                 ListSpacingSlider(stringResource(R.string.settings_wallpaper_blur_amount), preview.shadeBlurRadius,
                     NotificationIndicatorStyle.DefaultShadeBlurRadius, NotificationIndicatorStyle.ShadeBlurRange,
                     blurIndex, groupSize, "notification_shade_blur_radius", onPreview = onPreviewBlur,
-                    enabled = settings.enabled && blurAvailable) { value ->
+                    enabled = interactive && blurAvailable) { value ->
                     actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(
                         indicatorStyle = it.shortcutsFolders.indicatorStyle.copy(shadeBlurRadius = value))) }
                     onPreviewBlur(null)
@@ -307,9 +328,9 @@ private fun NotificationIndicatorButtons(selected: Set<NotificationIndicator>, c
 }
 
 @Composable
-private fun NotificationControls(tag: String, state: LazyListState, content: LazyListScope.() -> Unit) {
-    LazyColumn(Modifier.fillMaxSize().clip(settingsPreviewControlsShape()).testTag(tag),
-        state = state, contentPadding = PaddingValues(bottom = 96.dp + LocalSettingsBottomInset.current),
+private fun NotificationControls(tag: String, state: LazyListState, active: Boolean, content: LazyListScope.() -> Unit) {
+    LazyColumn(Modifier.fillMaxSize().editorPaneInput(active).testTag(tag),
+        state = state, userScrollEnabled = active, contentPadding = PaddingValues(bottom = 96.dp + LocalSettingsBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap), content = content)
 }
 
@@ -321,8 +342,35 @@ private fun LazyListScope.notificationHeading(location: NotificationTextLocation
     }))
 }
 
+private fun LazyListScope.notificationFontControls(preview: ListAppearance, onAppList: () -> Unit,
+    onFont: (NotificationTextField) -> Unit, onSize: (NotificationTextField, Int, Boolean) -> Unit) {
+    for (location in listOf(NotificationTextLocation.AppList, NotificationTextLocation.Popup)) {
+        notificationHeading(location)
+        val list = location == NotificationTextLocation.AppList
+        val count = if (list) 5 else 4
+        if (list) item("app_name") {
+            SettingsActionItem(stringResource(R.string.list_app_name_heading),
+                stringResource(R.string.notification_app_name_settings), 0, count, "notification_app_name",
+                onClick = onAppList)
+        }
+        NotificationTextField.entries.filter { it.location == location }.forEachIndexed { index, field ->
+            val first = index * 2 + if (list) 1 else 0
+            val text = field.line(preview).typographyAt(location)
+            item("font:${field.name}") {
+                SettingsActionItem(stringResource(if (field.body) R.string.notification_body_font else R.string.notification_title_font),
+                    appFontLabel(text.fontId), first, count, "notification_font:${field.name}") { onFont(field) }
+            }
+            item("size:${field.name}") {
+                ListSpacingSlider(stringResource(if (field.body) R.string.notification_body_size else R.string.notification_title_size),
+                    text.size, field.defaultSize, 8..32, first + 1, count, "notification_size:${field.name}",
+                    onPreview = { onSize(field, it, false) }, suffix = "sp", onCommit = { onSize(field, it, true) })
+            }
+        }
+    }
+}
+
 @Composable
-private fun NotificationColorsPane(list: ListAppearance, colors: FontColors, state: LazyListState, editing: NotificationTextField?,
+private fun NotificationColorsPane(list: ListAppearance, colors: FontColors, state: LazyListState, editing: NotificationTextField?, activeTab: Boolean,
     onOpen: (NotificationTextField) -> Unit, onColor: (IconColor?) -> Unit, onClose: () -> Unit,
     onOpacity: (NotificationTextField, Int, Boolean) -> Unit) {
     val spec = MaterialTheme.motionScheme.slowSpatialSpec<Rect>()
@@ -339,10 +387,11 @@ private fun NotificationColorsPane(list: ListAppearance, colors: FontColors, sta
             if (active != null) {
                 IconDesignerColorPicker(stringResource(active.label), active.line(list).colorAt(active.location),
                     MaterialTheme.colorScheme.primary.toArgb(), default = null,
-                    onChange = { if (editing == active) onColor(it) }, onClose = { if (editing == active) onClose() },
+                    onChange = { if (activeTab && editing == active) onColor(it) },
+                    onClose = { if (activeTab && editing == active) onClose() },
                     modifier = Modifier.padding(bottom = 16.dp).then(colorModifier(active)), fontColors = colors,
                     inheritedFontColor = active.location.defaultColor(active.body))
-            } else NotificationControls("notification_color_controls", state) {
+            } else NotificationControls("notification_color_controls", state, activeTab && editing == null) {
                 NotificationTextLocation.entries.forEach { location ->
                     notificationHeading(location)
                     NotificationTextField.entries.filter { it.location == location }.forEachIndexed { index, field ->
@@ -350,7 +399,7 @@ private fun NotificationColorsPane(list: ListAppearance, colors: FontColors, sta
                         item("color:${field.name}") {
                             val choice = line.colorAt(location) ?: location.defaultColor(field.body)
                             SettingsActionItem(stringResource(field.label), fontColorSummary(choice), index * 2, 4,
-                                "notification_color:${field.name}", enabled = editing == null, modifier = colorModifier(field), trailing = {
+                                "notification_color:${field.name}", modifier = colorModifier(field), trailing = {
                                     Surface(Modifier.size(24.dp), shape = MaterialTheme.shapes.small,
                                         color = line.displayColor(location, field.body)) {}
                                 }) { onOpen(field) }
@@ -359,7 +408,7 @@ private fun NotificationColorsPane(list: ListAppearance, colors: FontColors, sta
                             ListSpacingSlider(stringResource(if (field.body) R.string.notification_body_opacity else R.string.notification_title_opacity),
                                 line.opacityAt(location), location.defaultOpacity, 0..100, index * 2 + 1, 4,
                                 "notification_opacity:${field.name}", onPreview = { onOpacity(field, it, false) },
-                                suffix = "%", enabled = editing == null, onCommit = { onOpacity(field, it, true) })
+                                suffix = "%", onCommit = { onOpacity(field, it, true) })
                         }
                     }
                 }

@@ -19,15 +19,17 @@ internal fun AppListSettings(onBack: () -> Unit, navigate: (SettingsPage) -> Uni
             item { Spacer(Modifier.height(24.dp)) }
             item {
                 SettingsActionItem(stringResource(R.string.app_list_edit), stringResource(R.string.desktop_edit_list_summary),
-                    0, 3, "app_list_edit") { navigate(SettingsPage.AppList) }
+                    0, 3, "app_list_edit", leading = { SettingsIcon(R.drawable.ms_edit) }) { navigate(SettingsPage.AppList) }
             }
             item {
                 SettingsActionItem(stringResource(R.string.desktop_list_appearance), stringResource(R.string.desktop_list_appearance_summary),
-                    1, 3, "settings_list_appearance") { navigate(SettingsPage.ListAppearance) }
+                    1, 3, "settings_list_appearance", leading = { SettingsIcon(R.drawable.ms_format_list_bulleted) }) {
+                    navigate(SettingsPage.ListAppearance)
+                }
             }
             item {
                 SettingsActionItem(stringResource(R.string.settings_alphabet), stringResource(R.string.desktop_alphabet_summary),
-                    2, 3, "settings_alphabet") { navigate(SettingsPage.Alphabet) }
+                    2, 3, "settings_alphabet", leading = { SettingsIcon(R.drawable.ms_text_fields) }) { navigate(SettingsPage.Alphabet) }
             }
             relatedSettings(navigate,
                 SettingsPage.AppCategories to R.string.app_categories_title,
@@ -66,11 +68,15 @@ internal fun GroupSettings(uiState: LauncherUiState, onBack: () -> Unit, navigat
             item { SettingsHeading(stringResource(R.string.app_stacks_title)) }
             item {
                 SettingsActionItem(stringResource(R.string.desktop_stack_layout), stringResource(R.string.desktop_stack_layout_summary),
-                    0, 2, "settings_app_stack_appearance") { navigate(SettingsPage.AppStackAppearance) }
+                    0, 2, "settings_app_stack_appearance", leading = { SettingsIcon(R.drawable.ms_align_justify_space_even) }) {
+                    navigate(SettingsPage.AppStackAppearance)
+                }
             }
             item {
                 SettingsActionItem(stringResource(R.string.app_stack_gestures), stringResource(R.string.desktop_stack_gestures_summary),
-                    1, 2, "open_app_stack_gesture") { navigate(SettingsPage.AppStackGestures) }
+                    1, 2, "open_app_stack_gesture", leading = { SettingsIcon(R.drawable.ms_gesture) }) {
+                    navigate(SettingsPage.AppStackGestures)
+                }
             }
             relatedSettings(navigate,
                 SettingsPage.WidgetStacks to R.string.widget_stacks_title,

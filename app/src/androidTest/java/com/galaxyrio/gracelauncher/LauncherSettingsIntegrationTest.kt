@@ -236,7 +236,7 @@ class LauncherSettingsIntegrationTest {
         openSettings()
         clickSetting("settings_root", "settings_category_glance")
         compose.onNodeWithTag("glance_enabled").assertIsOff().performClick().assertIsOn()
-        compose.onNodeWithTag("glance_preview").assertIsDisplayed()
+        compose.onNodeWithTag("glance_preview").assertDoesNotExist()
         settingsBack()
         settingsBack()
         compose.runOnIdle { assertTrue(state.value.settings.homeLayout.clockCalendarEnabled) }

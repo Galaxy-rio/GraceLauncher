@@ -29,32 +29,32 @@ internal fun MediaPlayerSettings(
                     if (enabled && !uiState.media.hasAccess) requestAccess = true
                 }
             }
+            appearanceLinks(navigate, MediaAppearancePage.entries)
+            item { SettingsHeading(stringResource(R.string.settings_media_playback)) }
             item {
                 SettingsToggleItem(stringResource(R.string.media_keep_while_playing), stringResource(R.string.media_keep_while_playing_summary),
-                    settings.mediaAlwaysVisible || settings.mediaKeepWhilePlaying, 0, 3, "media_keep_while_playing",
-                    enabled = !settings.mediaAlwaysVisible) { value ->
+                    settings.mediaAlwaysVisible || settings.mediaKeepWhilePlaying, 0, 2, "media_keep_while_playing",
+                    enabled = !settings.mediaAlwaysVisible, leading = { SettingsIcon(R.drawable.ms_play_circle) }) { value ->
                     actions.updateSettings { it.copy(mediaKeepWhilePlaying = value) }
                 }
             }
             item {
                 SettingsToggleItem(stringResource(R.string.media_always_visible), stringResource(R.string.media_always_visible_summary),
-                    settings.mediaAlwaysVisible, 1, 3, "media_always_visible") { value ->
+                    settings.mediaAlwaysVisible, 1, 2, "media_always_visible", leading = { SettingsIcon(R.drawable.ms_visibility) }) { value ->
                     actions.updateSettings { it.copy(mediaAlwaysVisible = value) }
                 }
             }
-            item {
-                SettingsActionItem(stringResource(R.string.settings_media_appearance), stringResource(R.string.settings_media_appearance_summary),
-                    2, 3, "settings_media_appearance") { navigate(SettingsPage.MediaPlayerAppearance) }
-            }
             item { Spacer(Modifier.height(12.dp)) }
             val actionCount = if (uiState.media.hasAccess) 1 else 2
-            if (!uiState.media.hasAccess) item {
+            if (!uiState.media.hasAccess) animatedSettingsItem("media_access") {
                 SettingsActionItem(stringResource(R.string.media_allow_controls), stringResource(R.string.media_access_required),
-                    0, actionCount, "media_access") { requestAccess = true }
+                    0, actionCount, "media_access", leading = { SettingsIcon(R.drawable.ms_notifications) }) { requestAccess = true }
             }
-            item {
+            animatedSettingsItem("media_fallback_app") {
                 SettingsActionItem(stringResource(R.string.media_fallback_app), mediaAppSummary(uiState),
-                    actionCount - 1, actionCount, "media_fallback_app") { navigate(SettingsPage.MediaPlayerApp) }
+                    actionCount - 1, actionCount, "media_fallback_app", leading = { SettingsIcon(R.drawable.ms_music_note) }) {
+                    navigate(SettingsPage.MediaPlayerApp)
+                }
             }
             relatedSettings(navigate, SettingsPage.LabDismiss to R.string.lab_swipe_dismiss)
         }

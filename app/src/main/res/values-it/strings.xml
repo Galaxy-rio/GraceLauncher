@@ -327,6 +327,8 @@
     <string name="icon_designer_square_corner_radius">Raggio degli angoli</string>
     <string name="icon_designer_cookie_sides">Biscotto · %1$d lati</string>
     <string name="icon_designer_color">Colore</string>
+    <string name="settings_tab_colors">Colori</string>
+    <string name="settings_media_playback">Riproduzione</string>
     <string name="icon_designer_invert_background">Inverti rilevamento dello sfondo</string>
     <string name="icon_designer_invert_background_summary">Solo per immagini a livello unico: usa le aree chiare come simbolo anziché quelle scure</string>
     <string name="icon_designer_tray_color">Colore riquadro</string>
@@ -430,7 +432,7 @@
     <string name="licenses_full_text">Testo completo</string>
     <string name="licenses_named_full_text">%1$s · Testo completo</string>
     <string name="licenses_link_unavailable">Nessun\'app disponibile per aprire questo link.</string>
-    <string name="clock_style_apply">Applica</string>
+    <string name="settings_reset_to_saved">Ripristina le ultime impostazioni salvate</string>
     <string name="clock_layout">Layout orologio</string>
     <string name="clock_single_line">Su una riga</string>
     <string name="clock_two_lines">Su due righe</string>
@@ -724,7 +726,7 @@
     <string name="widget_configuration_launch_error">Impossibile aprire le impostazioni di questo widget. Riprova.</string>
     <string name="media_keep_while_playing">Mantieni durante la riproduzione</string>
     <string name="media_keep_while_playing_summary">Gli scorrimenti tornano indietro invece di chiudere il lettore durante la riproduzione</string>
-    <string name="lab_swipe_dismiss">Scorri per ignorare</string>
+    <string name="lab_swipe_dismiss">Resistenza e distanza dello scorrimento per ignorare</string>
     <string name="lab_dismiss_resistance">Resistenza allo scorrimento</string>
     <string name="lab_dismiss_resistance_summary" formatted="false">Condiviso dalle notifiche e dal lettore multimediale. Valori più alti generano più resistenza; 0% segue il tuo dito.</string>
     <string name="lab_dismiss_threshold">Soglia di sblocco</string>
@@ -947,7 +949,6 @@
     <string name="media_progress_style_wavy">Onda</string>
     <string name="media_progress_style_circular">Circolare</string>
     <string name="media_progress">Barra d\'avanzamento</string>
-    <string name="media_unsaved_message">I cambiamenti al riproduttore multimediale non sono stati salvati.</string>
     <string name="agenda_undated_tasks">Attività</string>
     <string name="agenda_days_ago">%1$d giorni fa</string>
     <string name="tasks_no_unfinished">Nessuna attività da completare</string>

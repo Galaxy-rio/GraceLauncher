@@ -128,6 +128,7 @@ class ShortcutsFoldersTest {
         compose.onNodeWithTag("notifications_access").assertDoesNotExist()
         openSetting("settings_category_shortcutsfolders")
         compose.onNodeWithTag("shortcuts_folders_enabled").assertIsOn()
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("notifications_access"))
         compose.onNodeWithTag("notifications_access").assertIsDisplayed()
         compose.onNodeWithTag("popup_silent").assertDoesNotExist()
         openSetting("settings_popup_notifications")

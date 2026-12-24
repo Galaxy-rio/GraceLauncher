@@ -1,5 +1,6 @@
 package com.galaxyrio.gracelauncher.ui.settings
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -55,13 +56,13 @@ internal fun DigitalWellbeingSettingsScreen(state: LauncherUiState, actions: Lau
                 UsageOption(stringResource(R.string.usage_show_favorites),
                     UsageDisplay.entries.filter { it in display }.map { usageDisplayLabel(it) }.joinToString(" · ")
                         .ifEmpty { stringResource(R.string.usage_none) }, settings.showUsage,
-                    settings.enabled, 0, "usage_show_favorites", onClick = { dialog = "display" }) { value ->
+                    settings.enabled, 0, "usage_show_favorites", R.drawable.ms_schedule, onClick = { dialog = "display" }) { value ->
                     update { it.copy(showUsage = value) }
                 }
             }
             item {
                 UsageOption(stringResource(R.string.usage_sort), usageRefreshLabel(settings.refresh), settings.sortApps,
-                    settings.enabled, 1, "usage_sort", onClick = { dialog = "sort" }) { value ->
+                    settings.enabled, 1, "usage_sort", R.drawable.ms_bar_chart, onClick = { dialog = "sort" }) { value ->
                     update { it.copy(sortApps = value) }
                 }
             }
@@ -142,8 +143,8 @@ internal fun DigitalWellbeingSettingsScreen(state: LauncherUiState, actions: Lau
 
 @Composable
 private fun UsageOption(title: String, summary: String, checked: Boolean, enabled: Boolean, index: Int,
-    tag: String, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
-    SettingsActionItem(title, summary, index, 2, tag, enabled = enabled, onClick = onClick, trailing = {
+    tag: String, @DrawableRes icon: Int, onClick: () -> Unit, onToggle: (Boolean) -> Unit) {
+    SettingsActionItem(title, summary, index, 2, tag, enabled = enabled, leading = { SettingsIcon(icon) }, onClick = onClick, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             VerticalDivider(Modifier.height(32.dp))
             Switch(checked, onToggle, enabled = enabled && LocalSettingsStorageState.current.canEdit,

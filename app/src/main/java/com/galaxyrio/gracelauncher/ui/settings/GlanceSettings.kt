@@ -1,20 +1,8 @@
 package com.galaxyrio.gracelauncher.ui.settings
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.GraceWidget
@@ -38,62 +26,41 @@ internal fun GlanceSettings(
         if (settings.weatherEnabled) actions.refreshWeatherIfNeeded()
         onPauseOrDispose { }
     }
-    SettingsPreviewScaffold(uiState, stringResource(R.string.settings_glance), "settings_glance",
-        onBack, previewEnabled = shown) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            val previewHeight = minOf(320.dp, maxHeight * .4f)
-            Column(Modifier.fillMaxSize()) {
-                if (shown) GlancePreview(uiState, Modifier.fillMaxWidth().heightIn(max = previewHeight)
-                    .testTag("glance_preview"))
-                Box(if (shown) Modifier.weight(1f).settingsPreviewScrim() else Modifier.weight(1f)) {
-                    SettingsList(PaddingValues(0.dp)) {
-                        item {
-                            SettingsFeatureBanner(stringResource(R.string.glance_show_on_home), shown, "glance_enabled") { value ->
-                                actions.updateSettings { GraceWidget.ClockCalendar.setEnabled(it, value) }
-                            }
-                        }
-                        item {
-                            SettingsActionItem(stringResource(R.string.glance_presets), null, 0, 3, "glance_presets",
-                                leading = { LauncherIcon(LauncherSymbol.Widgets) }) { navigate(SettingsPage.GlancePresets) }
-                        }
-                        item {
-                            SettingsActionItem(stringResource(R.string.glance_regions), null, 1, 3, "settings_clock_style",
-                                leading = { LauncherIcon(LauncherSymbol.Move) }) { navigate(SettingsPage.ClockStyle) }
-                        }
-                        item {
-                            SettingsActionItem(stringResource(R.string.glance_colors), null, 2, 3, "glance_colors",
-                                leading = { LauncherIcon(LauncherSymbol.Palette) }) { navigate(SettingsPage.GlanceColors) }
-                        }
-                        item { SettingsHeading(stringResource(R.string.glance_sources)) }
-                        item {
-                            SettingsActionItem(stringResource(R.string.settings_clock),
-                                if (settings.clockEnabled) clockAppSummary(uiState) else stringResource(R.string.glance_off),
-                                0, 4, "settings_clock", leading = { LauncherIcon(LauncherSymbol.Clock) }) {
-                                navigate(SettingsPage.Clock)
-                            }
-                        }
-                        item {
-                            SettingsActionItem(stringResource(R.string.settings_calendar_agenda), glanceCalendarSummary(uiState),
-                                1, 4, "calendar_agenda", leading = { LauncherIcon(LauncherSymbol.Calendar) }) {
-                                navigate(SettingsPage.Calendar)
-                            }
-                        }
-                        item {
-                            SettingsActionItem(stringResource(R.string.settings_tasks), tasksStatusSummary(uiState.tasks.status),
-                                2, 4, "glance_tasks", leading = { LauncherIcon(LauncherSymbol.Check) }) {
-                                navigate(SettingsPage.TasksOrg)
-                            }
-                        }
-                        item {
-                            SettingsActionItem(stringResource(R.string.settings_weather), glanceWeatherSummary(uiState),
-                                3, 4, "settings_weather", leading = { LauncherIcon(LauncherSymbol.Weather) }) {
-                                navigate(SettingsPage.Weather)
-                            }
-                        }
-                        relatedSettings(navigate, SettingsPage.AgendaAppearance to R.string.settings_agenda_panel)
-                    }
+    SettingsScaffold(stringResource(R.string.settings_glance), "settings_glance", onBack) { padding ->
+        SettingsList(padding) {
+            item {
+                SettingsFeatureBanner(stringResource(R.string.glance_show_on_home), shown, "glance_enabled") { value ->
+                    actions.updateSettings { GraceWidget.ClockCalendar.setEnabled(it, value) }
                 }
             }
+            appearanceLinks(navigate, ClockEditorPage.entries)
+            item { SettingsHeading(stringResource(R.string.glance_sources)) }
+            item {
+                SettingsActionItem(stringResource(R.string.settings_clock),
+                    if (settings.clockEnabled) clockAppSummary(uiState) else stringResource(R.string.glance_off),
+                    0, 4, "settings_clock", leading = { LauncherIcon(LauncherSymbol.Clock) }) {
+                    navigate(SettingsPage.Clock)
+                }
+            }
+            item {
+                SettingsActionItem(stringResource(R.string.settings_calendar_agenda), glanceCalendarSummary(uiState),
+                    1, 4, "calendar_agenda", leading = { LauncherIcon(LauncherSymbol.Calendar) }) {
+                    navigate(SettingsPage.Calendar)
+                }
+            }
+            item {
+                SettingsActionItem(stringResource(R.string.settings_tasks), tasksStatusSummary(uiState.tasks.status),
+                    2, 4, "glance_tasks", leading = { LauncherIcon(LauncherSymbol.Check) }) {
+                    navigate(SettingsPage.TasksOrg)
+                }
+            }
+            item {
+                SettingsActionItem(stringResource(R.string.settings_weather), glanceWeatherSummary(uiState),
+                    3, 4, "settings_weather", leading = { LauncherIcon(LauncherSymbol.Weather) }) {
+                    navigate(SettingsPage.Weather)
+                }
+            }
+            relatedSettings(navigate, SettingsPage.AgendaAppearance to R.string.settings_agenda_panel)
         }
     }
 }

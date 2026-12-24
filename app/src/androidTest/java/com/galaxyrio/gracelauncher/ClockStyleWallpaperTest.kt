@@ -18,6 +18,9 @@ class ClockStyleWallpaperTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("settings_root").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_category_glance"))
         compose.onNodeWithTag("settings_category_glance").performClick()
+        compose.onNodeWithTag("settings_glance").assertIsDisplayed()
+        compose.onNodeWithTag("glance_preview").assertDoesNotExist()
+        compose.onNodeWithTag("clock_style_preview").assertDoesNotExist()
         compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_clock_style"))
         compose.onNodeWithTag("settings_clock_style").performClick()
         compose.onNodeWithTag("clock_style_preview").assertIsDisplayed()
@@ -32,13 +35,21 @@ class ClockStyleWallpaperTest {
         // Exercise the same cutout with the taller two-line layout.
         compose.onNodeWithTag("clock_region_heading:Primary").performClick()
         compose.onNodeWithTag("clock_style_controls").performScrollToNode(hasTestTag("clock_primary_lines:true"))
-        compose.onNodeWithTag("clock_primary_lines:true", useUnmergedTree = true).performClick()
+        val twoLines = compose.onNodeWithTag("clock_primary_lines:true", useUnmergedTree = true)
+        val wasStacked = isOn().matches(twoLines.fetchSemanticsNode())
+        if (!wasStacked) twoLines.performClick()
         compose.onNodeWithTag("clock_style_preview").assertIsDisplayed()
         SystemClock.sleep(350)
         val stacked = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         File(directory, "clock-style-real-wallpaper-stacked.png").outputStream().use { stacked.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        // Back saves edits, so restore the device's original layout before leaving.
+        if (!wasStacked) {
+            compose.onNodeWithTag("clock_style_reset").assertIsEnabled().performClick()
+            compose.onNodeWithTag("clock_style_preview").assertIsDisplayed()
+        }
+        compose.onNodeWithTag("clock_style_reset").assertIsNotEnabled()
         compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("clock_unsaved_discard").performClick()
         compose.onNodeWithTag("settings_glance").assertIsDisplayed()
+        compose.onNodeWithTag("clock_style_preview").assertDoesNotExist()
     }
 }

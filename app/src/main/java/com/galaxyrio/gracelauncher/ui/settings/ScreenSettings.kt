@@ -69,18 +69,19 @@ internal fun TabletsFoldablesSettings(uiState: LauncherUiState, actions: Launche
             item { SettingsHeading(stringResource(R.string.home_layout_heading)) }
             item {
                 SettingsToggleItem(stringResource(R.string.settings_dual_column_home), null, list.dualColumnHome,
-                    0, if (list.dualColumnHome) 1 else 2, "dual_column_home") { enabled ->
+                    0, if (list.dualColumnHome) 1 else 2, "dual_column_home",
+                    leading = { SettingsIcon(R.drawable.ms_splitscreen_landscape) }) { enabled ->
                     actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(dualColumnHome = enabled)) }
                 }
             }
             if (!list.dualColumnHome) animatedSettingsItem("right_screen") {
                 SettingsActionItem(stringResource(R.string.settings_right_screen), stringResource(selected.title),
-                    1, 2, "right_screen") { showChoices = true }
+                    1, 2, "right_screen", leading = { SettingsIcon(R.drawable.ms_horizontal_align_right) }) { showChoices = true }
             }
             item { SettingsHeading(stringResource(R.string.desktop_screen_rotation)) }
             item {
                 SettingsActionItem(stringResource(R.string.desktop_page_behavior), stringResource(R.string.desktop_page_behavior_summary),
-                    0, 1, "lab_open_screens") { navigate(SettingsPage.Screens) }
+                    0, 1, "lab_open_screens", leading = { SettingsIcon(R.drawable.ms_history_2) }) { navigate(SettingsPage.Screens) }
             }
             relatedSettings(navigate,
                 SettingsPage.HomeScreen to R.string.settings_home_screen,

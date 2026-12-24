@@ -408,6 +408,8 @@
     <string name="icon_designer_square_aspect_ratio">Rapport largeur/hauteur</string>
     <string name="icon_designer_cookie_sides">Cookie · %1$d côtés</string>
     <string name="icon_designer_color">Couleur</string>
+    <string name="settings_tab_colors">Couleurs</string>
+    <string name="settings_media_playback">Lecture</string>
     <string name="icon_designer_invert_background">Inverser la détection de l\'arrière-plan de l\'icône</string>
     <string name="icon_designer_invert_background_summary">Pour les images simples uniquement : utiliser les zones claires comme symbole plutôt que les zones sombres</string>
     <string name="icon_designer_tray_color">Couleur du fond</string>
@@ -516,7 +518,7 @@
     <string name="licenses_full_text">Texte intégral</string>
     <string name="licenses_named_full_text">%1$s · Texte intégral</string>
     <string name="licenses_link_unavailable">Aucune application ne permet d\'ouvrir ce lien.</string>
-    <string name="clock_style_apply">Appliquer</string>
+    <string name="settings_reset_to_saved">Rétablir les derniers paramètres enregistrés</string>
     <string name="clock_layout">Disposition de l\'horloge</string>
     <string name="clock_single_line">Une ligne</string>
     <string name="clock_two_lines">Deux lignes</string>
@@ -723,7 +725,7 @@
     <string name="widget_bind_error">Impossible de relier ce widget. Réssayez.</string>
     <string name="widget_configuration_launch_error">Impossible d\'ouvrir les paramètres du widget. Merci de réessayer.</string>
     <string name="media_keep_while_playing">Garder ouvert en jouant</string>
-    <string name="lab_swipe_dismiss">Glisser pour faire disparaître</string>
+    <string name="lab_swipe_dismiss">Résistance et distance du balayage pour fermer</string>
     <string name="lab_dismiss_resistance">Résistance du glissement</string>
     <string name="homepage_widgets">Widgets</string>
     <string name="homepage_app_group">Groupe d\'applications</string>
@@ -997,7 +999,6 @@
     <string name="settings_profiles">Espace privé et profil professionnel</string>
     <string name="clock_weather_preview_location">Ville</string>
     <string name="clock_weather_field_wind">Vent</string>
-    <string name="clock_unsaved_message">Les modifications d\'horloge et de calendrier n\'ont pas été enregistrées.</string>
     <string name="clock_layout_section">Disposition</string>
     <string name="clock_show_field_label">Montrer l\'étiquette %1$s</string>
     <string name="clock_equal_width_characters">Caractères de largeur identique</string>
@@ -1029,7 +1030,6 @@
     <string name="settings_wallpaper_effects_home_summary">Garder les effets d\'atténuation et de flou visibles sur l\'écran d\'accueil</string>
     <string name="settings_allow_screen_rotation">Autoriser la rotation de l\'écran</string>
     <string name="settings_agenda_panel_description">Titre, widgets, calendrier du jour et météo horaire</string>
-    <string name="settings_media_appearance_summary">Disposition, pochette d\'album, boutons de lecture et couleurs</string>
     <string name="settings_search_scope_summary">Suggestions, contacts, correspondances approximatives, applications masquées et calculatrice</string>
     <string name="settings_media_appearance">Apparence du lecteur</string>
     <string name="settings_language">Langue</string>

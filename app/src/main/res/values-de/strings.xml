@@ -280,6 +280,8 @@
     <string name="icon_designer_shape_cookie">Keks mit n Seiten</string>
     <string name="icon_designer_cookie_sides">Keks · %1$d Seiten</string>
     <string name="icon_designer_color">Farbe</string>
+    <string name="settings_tab_colors">Farben</string>
+    <string name="settings_media_playback">Wiedergabe</string>
     <string name="icon_designer_tray_color">Farbe der Hintergrundfläche</string>
     <string name="icon_designer_symbol_color">Symbolfarbe</string>
     <string name="icon_designer_original_color">Originalfarbe</string>
@@ -382,7 +384,7 @@
     <string name="licenses_named_full_text">%1$s · Vollständiger Text</string>
     <string name="licenses_link_unavailable">Es ist keine App verfügbar, um diesen Link zu öffnen.</string>
     <!--  Clock style  -->
-<string name="clock_style_apply">Anwenden</string>
+    <string name="settings_reset_to_saved">Auf die zuletzt gespeicherten Einstellungen zurücksetzen</string>
     <string name="clock_layout">Uhrenlayout</string>
     <string name="clock_single_line">Einzeilig</string>
     <string name="clock_two_lines">Zweizeilig</string>
@@ -839,7 +841,6 @@
     <string name="media_progress_style_wavy">Wellig</string>
     <string name="media_progress_style_circular">Kreisförmig</string>
     <string name="media_progress">Fortschrittsbalken</string>
-    <string name="media_unsaved_message">Die Media-Player-Änderungen wurden nicht gespeichert.</string>
     <string name="restart_launcher">Launcher neustarten</string>
     <string name="remove_shortcut">Verknüpfung entfernen</string>
     <string name="remove_shortcut_failed">Konnte Verknüpfung nicht entfernen. Sicherstellen, dass Grace als Standard-Launcher gesetzt und das Profil entsperrt ist. Danach erneut versuchen.</string>

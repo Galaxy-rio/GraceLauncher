@@ -20,12 +20,13 @@ internal fun HomeScreenSettings(uiState: LauncherUiState, actions: LauncherActio
             }
             item {
                 SettingsActionItem(stringResource(R.string.edit_homepage), stringResource(R.string.desktop_edit_home_summary),
-                    0, 1, "home_screen_edit") { navigate(SettingsPage.Homepage) }
+                    0, 1, "home_screen_edit", leading = { SettingsIcon(R.drawable.ms_edit) }) { navigate(SettingsPage.Homepage) }
             }
             item { SettingsHeading(stringResource(R.string.list_app_name_heading)) }
             item {
                 SettingsToggleItem(stringResource(R.string.desktop_show_home_names), null,
-                    appearance.showNames(favorites = true), 0, 2, "home_show_names") { show ->
+                    appearance.showNames(favorites = true), 0, 2, "home_show_names",
+                    leading = { SettingsIcon(R.drawable.ms_label) }) { show ->
                     actions.updateSettings { current ->
                         val list = current.listAppearance
                         val showInList = list.showNames(favorites = false)
@@ -41,26 +42,30 @@ internal fun HomeScreenSettings(uiState: LauncherUiState, actions: LauncherActio
             }
             item {
                 SettingsToggleItem(stringResource(R.string.list_names_in_folders), stringResource(R.string.desktop_folder_names_summary),
-                    appearance.applyNameVisibilityToFolders, 1, 2, "home_names_in_folders") { enabled ->
+                    appearance.applyNameVisibilityToFolders, 1, 2, "home_names_in_folders",
+                    leading = { SettingsIcon(R.drawable.ms_folder) }) { enabled ->
                     actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(applyNameVisibilityToFolders = enabled)) }
                 }
             }
             item { SettingsHeading(stringResource(R.string.desktop_page_behavior)) }
             item {
                 SettingsToggleItem(stringResource(R.string.home_disable_scrolling), stringResource(R.string.home_disable_scrolling_summary),
-                    home.disableScrolling, 0, 3, "home_disable_scrolling") { disabled ->
+                    home.disableScrolling, 0, 3, "home_disable_scrolling",
+                    leading = { SettingsIcon(R.drawable.ms_unfold_more) }) { disabled ->
                     actions.updateSettings { it.copy(homeLayout = it.homeLayout.copy(disableScrolling = disabled)) }
                 }
             }
             item {
                 SettingsToggleItem(stringResource(R.string.home_disable_stretch), null,
-                    home.disableStretch, 1, 3, "home_disable_stretch") { disabled ->
+                    home.disableStretch, 1, 3, "home_disable_stretch",
+                    leading = { SettingsIcon(R.drawable.ms_linear_scale) }) { disabled ->
                     actions.updateSettings { it.copy(homeLayout = it.homeLayout.copy(disableStretch = disabled)) }
                 }
             }
             item {
                 SettingsToggleItem(stringResource(R.string.settings_hide_status_bar), stringResource(R.string.settings_hide_status_bar_summary),
-                    uiState.settings.hideStatusBar, 2, 3, "settings_hide_status_bar") { hidden ->
+                    uiState.settings.hideStatusBar, 2, 3, "settings_hide_status_bar",
+                    leading = { SettingsIcon(R.drawable.ms_visibility_off) }) { hidden ->
                     actions.updateSettings { it.copy(hideStatusBar = hidden) }
                 }
             }

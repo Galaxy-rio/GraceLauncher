@@ -29,10 +29,12 @@ class SearchScopeSettingsTest {
             }
         }
         setting("settings_category_search").performClick()
+        setting("settings_search_appearance").performClick()
+        compose.onNodeWithTag("search_appearance").assertIsDisplayed()
+        compose.onNodeWithTag("settings_back").performClick()
         setting("search_files").assertIsNotEnabled()
         setting("search_internet").assertIsEnabled()
         setting("search_shortcuts").assertIsEnabled()
-        setting("settings_search_appearance").assertIsDisplayed()
         setting("related_hiddenapps").assertIsDisplayed()
         setting("search_scope").performClick()
         compose.onNodeWithTag("settings_search_scope").assertIsDisplayed()

@@ -51,9 +51,10 @@ class ClockSettingsTest {
         compose.onNodeWithTag("settings_clock_page").assertIsDisplayed()
     }
 
-    @Test fun hidingGlancePreservesItsSourcesAndRestoresTheHomePreview() {
+    @Test fun hidingGlancePreservesItsSourcesAndTheOverviewStaysPreviewFree() {
         showGlance()
-        compose.onNodeWithTag("glance_preview").assertIsDisplayed()
+        compose.onNodeWithTag("glance_preview").assertDoesNotExist()
+        compose.onNodeWithTag("clock_style_preview").assertDoesNotExist()
         compose.onNodeWithTag("glance_enabled").assertIsOn().performClick().assertIsOff()
         compose.onNodeWithTag("glance_preview").assertDoesNotExist()
         compose.runOnIdle {
@@ -62,17 +63,23 @@ class ClockSettingsTest {
             assertTrue(state.settings.calendarAgenda)
         }
         compose.onNodeWithTag("glance_enabled").performClick().assertIsOn()
-        compose.onNodeWithTag("glance_preview").assertIsDisplayed()
+        compose.onNodeWithTag("glance_preview").assertDoesNotExist()
+        compose.onNodeWithTag("clock_style_preview").assertDoesNotExist()
         compose.runOnIdle { assertTrue(state.settings.homeLayout.clockCalendarEnabled); assertEquals(2, writes) }
     }
 
-    @Test fun clockToggleUpdatesThePreviewWithoutHidingTheCalendar() {
+    @Test fun clockToggleUpdatesTheOverviewWithoutHidingTheCalendar() {
         showSettings()
         compose.onNodeWithTag("clock_enabled").performClick().assertIsOff()
         compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("glance_preview").assertIsDisplayed()
-        compose.onNodeWithTag("glance_preview_text", useUnmergedTree = true).assertDoesNotExist()
-        compose.onNodeWithTag("glance_preview_date", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("settings_clock"))
+        compose.onNodeWithTag("settings_clock").assertTextContains(context.getString(R.string.glance_off))
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("glance_enabled"))
+        compose.onNodeWithTag("glance_enabled").assertIsOn()
+        compose.runOnIdle {
+            assertFalse(state.settings.clockEnabled)
+            assertTrue(state.settings.calendarAgenda)
+        }
     }
 
     @Test fun defaultsToSystemAndSavesAChoiceWithoutOpeningAnApp() {

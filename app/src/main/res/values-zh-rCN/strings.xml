@@ -177,7 +177,6 @@
     <string name="media_progress_style_wavy">波浪形</string>
     <string name="media_progress_style_circular">环形</string>
     <string name="media_progress">进度条</string>
-    <string name="media_unsaved_message">媒体播放器的更改尚未保存。</string>
     <string name="settings_none">无</string>
     <string name="settings_grace_button">Grace 按钮</string>
     <string name="settings_grace_button_summary">悬浮操作按钮</string>
@@ -674,6 +673,8 @@
     <string name="icon_designer_square_aspect_ratio">长宽比</string>
     <string name="icon_designer_cookie_sides">花边形 · %1$d 边</string>
     <string name="icon_designer_color">颜色</string>
+    <string name="settings_tab_colors">颜色</string>
+    <string name="settings_media_playback">播放与控制</string>
     <string name="icon_designer_invert_background">反转图标背景识别</string>
     <string name="icon_designer_invert_background_summary">仅适用于单层图片。开启后，将浅色区域识别为符号，深色区域识别为背景。</string>
     <string name="icon_designer_tray_color">托盘颜色</string>
@@ -811,7 +812,7 @@
     <string name="licenses_named_full_text">%1$s · 完整文本</string>
     <string name="licenses_link_unavailable">没有可打开此链接的应用。</string>
     <!-- Clock style -->
-    <string name="clock_style_apply">应用</string>
+    <string name="settings_reset_to_saved">恢复到上次保存的设置</string>
     <string name="clock_layout">时钟布局</string>
     <string name="clock_single_line">水平排列</string>
     <string name="clock_two_lines">竖直排列</string>
@@ -1044,7 +1045,7 @@
     <string name="widget_configuration_launch_error">无法打开此小组件的设置页面，请重试。</string>
     <string name="media_keep_while_playing">播放时禁止滑动关闭</string>
     <string name="media_keep_while_playing_summary">播放期间，滑动播放器后松手会自动回弹</string>
-    <string name="lab_swipe_dismiss">滑动清除</string>
+    <string name="lab_swipe_dismiss">滑动清除的阻力与距离</string>
     <string name="lab_dismiss_resistance">滑动阻力</string>
     <string name="lab_dismiss_resistance_summary" formatted="false">通知和媒体播放器共用。数值越大，滑动阻力越强。设为 0% 时完全跟手。</string>
     <string name="lab_dismiss_threshold">解除阻力所需距离</string>
@@ -1242,7 +1243,6 @@
     <string name="clock_alignment_divider">对齐分隔线</string>
     <string name="clock_move_left">向左移动</string>
     <string name="clock_move_right">向右移动</string>
-    <string name="clock_unsaved_message">时钟与日历的更改尚未保存。</string>
     <string name="clock_rotate_above_primary">旋转主区域上方的内容</string>
     <string name="clock_rotate_primary">旋转主区域</string>
     <string name="clock_rotate_all">旋转所有区域</string>
@@ -1264,7 +1264,6 @@
     <string name="agenda_today_heading">今天</string>
     <string name="agenda_choose_create_action">选择要添加的内容</string>
     <string name="agenda_new_task">新建任务</string>
-    <string name="agenda_unsaved_message">日程页面的更改尚未保存。</string>
     <string name="widget_stacks_title">小组件堆</string>
     <string name="widget_stack_create">添加小组件堆</string>
     <string name="widget_stacks_empty">创建小组件堆，将多个小组件放在同一区域。</string>
@@ -1364,16 +1363,10 @@
     <string name="settings_agenda_panel">日程面板</string>
     <string name="glance_show_on_home">在主页显示速览</string>
     <string name="glance_appearance">速览外观</string>
-    <string name="glance_presets">预设与布局</string>
-    <string name="glance_regions">区域与内容</string>
-    <string name="glance_colors">字体与颜色</string>
     <string name="glance_sources">数据与操作</string>
     <string name="glance_off">已关闭</string>
     <string name="glance_connected">已连接</string>
     <string name="glance_weather_connection">检查天气连接</string>
-    <string name="glance_unsaved_message">速览的更改尚未保存。</string>
-    <string name="glance_layout_summary">区域顺序、间距和旋转</string>
-    <string name="glance_fonts_by_region">按区域设置字体</string>
     <string name="glance_empty_region">未选择内容</string>
     <string name="glance_enable_weather_first">请先在下方的相关设置中开启天气</string>
     <string name="glance_enable_tasks_first">请先在下方的相关设置中启用 Tasks.org</string>
@@ -1393,15 +1386,12 @@
     <string name="settings_manage_fonts">管理字体</string>
     <string name="settings_font_colors_summary">默认字体颜色、主题字体颜色和壁纸上的文字颜色</string>
     <string name="settings_media_appearance">播放器外观</string>
-    <string name="settings_media_appearance_summary">布局、专辑封面、播放控件和颜色</string>
     <string name="settings_search_appearance">搜索外观</string>
     <string name="settings_search_scope">搜索范围与匹配</string>
     <string name="settings_search_scope_summary">搜索建议、联系人、模糊匹配、隐藏应用和计算器</string>
     <string name="settings_popup_appearance">弹窗与通知外观</string>
-    <string name="settings_popup_appearance_summary">通知指示器、通知预览、字体和颜色</string>
-    <string name="settings_popup_swipe">滑动打开弹窗</string>
-    <string name="settings_popup_swipe_summary">调整滑动距离和允许的偏角</string>
-    <string name="settings_dismiss_summary">通知和媒体播放器共用的滑动阻力与距离</string>
+    <string name="settings_popup_swipe_summary">适用于应用和文件夹</string>
+    <string name="settings_dismiss_summary">通知和播放器共用</string>
     <string name="settings_grace_button_appearance">按钮外观</string>
     <string name="settings_home_gestures_enable">启用主页手势</string>
     <string name="settings_gesture_recognition">手势识别</string>

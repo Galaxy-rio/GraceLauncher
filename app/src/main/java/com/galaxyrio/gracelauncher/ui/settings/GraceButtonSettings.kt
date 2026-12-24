@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -33,6 +34,20 @@ import com.galaxyrio.gracelauncher.ui.components.GraceSystemAccessDialog
 import com.galaxyrio.gracelauncher.ui.components.labelRes
 
 @Composable
+private fun GestureIcon(gesture: GraceButtonGesture) {
+    when (gesture) {
+        GraceButtonGesture.Tap -> SettingsIcon(R.drawable.ms_touch_app)
+        GraceButtonGesture.LongPress -> SettingsIcon(R.drawable.ms_schedule)
+        GraceButtonGesture.DoubleTap -> SettingsIcon(R.drawable.ms_gesture)
+        GraceButtonGesture.AlphabetDoubleTap -> SettingsIcon(R.drawable.ms_text_fields)
+        GraceButtonGesture.SwipeUp -> SettingsIcon(R.drawable.ms_expand_more, Modifier.rotate(180f))
+        GraceButtonGesture.SwipeDown -> SettingsIcon(R.drawable.ms_expand_more)
+        GraceButtonGesture.SwipeLeft -> SettingsIcon(R.drawable.ms_expand_more, Modifier.rotate(90f))
+        GraceButtonGesture.SwipeRight -> SettingsIcon(R.drawable.ms_expand_more, Modifier.rotate(-90f))
+    }
+}
+
+@Composable
 internal fun GraceButtonSettingsScreen(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
     home: Boolean, navigate: (SettingsPage) -> Unit, onChooseGesture: (GraceButtonGesture) -> Unit) {
     val settings = uiState.settings.gestureSettings(home)
@@ -50,11 +65,15 @@ internal fun GraceButtonSettingsScreen(uiState: LauncherUiState, actions: Launch
             if (!home) {
                 item {
                     SettingsActionItem(stringResource(R.string.settings_grace_button_appearance), null,
-                        0, 2, "settings_grace_button_appearance") { navigate(SettingsPage.GraceButtonAppearance) }
+                        0, 2, "settings_grace_button_appearance", leading = { SettingsIcon(R.drawable.ms_design_services) }) {
+                        navigate(SettingsPage.GraceButtonAppearance)
+                    }
                 }
                 item {
                     SettingsActionItem(stringResource(R.string.grace_button_position_size), null,
-                        1, 2, "settings_grace_button_position") { navigate(SettingsPage.GraceButtonPosition) }
+                        1, 2, "settings_grace_button_position", leading = { SettingsIcon(R.drawable.ms_crop) }) {
+                        navigate(SettingsPage.GraceButtonPosition)
+                    }
                 }
                 item { SettingsHeading(stringResource(R.string.popup_gestures_heading)) }
             }
@@ -64,6 +83,7 @@ internal fun GraceButtonSettingsScreen(uiState: LauncherUiState, actions: Launch
                     val title = stringResource(if (home && gesture == GraceButtonGesture.DoubleTap) R.string.home_gesture_double_tap else gesture.labelRes)
                     SettingsActionItem(title, if (target.active) target.summary(uiState) else stringResource(R.string.grace_button_disabled),
                         index, gestures.size, "grace_gesture:${gesture.name}",
+                        leading = { GestureIcon(gesture) },
                         trailing = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 VerticalDivider(Modifier.height(32.dp))
@@ -80,18 +100,18 @@ internal fun GraceButtonSettingsScreen(uiState: LauncherUiState, actions: Launch
                 item { Spacer(Modifier.height(16.dp)) }
                 item {
                     SettingsToggleItem(stringResource(R.string.settings_allow_haptics), stringResource(R.string.settings_allow_haptics_summary),
-                        uiState.settings.allowHapticFeedback, 0, 1, "allow_haptics") { value ->
+                        uiState.settings.allowHapticFeedback, 0, 1, "allow_haptics", leading = { SettingsIcon(R.drawable.ms_vibration) }) { value ->
                         actions.updateSettings { it.copy(allowHapticFeedback = value) }
                     }
                 }
                 item { SettingsHeading(stringResource(R.string.settings_advanced)) }
                 item {
                     SettingsActionItem(stringResource(R.string.settings_gesture_recognition), stringResource(R.string.settings_gesture_recognition_summary),
-                        0, 2, "lab_open_gesture") { navigate(SettingsPage.LabGesture) }
+                        0, 2, "lab_open_gesture", leading = { SettingsIcon(R.drawable.ms_speed) }) { navigate(SettingsPage.LabGesture) }
                 }
                 item {
                     SettingsActionItem(stringResource(R.string.lab_swipe_dismiss), stringResource(R.string.settings_dismiss_summary),
-                        1, 2, "lab_open_dismiss") { navigate(SettingsPage.LabDismiss) }
+                        1, 2, "lab_open_dismiss", leading = { SettingsIcon(R.drawable.ms_linear_scale) }) { navigate(SettingsPage.LabDismiss) }
                 }
                 relatedSettings(navigate, SettingsPage.ShortcutsFolders to R.string.popups_title,
                     SettingsPage.GraceButton to R.string.settings_grace_button)
@@ -99,7 +119,7 @@ internal fun GraceButtonSettingsScreen(uiState: LauncherUiState, actions: Launch
                 item { SettingsHeading(stringResource(R.string.settings_advanced)) }
                 item {
                     SettingsActionItem(stringResource(R.string.settings_grace_animation), null,
-                        0, 1, "lab_open_grace_button") { navigate(SettingsPage.LabGraceButton) }
+                        0, 1, "lab_open_grace_button", leading = { SettingsIcon(R.drawable.ms_speed) }) { navigate(SettingsPage.LabGraceButton) }
                 }
                 relatedSettings(navigate, SettingsPage.Gestures to R.string.settings_gestures_haptics)
             }

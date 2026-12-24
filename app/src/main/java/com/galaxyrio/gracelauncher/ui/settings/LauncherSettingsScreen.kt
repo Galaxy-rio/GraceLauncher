@@ -7,14 +7,15 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,17 +33,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +69,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import androidx.navigationevent.compose.LocalNavigationEventDispatcherOwner
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.PopupGestureScope
@@ -83,6 +92,22 @@ import kotlinx.coroutines.withContext
 
 // These editors link out to other pages while retaining unsaved changes in their back stack entry.
 private val linkedDraftPages = setOf(SettingsPage.AgendaAppearance, SettingsPage.HiddenApps)
+
+private val editorRoutes = buildSet {
+    ClockEditorPage.entries.mapTo(this) { it.page.name }
+    MediaAppearancePage.entries.mapTo(this) { it.page.name }
+    add(SettingsPage.GraceButtonAppearance.name)
+    add(SettingsPage.AgendaAppearance.name)
+}
+
+private val wallpaperEditorRoutes = buildSet {
+    addAll(listOf(SettingsPage.IconDesigner, SettingsPage.ListAppearance, SettingsPage.AppStackAppearance,
+        SettingsPage.Alphabet, SettingsPage.GraceButtonAppearance, SettingsPage.GraceButtonPosition,
+        SettingsPage.FontShadow).map { it.name })
+    ClockEditorPage.entries.mapTo(this) { it.page.name }
+    MediaAppearancePage.entries.mapTo(this) { it.page.name }
+    NotificationAppearanceTab.entries.mapTo(this) { it.page.name }
+}
 
 private fun NavController.openSettingsPage(from: SettingsPage, target: SettingsPage) {
     if (from !in linkedDraftPages) {
@@ -129,6 +154,12 @@ fun LauncherSettingsScreen(
         }
     }
     val currentEntry by navController.currentBackStackEntryAsState()
+    val visibleEntries by navController.visibleEntries.collectAsState()
+    val systemBack = checkNotNull(LocalNavigationEventDispatcherOwner.current)
+    val editorInput = remember { SettingsEditorBackInput() }
+    val editorExit = remember { SettingsEditorExit() }
+    val editorBackdrop = remember { mutableFloatStateOf(0f) }
+    val saveEditor = editorExit.save
     LaunchedEffect(currentEntry?.id) {
         // NavHost's predictive back can pop the editor without invoking its app-bar callback.
         if (currentEntry?.destination?.route == SettingsPage.PrivateSpace.name) closePrivateSpace()
@@ -152,11 +183,20 @@ fun LauncherSettingsScreen(
         }
     }
 
-    // Embedded settings reveal the retained desktop. The standalone SettingsActivity
-    // leaves its root callback disabled, preserving Android's cross-task animation.
-    PredictiveBackHandler(enabled = handleRootBack && !canPop && !closing) { events ->
+    // Only editors with a pending exit operation need to delay the pop. Keep
+    // nested pickers and child NavHosts on the original system dispatcher.
+    PredictiveBackHandler(enabled = canPop && saveEditor != null && !closing) { events ->
+        editorInput.handle(events, checkNotNull(saveEditor))
+    }
+    // Embedded settings reveal the retained desktop. The standalone settings
+    // root leaves Android's cross-task animation in charge.
+    PredictiveBackHandler(enabled = (handleRootBack || saveEditor != null) && !canPop && !closing) { events ->
         try {
             events.collect { rootExit.snapTo(it.progress) }
+            if (saveEditor?.invoke() == false) {
+                rootExit.animateTo(0f, tween(180))
+                return@PredictiveBackHandler
+            }
             closing = true
             rootExit.animateTo(1f, tween(180))
             latestOnBack()
@@ -174,19 +214,25 @@ fun LauncherSettingsScreen(
     DisposableEffect(Unit) { onDispose { reportSystemBarBackground(SettingsSystemBarBackground.Surface) } }
     MaterialTheme(typography = (if (uiState.settings.applyFontToSettings) LocalLauncherTypography.current else SystemLauncherTypography)
         .withFontShadow(androidx.compose.ui.graphics.Shadow.None)) {
-     CompositionLocalProvider(LocalFontShadowEnabled provides false, LocalSettingsStorageState provides storage) {
+     CompositionLocalProvider(LocalFontShadowEnabled provides false, LocalSettingsStorageState provides storage,
+         LocalNavigationEventDispatcherOwner provides if (canPop && saveEditor != null) editorInput else systemBack) {
+      val surface = MaterialTheme.colorScheme.surfaceContainer
       NavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier.fillMaxSize().testTag("settings_navigation").graphicsLayer {
             alpha = 1f - rootExit.value
             translationX = distance * direction * rootExit.value
-        }.background(if (currentEntry?.destination?.route in listOf(SettingsPage.Glance.name, SettingsPage.GlancePresets.name, SettingsPage.GlanceColors.name,
-            SettingsPage.ClockStyle.name, SettingsPage.IconDesigner.name,
-            SettingsPage.ListAppearance.name, SettingsPage.AppStackAppearance.name, SettingsPage.NotificationAppearance.name, SettingsPage.Alphabet.name, SettingsPage.GraceButtonAppearance.name, SettingsPage.GraceButtonPosition.name,
-            SettingsPage.MediaPlayerAppearance.name, SettingsPage.FontShadow.name))
-            Color.Transparent else MaterialTheme.colorScheme.surfaceContainer),
-        enterTransition = { settingsEnter(distance) },
+        }.drawBehind {
+            // A fading destination is rendered in its own layer. Clear the
+            // retained desktop under both pages until the transition ends.
+            if (visibleEntries.any { it.destination.route in wallpaperEditorRoutes }) {
+                drawRect(Color.Transparent, blendMode = BlendMode.Clear)
+                drawRect(surface, alpha = editorBackdrop.floatValue)
+            } else drawRect(surface)
+        },
+        // These editors start their entrance after their initial layout, below.
+        enterTransition = { if (targetState.destination.route in editorRoutes) EnterTransition.None else settingsEnter(distance) },
         exitTransition = { settingsExit(distance) },
         popEnterTransition = { settingsEnter(distance, back = true) },
         popExitTransition = { settingsExit(distance, back = true) },
@@ -222,7 +268,16 @@ fun LauncherSettingsScreen(
                         else closeRoot()
                     }
                 }
-                CompositionLocalProvider(LocalSettingsSystemBarBackground provides { systemBarBackground = it },
+                // A push keeps the previous destination visible under the new
+                // entry. Returning from a child must use NavHost's pop instead.
+                val opening = remember(entry) {
+                    activeEntry && navController.previousBackStackEntry in visibleEntries
+                }
+                SettingsDestination(page, opening, distance * direction, editorBackdrop) {
+                CompositionLocalProvider(
+                    LocalNavigationEventDispatcherOwner provides systemBack,
+                    LocalSettingsEditorExit provides if (activeEntry) editorExit else remember(entry) { SettingsEditorExit() },
+                    LocalSettingsSystemBarBackground provides { systemBarBackground = it },
                     LocalOpenFontColors provides { navigate(SettingsPage.FontColors) },
                     LocalOpenDigitalWellbeing provides { navigate(SettingsPage.DigitalWellbeing) }) {
                 // Never initialize an editable draft before Room's first snapshot.
@@ -333,13 +388,12 @@ fun LauncherSettingsScreen(
                     SettingsPage.GraceButtonPosition -> GraceButtonPositionSettings(uiState, actions, back)
                     SettingsPage.AgendaAppearance -> AgendaAppearanceSettings(uiState, actions, back, navigate)
                     SettingsPage.SearchAppearance -> SettingsPlaceholder(stringResource(R.string.settings_search_appearance), "search_appearance", back)
-                    SettingsPage.MediaPlayerAppearance -> MediaPlayerAppearanceSettings(uiState, actions, back)
+                    SettingsPage.MediaPlayerPresets, SettingsPage.MediaPlayerAppearance, SettingsPage.MediaPlayerColors -> {
+                        val mode = MediaAppearancePage.entries.single { it.page == page }
+                        MediaPlayerAppearanceSettings(uiState, actions, back, initialPage = mode)
+                    }
                     SettingsPage.ClockStyle, SettingsPage.GlancePresets, SettingsPage.GlanceColors -> {
-                        val mode = when (page) {
-                            SettingsPage.GlancePresets -> ClockEditorPage.Presets
-                            SettingsPage.GlanceColors -> ClockEditorPage.Color
-                            else -> ClockEditorPage.Style
-                        }
+                        val mode = ClockEditorPage.entries.single { it.page == page }
                         ClockStyleSettings(uiState, actions, back, initialPage = mode) { navigate(SettingsPage.Fonts) }
                     }
                     SettingsPage.Fonts -> FontSettings(uiState, actions, back,
@@ -353,8 +407,11 @@ fun LauncherSettingsScreen(
                         "wallpaper_designer", back)
                     SettingsPage.ListAppearance -> ListAppearanceSettings(uiState, actions, back) { navigate(SettingsPage.Fonts) }
                     SettingsPage.AppStackAppearance -> AppStackAppearanceSettings(uiState, actions, back)
-                    SettingsPage.NotificationAppearance -> NotificationAppearanceSettings(uiState, actions, back,
-                        onAppList = { navigate(SettingsPage.ListAppearance) }, onManageFonts = { navigate(SettingsPage.Fonts) })
+                    SettingsPage.NotificationAppearance, SettingsPage.NotificationFonts, SettingsPage.NotificationColors -> {
+                        val tab = NotificationAppearanceTab.entries.single { it.page == page }
+                        NotificationAppearanceSettings(uiState, actions, back, onAppList = { navigate(SettingsPage.ListAppearance) },
+                            onManageFonts = { navigate(SettingsPage.Fonts) }, initialTab = tab)
+                    }
                     SettingsPage.Alphabet -> AlphabetSettings(uiState, actions, back) { navigate(SettingsPage.Fonts) }
                     SettingsPage.IconPacks -> IconPackSettings(uiState, actions, back) { navigate(SettingsPage.IconDesigner) }
                     SettingsPage.IconDesigner -> {
@@ -432,10 +489,57 @@ fun LauncherSettingsScreen(
                     SettingsPage.AppLicense -> AppLicenseSettings(back)
                 }
                 }
+                }
             }
         }
       }
      }
+    }
+}
+
+@Composable
+private fun SettingsDestination(
+    page: SettingsPage,
+    opening: Boolean,
+    distance: Int,
+    backdrop: MutableFloatState,
+    content: @Composable () -> Unit,
+) {
+    if (page.name !in editorRoutes) {
+        content()
+        return
+    }
+    // Keep the same composition path when returning from a nested screen so
+    // rememberSaveable can restore the editor's draft and scroll position.
+    var progress by remember { mutableFloatStateOf(if (opening) 0f else 1f) }
+    if (opening) LaunchedEffect(Unit) {
+        val duration = 300_000_000f * (coroutineContext[MotionDurationScale]?.scaleFactor ?: 1f)
+        if (duration == 0f) {
+            progress = 1f
+            return@LaunchedEffect
+        }
+        backdrop.floatValue = 1f
+        try {
+            // Start after layout. Measuring a cold preview can block several
+            // frames, so don't let one late frame consume the whole entrance.
+            var previous = withFrameNanos { it }
+            while (progress < 1f) {
+                val frame = withFrameNanos { it }
+                val elapsed = (frame - previous).coerceIn(0L, 50_000_000L)
+                previous = frame
+                progress = (progress + elapsed / duration).coerceAtMost(1f)
+                backdrop.floatValue = 1f - progress
+            }
+        } finally {
+            backdrop.floatValue = 0f
+        }
+    }
+    val ready by remember { derivedStateOf { progress >= 1f } }
+    Box(Modifier.fillMaxSize().graphicsLayer {
+        translationX = distance * (1f - FastOutSlowInEasing.transform(progress))
+        alpha = progress
+    }) {
+        CompositionLocalProvider(LocalEditorContentReady provides ready, content = content)
     }
 }
 

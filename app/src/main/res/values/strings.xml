@@ -137,7 +137,6 @@
     <string name="media_progress_style_wavy">Wavy</string>
     <string name="media_progress_style_circular">Circular</string>
     <string name="media_progress">Progress bar</string>
-    <string name="media_unsaved_message">Your media player changes haven’t been saved.</string>
     <string name="settings_none">None</string>
     <string name="settings_grace_button">Grace button</string>
     <string name="settings_grace_button_summary">Floating action button</string>
@@ -677,6 +676,8 @@
     <string name="icon_designer_square_aspect_ratio">Aspect ratio</string>
     <string name="icon_designer_cookie_sides">Cookie · %1$d sides</string>
     <string name="icon_designer_color">Color</string>
+    <string name="settings_tab_colors">Colors</string>
+    <string name="settings_media_playback">Playback</string>
     <string name="icon_designer_invert_background">Invert icon background detection</string>
     <string name="icon_designer_invert_background_summary">For flat images only: use light areas as the symbol instead of dark areas</string>
     <string name="icon_designer_tray_color">Tray color</string>
@@ -806,7 +807,7 @@
     <string name="licenses_link_unavailable">No app is available to open this link.</string>
 
     <!-- Clock style -->
-    <string name="clock_style_apply">Apply</string>
+    <string name="settings_reset_to_saved">Reset to last saved settings</string>
     <string name="clock_layout">Clock layout</string>
     <string name="clock_single_line">Horizontal</string>
     <string name="clock_two_lines">Vertical</string>
@@ -1051,7 +1052,7 @@
     <string name="widget_configuration_launch_error">Couldn’t open this widget’s settings. Please try again.</string>
     <string name="media_keep_while_playing">Keep while playing</string>
     <string name="media_keep_while_playing_summary">Swipes spring back instead of dismissing the player during playback</string>
-    <string name="lab_swipe_dismiss">Swipe to dismiss</string>
+    <string name="lab_swipe_dismiss">Swipe-to-dismiss resistance and distance</string>
     <string name="lab_dismiss_resistance">Swipe resistance</string>
     <string name="lab_dismiss_resistance_summary" formatted="false">Shared by notifications and the media player. Higher values create more resistance; 0% follows your finger.</string>
     <string name="lab_dismiss_threshold">Breakthrough threshold</string>
@@ -1108,7 +1109,7 @@
     <string name="wallpaper_color_access_summary">Allow Grace to use wallpaper colors provided by Android to choose readable text? If you decline, Auto treats the wallpaper as dark.</string>
     <string name="wallpaper_color_access_allow">Allow</string>
     <string name="wallpaper_color_access_decline">Not now</string>
-    <string name="clock_tab_presets">Presets</string>
+    <string name="clock_tab_presets">Preset</string>
     <string name="clock_preset_agenda_title">Agenda</string>
     <string name="clock_tab_style">Style</string>
     <string name="clock_show_leading_zero">Show leading zero</string>
@@ -1281,7 +1282,6 @@
     <string name="clock_alignment_divider">Alignment divider</string>
     <string name="clock_move_left">Move left</string>
     <string name="clock_move_right">Move right</string>
-    <string name="clock_unsaved_message">Your clock and calendar changes haven’t been saved.</string>
     <string name="clock_rotate_above_primary">Rotate regions above primary</string>
     <string name="clock_rotate_primary">Rotate primary region</string>
     <string name="clock_rotate_all">Rotate all regions</string>
@@ -1303,7 +1303,6 @@
     <string name="agenda_today_heading">Today</string>
     <string name="agenda_choose_create_action">Choose what to add</string>
     <string name="agenda_new_task">New task</string>
-    <string name="agenda_unsaved_message">Your agenda changes haven’t been saved.</string>
     <string name="widget_stacks_title">Widget stacks</string>
     <string name="widget_stack_create">Add widget stack</string>
     <string name="widget_stacks_empty">Create a widget stack to keep several widgets in one place.</string>
@@ -1405,16 +1404,10 @@
     <string name="settings_agenda_panel">Agenda panel</string>
     <string name="glance_show_on_home">Show At a glance on the home screen</string>
     <string name="glance_appearance">At a glance appearance</string>
-    <string name="glance_presets">Presets &amp; layout</string>
-    <string name="glance_regions">Regions &amp; content</string>
-    <string name="glance_colors">Fonts &amp; colors</string>
     <string name="glance_sources">Data &amp; actions</string>
     <string name="glance_off">Off</string>
     <string name="glance_connected">Connected</string>
     <string name="glance_weather_connection">Check weather connection</string>
-    <string name="glance_unsaved_message">You have unsaved changes to At a glance.</string>
-    <string name="glance_layout_summary">Region order, spacing and rotation</string>
-    <string name="glance_fonts_by_region">Choose fonts by region</string>
     <string name="glance_empty_region">No content selected</string>
     <string name="glance_enable_weather_first">Turn on Weather in Related settings</string>
     <string name="glance_enable_tasks_first">Turn on Tasks.org in Related settings</string>
@@ -1434,15 +1427,12 @@
     <string name="settings_manage_fonts">Manage fonts</string>
     <string name="settings_font_colors_summary">Default text, theme colors and text on the wallpaper</string>
     <string name="settings_media_appearance">Player appearance</string>
-    <string name="settings_media_appearance_summary">Layout, album art, playback controls and colors</string>
     <string name="settings_search_appearance">Search appearance</string>
     <string name="settings_search_scope">Search scope and matching</string>
     <string name="settings_search_scope_summary">Suggestions, contacts, fuzzy matching, hidden apps and calculator</string>
     <string name="settings_popup_appearance">Pop-up and notification appearance</string>
-    <string name="settings_popup_appearance_summary">Indicators, notification previews, fonts and colors</string>
-    <string name="settings_popup_swipe">Swipe to open a pop-up</string>
-    <string name="settings_popup_swipe_summary">Adjust the swipe distance and angle</string>
-    <string name="settings_dismiss_summary">Swipe resistance and distance for notifications and the media player</string>
+    <string name="settings_popup_swipe_summary">Apps and folders</string>
+    <string name="settings_dismiss_summary">Notifications and media player</string>
     <string name="settings_grace_button_appearance">Button appearance</string>
     <string name="settings_home_gestures_enable">Enable home screen gestures</string>
     <string name="settings_gesture_recognition">Gesture recognition</string>

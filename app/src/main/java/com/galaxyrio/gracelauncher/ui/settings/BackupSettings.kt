@@ -84,13 +84,15 @@ internal fun BackupSettings(actions: LauncherActions, onBack: () -> Unit, inProg
             item { Spacer(Modifier.height(24.dp)) }
             item {
                 SettingsActionItem(stringResource(R.string.backup_export), stringResource(R.string.backup_export_summary),
-                    0, 2, "backup_export", enabled = !inProgress) {
+                    0, 2, "backup_export", enabled = !inProgress, leading = { SettingsIcon(R.drawable.ms_outbound) }) {
                     exportPicker.launch("grace-launcher-backup-${LocalDateTime.now().format(BackupNameStamp)}.zip")
                 }
             }
             item {
                 SettingsActionItem(stringResource(R.string.backup_restore), stringResource(R.string.backup_restore_summary),
-                    1, 2, "backup_restore", enabled = !inProgress) { restorePicker.launch(BackupMimeTypes) }
+                    1, 2, "backup_restore", enabled = !inProgress, leading = { SettingsIcon(R.drawable.ms_history_2) }) {
+                    restorePicker.launch(BackupMimeTypes)
+                }
             }
             message?.let { text ->
                 item { Text(text, modifier = Modifier.padding(horizontal = 4.dp, vertical = 12.dp).testTag("backup_message")) }

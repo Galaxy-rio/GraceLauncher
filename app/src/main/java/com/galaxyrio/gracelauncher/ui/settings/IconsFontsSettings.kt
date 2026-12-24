@@ -27,14 +27,15 @@ internal fun IconsFontsSettings(
                         else uiState.iconPacks.firstOrNull { it.packageName == source }?.label ?: source
                     }
                 }
-                SettingsActionItem(stringResource(R.string.settings_icon_pack), summary, 0, 2, "settings_icon_pack") {
+                SettingsActionItem(stringResource(R.string.settings_icon_pack), summary, 0, 2, "settings_icon_pack",
+                    leading = { SettingsIcon(R.drawable.ms_apps) }) {
                     navigate(SettingsPage.IconPacks)
                     actions.refreshIconPacks()
                 }
             }
             item {
                 SettingsActionItem(stringResource(R.string.icon_designer_title), stringResource(R.string.settings_icon_designer_summary),
-                    1, 2, "settings_icon_designer") {
+                    1, 2, "settings_icon_designer", leading = { SettingsIcon(R.drawable.ms_design_services) }) {
                     navigate(SettingsPage.IconDesigner)
                     actions.refreshIconPacks()
                 }
@@ -44,15 +45,15 @@ internal fun IconsFontsSettings(
                 val fonts = settings.fontLibrary.selected.map { appFontLabel(it) }
                 val systemFont = stringResource(R.string.font_system)
                 SettingsActionItem(stringResource(R.string.settings_manage_fonts), fonts.joinToString(" → ").ifEmpty { systemFont },
-                    0, 3, "settings_font") { navigate(SettingsPage.Fonts) }
+                    0, 3, "settings_font", leading = { SettingsIcon(R.drawable.ms_text_fields) }) { navigate(SettingsPage.Fonts) }
             }
             item {
                 SettingsActionItem(stringResource(R.string.list_font_color), stringResource(R.string.settings_font_colors_summary),
-                    1, 3, "settings_font_colors") { navigate(SettingsPage.FontColors) }
+                    1, 3, "settings_font_colors", leading = { SettingsIcon(R.drawable.ms_palette) }) { navigate(SettingsPage.FontColors) }
             }
             item {
                 SettingsActionItem(stringResource(R.string.clock_font_shadow), settings.fontShadow.preset.label(),
-                    2, 3, "settings_font_shadow") { navigate(SettingsPage.FontShadow) }
+                    2, 3, "settings_font_shadow", leading = { SettingsIcon(R.drawable.ms_bedtime) }) { navigate(SettingsPage.FontShadow) }
             }
             relatedSettings(navigate, SettingsPage.ListAppearance to R.string.desktop_list_appearance)
         }

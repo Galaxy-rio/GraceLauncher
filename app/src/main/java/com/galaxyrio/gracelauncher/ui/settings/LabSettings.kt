@@ -161,7 +161,7 @@ internal fun LabGestureSettings(uiState: LauncherUiState, actions: LauncherActio
 internal fun LabPopupSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
     val settings = uiState.settings.shortcutsFolders
     val defaults = remember { ShortcutsFoldersSettings() }
-    SettingsScaffold(stringResource(R.string.settings_popup_swipe), "lab_popup", onBack) { padding ->
+    SettingsScaffold(stringResource(R.string.settings_popup_tuning), "lab_popup", onBack) { padding ->
         SettingsList(padding) {
             item { Spacer(Modifier.height(24.dp)) }
             item {

@@ -1,5 +1,9 @@
 package com.galaxyrio.gracelauncher
 
+import com.galaxyrio.gracelauncher.ui.settings.AppearanceTab
+import com.galaxyrio.gracelauncher.ui.settings.ClockEditorPage
+import com.galaxyrio.gracelauncher.ui.settings.MediaAppearancePage
+import com.galaxyrio.gracelauncher.ui.settings.NotificationAppearanceTab
 import com.galaxyrio.gracelauncher.ui.settings.SettingsPage
 import com.galaxyrio.gracelauncher.ui.settings.settingsDirectory
 import org.junit.Assert.assertEquals
@@ -24,9 +28,23 @@ class SettingsDirectoryTest {
                 SettingsPage.Search, SettingsPage.GraceButton, SettingsPage.ShortcutsFolders),
             components.entries.map { it.page },
         )
-        val nested = setOf(SettingsPage.Clock, SettingsPage.Calendar, SettingsPage.Weather,
-            SettingsPage.TasksOrg, SettingsPage.ClockStyle, SettingsPage.MediaPlayerAppearance)
+        val nested = setOf(SettingsPage.Clock, SettingsPage.Calendar, SettingsPage.Weather, SettingsPage.TasksOrg,
+            SettingsPage.GlancePresets, SettingsPage.ClockStyle, SettingsPage.GlanceColors,
+            SettingsPage.MediaPlayerPresets, SettingsPage.MediaPlayerAppearance, SettingsPage.MediaPlayerColors,
+            SettingsPage.NotificationAppearance, SettingsPage.NotificationFonts, SettingsPage.NotificationColors,
+            SettingsPage.SearchAppearance)
         assertTrue(entries.none { it.page in nested })
+    }
+
+    @Test fun appearanceLinksUseToolbarOrderAndDistinctDestinations() {
+        val presets = listOf(AppearanceTab.Presets, AppearanceTab.Style, AppearanceTab.Colors)
+        assertEquals(presets, ClockEditorPage.entries.map { it.tab })
+        assertEquals(presets, MediaAppearancePage.entries.map { it.tab })
+        assertEquals(listOf(AppearanceTab.Style, AppearanceTab.Font, AppearanceTab.Colors),
+            NotificationAppearanceTab.entries.map { it.tab })
+        val links = ClockEditorPage.entries + MediaAppearancePage.entries + NotificationAppearanceTab.entries
+        assertEquals(9, links.distinctBy { it.page }.size)
+        assertEquals(9, links.distinctBy { it.tag }.size)
     }
 
     @Test fun layoutsKeepTabletAndUnfinishedScreensDiscoverable() {

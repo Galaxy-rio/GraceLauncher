@@ -6,13 +6,15 @@ import com.galaxyrio.gracelauncher.ui.theme.LocalFontShadowEnabled
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.updateTransition
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -20,6 +22,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -28,8 +32,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.*
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
@@ -58,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.media.NowPlaying
 import com.galaxyrio.gracelauncher.data.MediaPlayerStyle
+import com.galaxyrio.gracelauncher.data.IconColor
 import com.galaxyrio.gracelauncher.data.IconDesign
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -69,101 +73,93 @@ import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherTypography
 import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterIsInstance
-import kotlinx.coroutines.launch
 
-private enum class MediaAppearancePage { Presets, Style, Color }
 private val MediaStyleSaver = Saver<MediaPlayerStyle, String>(save = { it.encode() }, restore = { MediaPlayerStyle.decode(it) })
 
 @Composable
-internal fun MediaPlayerAppearanceSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
+internal fun MediaPlayerAppearanceSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
+    initialPage: MediaAppearancePage = MediaAppearancePage.Style) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var draft by rememberSaveable(stateSaver = MediaStyleSaver) { mutableStateOf(uiState.settings.mediaStyle.normalized()) }
     var baseline by rememberSaveable(stateSaver = MediaStyleSaver) { mutableStateOf(draft) }
     var saving by remember { mutableStateOf(false) }
-    var confirmExit by rememberSaveable { mutableStateOf(false) }
     var editingCoverColor by rememberSaveable { mutableStateOf(false) }
-    var page by rememberSaveable { mutableStateOf(MediaAppearancePage.Style) }
+    var showEditor by rememberSaveable { mutableStateOf(initialPage != MediaAppearancePage.Presets) }
+    var editorPage by rememberSaveable {
+        mutableStateOf(if (initialPage == MediaAppearancePage.Color) MediaAppearancePage.Color else MediaAppearancePage.Style)
+    }
+    val page = if (showEditor) editorPage else MediaAppearancePage.Presets
+    fun selectPage(next: MediaAppearancePage) {
+        showEditor = next != MediaAppearancePage.Presets
+        if (showEditor) editorPage = next
+    }
     val enabled = !saving && LocalSettingsStorageState.current.canEdit
     val dirty = draft != baseline
-    fun saveAndExit() {
-        if (!enabled) return
-        val applied = draft.normalized()
-        saving = true
-        scope.launch {
+    val exit = rememberSettingsEditorExit(onBack) {
+        if (!dirty) true else if (!enabled) false else {
+            val applied = draft.normalized()
+            saving = true
             try {
-                if (actions.applyMediaStyle(applied)) { baseline = applied; confirmExit = false; onBack() }
-                else Toast.makeText(context, R.string.settings_storage_save_error, Toast.LENGTH_LONG).show()
+                actions.applyMediaStyle(applied).also { saved ->
+                    if (saved) baseline = applied
+                    else Toast.makeText(context, R.string.settings_storage_save_error, Toast.LENGTH_LONG).show()
+                }
             } finally { saving = false }
         }
     }
     val back: () -> Unit = {
-        if (!saving) when {
-            editingCoverColor -> editingCoverColor = false
-            dirty -> confirmExit = true
-            else -> onBack()
+        if (!saving) {
+            if (editingCoverColor) editingCoverColor = false else exit()
         }
     }
-    BackHandler(onBack = back)
-    if (confirmExit) AlertDialog(
-        onDismissRequest = { if (!saving) confirmExit = false },
-        title = { Text(stringResource(R.string.icon_designer_unsaved_title)) },
-        text = { Text(stringResource(R.string.media_unsaved_message)) },
-        confirmButton = { TextButton(onClick = ::saveAndExit, enabled = enabled) { Text(stringResource(R.string.save)) } },
-        dismissButton = {
-            Row {
-                TextButton(onClick = { confirmExit = false }, enabled = !saving) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { confirmExit = false; onBack() }, enabled = !saving) { Text(stringResource(R.string.icon_designer_discard)) }
-            }
-        }, modifier = Modifier.testTag("media_unsaved"),
-    )
+    BackHandler(enabled = saving || editingCoverColor, onBack = back)
     val sample = rememberMediaPreviewContent()
     val appearance = rememberLauncherAppearance(uiState.textMode, uiState.themedIcons,
         uiState.settings.iconDesign?.design?.iconSize ?: 100)
     val presetsState = rememberLazyListState()
     val styleState = rememberLazyListState()
     val colorsState = rememberLazyListState()
-    val transition = updateTransition(page, label = "mediaEditorPage")
+    val transition = updateTransition(showEditor, label = "mediaEditorPage")
     val reportSystemBarBackground = LocalSettingsSystemBarBackground.current
-    val systemBarBackground = if (transition.currentState == MediaAppearancePage.Presets &&
-        transition.targetState == MediaAppearancePage.Presets) SettingsSystemBarBackground.Surface
+    val systemBarBackground = if (!transition.currentState && !transition.targetState) SettingsSystemBarBackground.Surface
         else SettingsSystemBarBackground.WallpaperWithBottomScrim
 
     CompositionLocalProvider(LocalSettingsSystemBarBackground provides { reportSystemBarBackground(systemBarBackground) }) {
         SettingsPreviewScaffold(uiState, stringResource(R.string.settings_media_appearance), "media_appearance", back,
-            actions = { SettingsApplyAction(stringResource(R.string.save), enabled = enabled,
-                modifier = Modifier.testTag("media_style_apply"), onClick = ::saveAndExit) }) { padding ->
+            actions = { SettingsResetAction(enabled = enabled && dirty,
+                modifier = Modifier.testTag("media_style_reset"), onClick = { draft = baseline }) }) { padding ->
             val contentModifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
             Box(Modifier.fillMaxSize()) {
                 transition.AnimatedContent(
                     modifier = Modifier.fillMaxSize().clipToBounds(),
-                    contentKey = { it == MediaAppearancePage.Presets },
-                    transitionSpec = {
-                        val direction = if (targetState.ordinal > initialState.ordinal) 1 else -1
-                        (slideInHorizontally(tween(300, easing = FastOutSlowInEasing)) { it * direction } togetherWith
-                            slideOutHorizontally(tween(300, easing = FastOutSlowInEasing)) { -it * direction }).using(null)
-                    },
-                ) { displayed ->
-                    if (displayed == MediaAppearancePage.Presets) {
+                    transitionSpec = { settingsTabTransition(forward = targetState) },
+                ) { editor ->
+                    if (!editor) {
+                        val loaded = rememberLoadedPresets(1, !transition.currentState && !showEditor)
                         LazyColumn(
-                            Modifier.background(MaterialTheme.colorScheme.surfaceContainer).then(contentModifier)
+                            Modifier.editorPaneInput(!showEditor).background(MaterialTheme.colorScheme.surfaceContainer).then(contentModifier)
                                 .padding(start = 16.dp, top = 16.dp, end = 16.dp)
                                 .testTag("media_presets").selectableGroup(),
                             state = presetsState,
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                             contentPadding = PaddingValues(bottom = 96.dp + LocalSettingsBottomInset.current),
-                            userScrollEnabled = displayed == page,
+                            userScrollEnabled = !showEditor,
                         ) {
                             item("default") {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    MediaPresetOption(sample, appearance, draft == MediaPlayerStyle().normalized(), enabled && displayed == page, Modifier.weight(1f)) {
-                                        draft = MediaPlayerStyle().normalized()
-                                        page = MediaAppearancePage.Style
+                                    MediaPresetOption(sample.takeIf { loaded.intValue > 0 }, appearance,
+                                        draft == MediaPlayerStyle().normalized(), enabled, Modifier.weight(1f)) {
+                                        if (!showEditor) {
+                                            draft = MediaPlayerStyle().normalized()
+                                            selectPage(MediaAppearancePage.Style)
+                                        }
                                     }
                                     Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
+                    } else if (!LocalEditorContentReady.current || !transition.currentState) {
+                        EditorLoadingFrames(contentModifier, previewHeight = 168.dp)
                     } else BoxWithConstraints(contentModifier) {
                         val previewMaxHeight = (maxHeight - LocalSettingsBottomInset.current).coerceAtLeast(0.dp) * .45f
                         Column(Modifier.fillMaxSize()) {
@@ -174,49 +170,91 @@ internal fun MediaPlayerAppearanceSettings(uiState: LauncherUiState, actions: La
                             val controlsModifier = Modifier.weight(1f).fillMaxWidth().settingsPreviewScrim()
                                     .padding(start = 16.dp, top = 16.dp, end = 16.dp)
                                     .clip(settingsPreviewControlsShape())
-                            if (editingCoverColor) {
-                                IconDesignerColorPicker(stringResource(R.string.media_border_color), draft.coverBorderColor,
-                                    MaterialTheme.colorScheme.primary.toArgb(), MediaPlayerStyle().coverBorderColor,
-                                    onChange = { if (enabled) draft = draft.copy(coverBorderColor = it ?: MediaPlayerStyle().coverBorderColor) },
-                                    onClose = { editingCoverColor = false }, modifier = controlsModifier,
-                                    fontColors = uiState.settings.fontColors, allowFromApp = true,
-                                    appColor = MaterialTheme.colorScheme.secondaryContainer.toArgb(),
-                                    fromAppLabel = stringResource(R.string.media_color_source_album),
-                                    fromAppSummary = stringResource(R.string.media_album_color_summary))
-                            } else LazyColumn(
-                                controlsModifier.testTag("media_style_controls"),
-                                state = if (displayed == MediaAppearancePage.Style) styleState else colorsState,
-                                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-                                contentPadding = PaddingValues(bottom = 96.dp + LocalSettingsBottomInset.current),
-                                userScrollEnabled = displayed == page,
-                            ) {
-                                if (displayed == MediaAppearancePage.Style) {
-                                    mediaPlayerStyleControls(draft, enabled && displayed == page,
-                                        uiState.settings.iconDesign?.design ?: IconDesign(), uiState.settings.allowHapticFeedback,
-                                        onChange = { transform -> if (enabled && displayed == page) draft = transform(draft).normalized() })
-                                } else if (draft.layout.hasStandardCover && draft.coverBorder) {
-                                    item("cover_heading") { SettingsHeading(stringResource(R.string.media_album_cover)) }
-                                    item("cover_color") { MediaCoverColorSetting(draft, 0, 1, enabled && displayed == page) { editingCoverColor = true } }
-                                } else item("${displayed.name}_coming_soon") {
-                                    Text(stringResource(R.string.settings_coming_soon),
-                                        Modifier.padding(horizontal = 4.dp, vertical = 16.dp)
-                                            .testTag("media_${displayed.name.lowercase()}_coming_soon"),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        style = MaterialTheme.typography.bodyMedium)
-                                }
+                            // Keep one live player and one draft while the two lists slide independently.
+                            AnimatedContent(editorPage, modifier = controlsModifier,
+                                transitionSpec = { settingsTabTransition(targetState.ordinal > initialState.ordinal) },
+                                label = "mediaEditorControls") { controlsPage ->
+                                val active = controlsPage == page
+                                if (controlsPage == MediaAppearancePage.Style) {
+                                    MediaControls(styleState, active) {
+                                        mediaPlayerStyleControls(draft, enabled,
+                                            uiState.settings.iconDesign?.design ?: IconDesign(), uiState.settings.allowHapticFeedback,
+                                            onChange = { transform ->
+                                                if (enabled && controlsPage == page) draft = transform(draft).normalized()
+                                            })
+                                    }
+                                } else MediaColorsPane(uiState, draft, colorsState, enabled, active, editingCoverColor,
+                                    onOpen = { if (enabled && controlsPage == page) editingCoverColor = true },
+                                    onChange = { color ->
+                                        if (enabled && controlsPage == page && editingCoverColor) {
+                                            draft = draft.copy(coverBorderColor = color)
+                                        }
+                                    },
+                                    onClose = { editingCoverColor = false })
                             }
                         }
                     }
                 }
-                if (!editingCoverColor) Box(contentModifier) {
-                    SettingsModeToolbar(
-                        listOf(stringResource(R.string.clock_tab_presets), stringResource(R.string.clock_tab_style),
-                            stringResource(R.string.icon_designer_color)),
-                        page.ordinal, enabled, "media_style_toolbar",
-                        MediaAppearancePage.entries.map { "media_tab:${it.name}" },
-                        Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = FloatingToolbarDefaults.ScreenOffset + LocalSettingsBottomInset.current),
-                    ) { page = MediaAppearancePage.entries[it] }
+                Box(contentModifier) {
+                    AnimatedVisibility(!editingCoverColor, modifier = Modifier.align(Alignment.BottomCenter),
+                        enter = fadeIn(tween(200)), exit = fadeOut(tween(150))) {
+                        SettingsModeToolbar(
+                            MediaAppearancePage.entries.map { stringResource(it.tab.label) },
+                            page.ordinal, enabled, "media_style_toolbar",
+                            MediaAppearancePage.entries.map { "media_tab:${it.name}" },
+                            Modifier.padding(bottom = FloatingToolbarDefaults.ScreenOffset + LocalSettingsBottomInset.current),
+                        ) { if (!editingCoverColor) selectPage(MediaAppearancePage.entries[it]) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MediaControls(state: LazyListState, active: Boolean, content: LazyListScope.() -> Unit) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().editorPaneInput(active).testTag("media_style_controls"),
+        state = state, userScrollEnabled = active,
+        verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        contentPadding = PaddingValues(bottom = 96.dp + LocalSettingsBottomInset.current),
+        content = content,
+    )
+}
+
+@Composable
+private fun MediaColorsPane(uiState: LauncherUiState, draft: MediaPlayerStyle, state: LazyListState,
+    enabled: Boolean, active: Boolean, editing: Boolean, onOpen: () -> Unit, onChange: (IconColor) -> Unit, onClose: () -> Unit) {
+    val spec = MaterialTheme.motionScheme.slowSpatialSpec<Rect>()
+    val bounds = remember(spec) { BoundsTransform { _, _ -> spec } }
+    val shape = ListItemDefaults.segmentedShapes(0, 1).shape
+    SharedTransitionLayout(Modifier.fillMaxSize()) {
+        AnimatedContent(editing, modifier = Modifier.fillMaxSize(),
+            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(150)) }, label = "mediaCoverColor") { picking ->
+            val colorModifier = Modifier.sharedBounds(rememberSharedContentState("media_border_color"), this,
+                boundsTransform = bounds, clipInOverlayDuringTransition = OverlayClip(shape))
+            if (picking) {
+                val defaultColor = MediaPlayerStyle().coverBorderColor
+                IconDesignerColorPicker(stringResource(R.string.media_border_color), draft.coverBorderColor,
+                    MaterialTheme.colorScheme.primary.toArgb(), defaultColor,
+                    onChange = { if (enabled && active && editing) onChange(it ?: defaultColor) },
+                    onClose = { if (editing) onClose() }, modifier = Modifier.padding(bottom = 16.dp).then(colorModifier),
+                    fontColors = uiState.settings.fontColors, allowFromApp = true,
+                    appColor = MaterialTheme.colorScheme.secondaryContainer.toArgb(),
+                    fromAppLabel = stringResource(R.string.media_color_source_album),
+                    fromAppSummary = stringResource(R.string.media_album_color_summary))
+            } else MediaControls(state, active && !editing) {
+                if (draft.layout.hasStandardCover && draft.coverBorder) {
+                    item("cover_heading") { SettingsHeading(stringResource(R.string.media_album_cover)) }
+                    item("cover_color") {
+                        Box(Modifier.fillMaxWidth().then(colorModifier)) {
+                            MediaCoverColorSetting(draft, 0, 1, enabled, onClick = onOpen)
+                        }
+                    }
+                } else item("Color_coming_soon") {
+                    Text(stringResource(R.string.settings_coming_soon),
+                        Modifier.padding(horizontal = 4.dp, vertical = 16.dp).testTag("media_color_coming_soon"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -255,7 +293,7 @@ private fun MediaAppearancePreview(uiState: LauncherUiState, media: NowPlaying, 
 }
 
 @Composable
-private fun MediaPresetOption(media: NowPlaying, appearance: LauncherAppearance, selected: Boolean, enabled: Boolean,
+private fun MediaPresetOption(media: NowPlaying?, appearance: LauncherAppearance, selected: Boolean, enabled: Boolean,
     modifier: Modifier, onSelect: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val shape = MaterialTheme.shapes.large
@@ -278,18 +316,19 @@ private fun MediaPresetOption(media: NowPlaying, appearance: LauncherAppearance,
     }
     Box(modifier.fillMaxWidth().aspectRatio(1.25f).testTag("media_preset:Default")
         .graphicsLayer { scaleX = scale.value; scaleY = scale.value }
-        .clip(shape).background(colors.primaryContainer).then(if (selected) Modifier.border(3.dp, colors.primary, shape) else Modifier)
-        .selectable(selected = selected, enabled = enabled, interactionSource = interactions, indication = ripple(),
+        .clip(shape).background(colors.surface).then(if (selected) Modifier.border(3.dp, colors.primary, shape) else Modifier)
+        .selectable(selected = selected, enabled = media != null && enabled, interactionSource = interactions, indication = ripple(),
             role = Role.RadioButton, onClick = onSelect)
         .semantics { contentDescription = label }) {
-        MediaPresetPreview(media, appearance, Modifier.fillMaxSize().padding(16.dp))
+        if (media != null) MediaPresetPreview(media, appearance,
+            Modifier.fillMaxSize().padding(16.dp).testTag("media_preset_preview"))
     }
 }
 
 /** Use the same desktop-width measurement as clock presets, including at large font scales. */
 @Composable
 private fun MediaPresetPreview(media: NowPlaying, appearance: LauncherAppearance, modifier: Modifier) {
-    val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val contentColor = MaterialTheme.colorScheme.onSurface
     val previewAppearance = remember(appearance, contentColor) {
         appearance.copy(darkText = contentColor.luminance() < .5f, textColor = contentColor)
     }

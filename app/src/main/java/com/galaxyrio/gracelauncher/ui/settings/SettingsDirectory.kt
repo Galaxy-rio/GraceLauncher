@@ -1,5 +1,6 @@
 package com.galaxyrio.gracelauncher.ui.settings
 
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
@@ -11,10 +12,11 @@ internal enum class SettingsPage {
 
     Glance, GlancePresets, ClockStyle, GlanceColors, Clock,
     Calendar, CalendarSources, CalendarApp, TasksOrg, TaskLists, Weather, WeatherApp, AgendaAppearance,
-    MediaPlayer, MediaPlayerApp, MediaPlayerAppearance,
+    MediaPlayer, MediaPlayerApp, MediaPlayerPresets, MediaPlayerAppearance, MediaPlayerColors,
     Search, SearchScope, ShortcutSearch, SearchAppearance,
     GraceButton, GraceButtonAppearance, GraceButtonPosition, GraceAction, GraceApp, GraceShortcut, GraceFolder,
-    ShortcutsFolders, PopupNotifications, NotificationAppearance, ListPopupGestures, InsidePopupGestures,
+    ShortcutsFolders, PopupNotifications, NotificationAppearance, NotificationFonts, NotificationColors,
+    ListPopupGestures, InsidePopupGestures,
 
     AppCategories, CategoryEditor, Groups, Folders, FolderEditor, AppStacks, AppStackAppearance, AppStackGestures,
     WidgetStacks, HiddenApps, Profiles, PrivateSpace, PrivateSpaceEditor, WorkProfile, WorkProfileEditor,
@@ -23,6 +25,44 @@ internal enum class SettingsPage {
     Fonts, FontColors, FontShadow, Gestures, DigitalWellbeing,
     Advanced, LabGraceButton, LabGesture, LabPopup, LabAccessibility, LabDismiss,
     Backup, Language, About, Changelog, Licenses, AppLicense,
+}
+
+/** A toolbar and its parent menu use the same ordered entries and strings. */
+internal enum class AppearanceTab(@StringRes val label: Int, @DrawableRes val icon: Int) {
+    Presets(R.string.clock_tab_presets, R.drawable.ms_widgets),
+    Style(R.string.clock_tab_style, R.drawable.ms_design_services),
+    Font(R.string.settings_font, R.drawable.ms_text_fields),
+    Colors(R.string.settings_tab_colors, R.drawable.ms_palette),
+}
+
+internal sealed interface AppearanceLink {
+    val tab: AppearanceTab
+    val page: SettingsPage
+    val tag: String
+}
+
+internal enum class ClockEditorPage(
+    override val tab: AppearanceTab, override val page: SettingsPage, override val tag: String,
+) : AppearanceLink {
+    Presets(AppearanceTab.Presets, SettingsPage.GlancePresets, "glance_presets"),
+    Style(AppearanceTab.Style, SettingsPage.ClockStyle, "settings_clock_style"),
+    Color(AppearanceTab.Colors, SettingsPage.GlanceColors, "glance_colors"),
+}
+
+internal enum class MediaAppearancePage(
+    override val tab: AppearanceTab, override val page: SettingsPage, override val tag: String,
+) : AppearanceLink {
+    Presets(AppearanceTab.Presets, SettingsPage.MediaPlayerPresets, "media_presets_link"),
+    Style(AppearanceTab.Style, SettingsPage.MediaPlayerAppearance, "settings_media_appearance"),
+    Color(AppearanceTab.Colors, SettingsPage.MediaPlayerColors, "media_colors_link"),
+}
+
+internal enum class NotificationAppearanceTab(
+    override val tab: AppearanceTab, override val page: SettingsPage, override val tag: String,
+) : AppearanceLink {
+    Style(AppearanceTab.Style, SettingsPage.NotificationAppearance, "settings_notification_appearance"),
+    Font(AppearanceTab.Font, SettingsPage.NotificationFonts, "notification_fonts_link"),
+    Color(AppearanceTab.Colors, SettingsPage.NotificationColors, "notification_colors_link"),
 }
 
 /** Section titles organize the directory without introducing extra navigation destinations. */

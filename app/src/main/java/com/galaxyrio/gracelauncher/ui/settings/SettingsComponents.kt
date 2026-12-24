@@ -3,6 +3,7 @@
 package com.galaxyrio.gracelauncher.ui.settings
 
 import com.galaxyrio.gracelauncher.ui.theme.WithoutFontShadow
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -221,6 +222,28 @@ internal fun SettingsApplyAction(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+) = SettingsHeaderIcon(R.drawable.ms_check, contentDescription, onClick, modifier, enabled)
+
+@Composable
+internal fun SettingsResetAction(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reset = LocalEditorResetVersion.current
+    SettingsHeaderIcon(R.drawable.ms_restart_alt, stringResource(R.string.settings_reset_to_saved), {
+        onClick()
+        if (reset != null) reset.intValue++
+    }, modifier, enabled)
+}
+
+@Composable
+private fun SettingsHeaderIcon(
+    @DrawableRes icon: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier,
+    enabled: Boolean,
 ) {
     FilledIconButton(
         onClick = onClick, enabled = enabled,
@@ -229,9 +252,11 @@ internal fun SettingsApplyAction(
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.primary.copy(alpha = SettingsPreviewSurfaceAlpha),
             contentColor = MaterialTheme.colorScheme.onPrimary,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = SettingsPreviewSurfaceAlpha),
+            disabledContentColor = MaterialTheme.colorScheme.onSurface.copy(alpha = .38f),
         ),
     ) {
-        Icon(painterResource(R.drawable.ms_check), contentDescription, Modifier.size(24.dp))
+        Icon(painterResource(icon), contentDescription, Modifier.size(24.dp))
     }
 }
 
@@ -255,6 +280,20 @@ internal fun SettingsList(padding: PaddingValues, content: LazyListScope.() -> U
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
         content = content,
     )
+}
+
+@Composable
+internal fun SettingsIcon(@DrawableRes icon: Int, modifier: Modifier = Modifier) {
+    Icon(painterResource(icon), contentDescription = null, modifier = modifier.size(24.dp))
+}
+
+internal fun LazyListScope.appearanceLinks(navigate: (SettingsPage) -> Unit, links: List<AppearanceLink>) {
+    links.forEachIndexed { index, link ->
+        item(key = link.tag) {
+            SettingsActionItem(stringResource(link.tab.label), null, index, links.size, link.tag,
+                leading = { SettingsIcon(link.tab.icon) }) { navigate(link.page) }
+        }
+    }
 }
 
 /** Shortcuts use the same destination and back stack as entries in the settings directory. */

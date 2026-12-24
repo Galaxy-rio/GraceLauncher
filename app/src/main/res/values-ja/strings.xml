@@ -134,7 +134,6 @@
     <string name="media_progress_style_wavy">波線</string>
     <string name="media_progress_style_circular">円形</string>
     <string name="media_progress">プログレスバー</string>
-    <string name="media_unsaved_message">メディアプレーヤーの変更が保存されていません。</string>
     <string name="settings_none">なし</string>
     <string name="settings_grace_button">Grace ボタン</string>
     <string name="settings_grace_button_summary">フローティングアクションボタン</string>
@@ -633,6 +632,8 @@
     <string name="icon_designer_square_aspect_ratio">縦横比</string>
     <string name="icon_designer_cookie_sides">クッキー · %1$d 角</string>
     <string name="icon_designer_color">色</string>
+    <string name="settings_tab_colors">色</string>
+    <string name="settings_media_playback">再生</string>
     <string name="icon_designer_invert_background">アイコンの背景判定を反転</string>
     <string name="icon_designer_invert_background_summary">単一レイヤーの画像にのみ適用されます。暗い部分の代わりに明るい部分をシンボルに使います</string>
     <string name="icon_designer_tray_color">トレイの色</string>
@@ -757,7 +758,7 @@
     <string name="licenses_link_unavailable">このリンクを開けるアプリがありません。</string>
 
     <!-- Clock style -->
-    <string name="clock_style_apply">適用</string>
+    <string name="settings_reset_to_saved">前回保存した設定に戻す</string>
     <string name="clock_layout">時計のレイアウト</string>
     <string name="clock_single_line">横並び</string>
     <string name="clock_two_lines">縦並び</string>
@@ -950,7 +951,7 @@
     <string name="widget_configuration_launch_error">ウィジェットの設定を開けませんでした。もう一度お試しください。</string>
     <string name="media_keep_while_playing">再生中は表示したままにする</string>
     <string name="media_keep_while_playing_summary">再生中にスワイプしても、プレーヤーは消えずに元の位置に戻ります</string>
-    <string name="lab_swipe_dismiss">スワイプで消す</string>
+    <string name="lab_swipe_dismiss">スワイプで消すときの抵抗と距離</string>
     <string name="lab_dismiss_resistance">スワイプの抵抗</string>
     <string name="lab_dismiss_resistance_summary" formatted="false">通知とメディアプレーヤーに共通の設定です。値を上げると抵抗が強くなり、0% では指の動きにそのまま追従します。</string>
     <string name="lab_dismiss_threshold">抵抗が解除される距離</string>
@@ -1178,7 +1179,6 @@
     <string name="clock_alignment_divider">左右揃えの区切り</string>
     <string name="clock_move_left">左へ移動</string>
     <string name="clock_move_right">右へ移動</string>
-    <string name="clock_unsaved_message">時計とカレンダーの変更が保存されていません。</string>
     <string name="clock_rotate_above_primary">第1領域より上を回転</string>
     <string name="clock_rotate_primary">第1領域を回転</string>
     <string name="clock_rotate_all">すべての領域を回転</string>
@@ -1200,7 +1200,6 @@
     <string name="agenda_today_heading">今日</string>
     <string name="agenda_choose_create_action">追加する項目を選択</string>
     <string name="agenda_new_task">新しいタスク</string>
-    <string name="agenda_unsaved_message">予定表の変更が保存されていません。</string>
     <string name="widget_stacks_title">ウィジェットスタック</string>
     <string name="widget_stack_create">ウィジェットスタックを追加</string>
     <string name="widget_stacks_empty">ウィジェットスタックを作ると、複数のウィジェットを1か所にまとめられます。</string>

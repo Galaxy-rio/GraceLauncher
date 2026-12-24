@@ -4,6 +4,7 @@ package com.galaxyrio.gracelauncher.ui.settings
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
@@ -35,7 +36,6 @@ import com.galaxyrio.gracelauncher.ui.overlays.PopupWidgetControls
 import com.galaxyrio.gracelauncher.ui.overlays.PopupWidgetItem
 import com.galaxyrio.gracelauncher.ui.overlays.panelWindowHeight
 import com.galaxyrio.gracelauncher.ui.widgets.WidgetStack
-import kotlinx.coroutines.launch
 
 private val AgendaAppearanceSaver = Saver<AgendaAppearance, String>(save = { it.encode() }, restore = { AgendaAppearance.decode(it) })
 private enum class AgendaEditorPage { Overview, Hourly, Daily }
@@ -46,7 +46,6 @@ internal fun AgendaAppearanceSettings(
     uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit, navigate: (SettingsPage) -> Unit,
 ) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     var draft by rememberSaveable(stateSaver = AgendaAppearanceSaver) { mutableStateOf(uiState.settings.agendaAppearance.normalized()) }
     var baseline by rememberSaveable(stateSaver = AgendaAppearanceSaver) { mutableStateOf(draft) }
     val savedWidget = uiState.popups[AgendaWidgetKey].orEmpty().firstNotNullOfOrNull { it.widget }?.encode()
@@ -54,6 +53,7 @@ internal fun AgendaAppearanceSettings(
     var baselineWidget by rememberSaveable { mutableStateOf(savedWidget) }
     var widgetJson by rememberSaveable { mutableStateOf(savedWidget) }
     var widgetEdited by rememberSaveable { mutableStateOf(false) }
+    var widgetRequested by rememberSaveable { mutableStateOf(false) }
     var observedWidgetId by rememberSaveable { mutableIntStateOf(-1) }
     var editingWidget by rememberSaveable { mutableStateOf(false) }
     var choosingWidgetStack by rememberSaveable { mutableStateOf(false) }
@@ -71,7 +71,6 @@ internal fun AgendaAppearanceSettings(
     }
     val distance = with(LocalDensity.current) { 30.dp.roundToPx() }
     var saving by remember { mutableStateOf(false) }
-    var confirmExit by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(savedWidget) {
         if (!widgetEdited) { baselineWidget = savedWidget; widgetJson = savedWidget }
     }
@@ -92,28 +91,38 @@ internal fun AgendaAppearanceSettings(
     val calendarEnabled = enabled && uiState.settings.calendarAgenda
     val tasksEnabled = enabled && uiState.settings.calendar.tasksOrg.enabled
     val haptics = uiState.settings.allowHapticFeedback
-    val dirty = draft != baseline || widgetJson != baselineWidget
+    fun hasChanges() = draft != baseline || widgetJson != baselineWidget
     fun changeWidget(layout: HomeLayout) { widgetJson = layout.encode(); widgetEdited = true }
-    fun saveAndExit() {
-        if (!enabled) return
-        val applied = draft.normalized()
-        saving = true
-        scope.launch {
-            try {
-                if (actions.applyAgendaAppearance(applied, widget)) {
-                    baseline = applied; baselineWidget = widgetJson; confirmExit = false; onBack()
-                } else Toast.makeText(context, R.string.settings_storage_save_error, Toast.LENGTH_LONG).show()
-            } finally { saving = false }
-        }
+    fun reset() {
+        if (saving || !hasChanges()) return
+        draft = baseline
+        widgetJson = baselineWidget
+        widgetEdited = false
+        resizingWidget = false
+        if (baselineWidget == null || baseline.widgetStackKey != null) editingWidget = false
+        // Keep this temporary ID consumed across recreation. The exit transaction releases it.
+        newWidget?.let { observedWidgetId = it.widgetId; widgetRequested = true }
     }
-    fun discardAndExit() {
-        if (saving) return
-        saving = true
-        scope.launch {
-            try {
-                if (actions.discardAgendaWidgetDraft()) { confirmExit = false; onBack() }
-                else Toast.makeText(context, R.string.settings_storage_save_error, Toast.LENGTH_LONG).show()
-            } finally { saving = false }
+    val exit = rememberSettingsEditorExit(onBack) {
+        // Removing a newly added widget can restore the original appearance
+        // while leaving a temporary widget ID that still needs to be released.
+        val dirty = hasChanges()
+        val cleanup = AgendaWidgetDraftKey in uiState.popups || widgetRequested
+        when {
+            saving || (dirty && !enabled) -> false
+            !dirty && !cleanup -> true
+            else -> {
+                saving = true
+                try {
+                    val saved = if (dirty) actions.applyAgendaAppearance(draft.normalized(), widget)
+                        else actions.discardAgendaWidgetDraft()
+                    if (saved) {
+                        baseline = draft
+                        baselineWidget = widgetJson
+                    } else Toast.makeText(context, R.string.settings_storage_save_error, Toast.LENGTH_LONG).show()
+                    saved
+                } finally { saving = false }
+            }
         }
     }
     val back: () -> Unit = {
@@ -122,20 +131,9 @@ internal fun AgendaAppearanceSettings(
             contentPage != null -> contentPage = null
             currentPage != AgendaEditorPage.Overview -> navController.popBackStack()
             editingWidget -> editingWidget = false
-            dirty -> confirmExit = true
-            else -> discardAndExit()
+            else -> exit()
         }
     }
-    if (confirmExit) AlertDialog(
-        onDismissRequest = { if (!saving) confirmExit = false },
-        title = { Text(stringResource(R.string.icon_designer_unsaved_title)) },
-        text = { Text(stringResource(R.string.agenda_unsaved_message)) },
-        confirmButton = { TextButton(::saveAndExit, enabled = enabled) { Text(stringResource(R.string.save)) } },
-        dismissButton = { Row {
-            TextButton({ confirmExit = false }, enabled = !saving) { Text(stringResource(R.string.cancel)) }
-            TextButton(::discardAndExit, enabled = !saving) { Text(stringResource(R.string.icon_designer_discard)) }
-        } }, modifier = Modifier.testTag("agenda_appearance_unsaved"),
-    )
     if (choosingWidgetStack) {
         WidgetStackPickerScreen(uiState, actions, setOfNotNull(draft.widgetStackKey),
             onBack = { choosingWidgetStack = false }, onToggle = { stack ->
@@ -173,9 +171,13 @@ internal fun AgendaAppearanceSettings(
                 }
                 SettingsPreviewScaffold(uiState, title, tag,
                     onBack = { if (currentEntry?.id == entry.id) back() }, previewEnabled = false,
-                    actions = { SettingsApplyAction(stringResource(R.string.save), enabled = pageEnabled,
-                        modifier = Modifier.testTag("agenda_appearance_apply"), onClick = ::saveAndExit) },
+                    actions = { SettingsResetAction(enabled = pageEnabled && hasChanges(), onClick = ::reset,
+                        modifier = Modifier.testTag("agenda_appearance_reset")) },
                 ) { padding ->
+                    if (!LocalEditorContentReady.current) {
+                        EditorLoadingFrames(Modifier.fillMaxSize().padding(padding))
+                        return@SettingsPreviewScaffold
+                    }
                     val contentModifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
                         .padding(horizontal = 16.dp)
                     when (displayed) {
@@ -211,11 +213,13 @@ internal fun AgendaAppearanceSettings(
                             item("widget_heading") { SettingsHeading(stringResource(R.string.agenda_widget_region)) }
                             clockSetting("widget_add") {
                                 SettingsActionItem(stringResource(R.string.settings_add_widget), null, 0, 2, "agenda_widget_add",
-                                    enabled = pageEnabled && widget == null, onClick = actions.addAgendaWidget)
+                                    enabled = pageEnabled && widget == null, leading = { SettingsIcon(R.drawable.ms_widgets) },
+                                    onClick = { widgetRequested = true; actions.addAgendaWidget() })
                             }
                             clockSetting("widget_stack_add") {
                                 SettingsActionItem(stringResource(R.string.widget_stack_add), widgetStack?.name, 1, 2,
-                                    "agenda_widget_stack_add", enabled = pageEnabled, onClick = { choosingWidgetStack = true })
+                                    "agenda_widget_stack_add", enabled = pageEnabled, leading = { SettingsIcon(R.drawable.ms_steppers) },
+                                    onClick = { choosingWidgetStack = true })
                             }
                             if (widgetStack != null) {
                                 clockSetting("widget_stack_preview:${widgetStack.id}") {
@@ -223,7 +227,7 @@ internal fun AgendaAppearanceSettings(
                                 }
                                 clockSetting("widget_stack_remove") {
                                     SettingsActionItem(stringResource(R.string.widget_stack_remove), null, 0, 1,
-                                        "agenda_widget_stack_remove", enabled = pageEnabled) {
+                                        "agenda_widget_stack_remove", enabled = pageEnabled, leading = { SettingsIcon(R.drawable.ms_delete) }) {
                                         draft = draft.copy(widgetStackKey = null)
                                     }
                                 }
@@ -242,7 +246,8 @@ internal fun AgendaAppearanceSettings(
                                         onDelete = { widgetJson = null; widgetEdited = true; editingWidget = false })
                                 }
                                 clockSetting("widget_remove") {
-                                    SettingsActionItem(stringResource(R.string.widget_remove), null, 0, 1, "agenda_widget_remove", enabled = pageEnabled) {
+                                    SettingsActionItem(stringResource(R.string.widget_remove), null, 0, 1, "agenda_widget_remove",
+                                        enabled = pageEnabled, leading = { SettingsIcon(R.drawable.ms_delete) }) {
                                         widgetJson = null; widgetEdited = true; editingWidget = false
                                     }
                                 }
@@ -251,7 +256,8 @@ internal fun AgendaAppearanceSettings(
                             agendaControls(buildList {
                                 add(AgendaControl("hourly_weather") { index, count ->
                                     AgendaNavigationToggle(stringResource(R.string.agenda_hourly_weather), draft.showHourlyWeather, index, count,
-                                        "agenda_hourly_weather", pageEnabled && weatherEnabled, onCheckedChange = { draft = draft.copy(showHourlyWeather = it) },
+                                        "agenda_hourly_weather", pageEnabled && weatherEnabled, R.drawable.ms_sunny,
+                                        onCheckedChange = { draft = draft.copy(showHourlyWeather = it) },
                                         summary = if (uiState.settings.weatherEnabled) null else stringResource(R.string.glance_enable_weather_first),
                                         onClick = { openPage(AgendaEditorPage.Hourly) })
                                 })
@@ -259,13 +265,15 @@ internal fun AgendaAppearanceSettings(
                                     SettingsToggleItem(stringResource(R.string.agenda_undated_tasks),
                                         if (uiState.settings.calendar.tasksOrg.enabled) null else stringResource(R.string.glance_enable_tasks_first),
                                         draft.showUndatedTasks, index, count,
-                                        "agenda_undated_tasks", enabled = pageEnabled && tasksEnabled) { draft = draft.copy(showUndatedTasks = it) }
+                                        "agenda_undated_tasks", enabled = pageEnabled && tasksEnabled,
+                                        leading = { SettingsIcon(R.drawable.ms_check) }) { draft = draft.copy(showUndatedTasks = it) }
                                 })
                             })
                             item("daily_heading") { SettingsHeading(stringResource(R.string.agenda_daily)) }
                             clockSetting("daily_content") {
                                 AgendaNavigationToggle(stringResource(R.string.agenda_daily_content), draft.showDailyContent, 0, 1,
-                                    "agenda_daily_content", pageEnabled, onCheckedChange = { draft = draft.copy(showDailyContent = it) },
+                                    "agenda_daily_content", pageEnabled, R.drawable.ms_calendar_month,
+                                    onCheckedChange = { draft = draft.copy(showDailyContent = it) },
                                     onClick = { openPage(AgendaEditorPage.Daily) })
                             }
                             relatedSettings({ if (pageEnabled) navigate(it) }, SettingsPage.Calendar to R.string.settings_calendar_agenda,
@@ -285,8 +293,8 @@ internal fun AgendaAppearanceSettings(
             }
         }
     }
-    // Child destinations keep NavHost's predictive back. Guard only editor exit and inline panels.
-    BackHandler(enabled = currentPage == AgendaEditorPage.Overview || contentPage != null || hourlyField != null || saving, onBack = back)
+    BackHandler(enabled = saving || contentPage != null || hourlyField != null ||
+        (currentPage == AgendaEditorPage.Overview && editingWidget), onBack = back)
 }
 
 private fun LazyListScope.agendaControls(controls: List<AgendaControl>) {
@@ -295,9 +303,10 @@ private fun LazyListScope.agendaControls(controls: List<AgendaControl>) {
 
 @Composable
 private fun AgendaNavigationToggle(title: String, checked: Boolean, index: Int, count: Int,
-    tag: String, enabled: Boolean, onCheckedChange: (Boolean) -> Unit, summary: String? = null, onClick: () -> Unit,
+    tag: String, enabled: Boolean, @DrawableRes icon: Int, onCheckedChange: (Boolean) -> Unit,
+    summary: String? = null, onClick: () -> Unit,
 ) {
-    SettingsActionItem(title, summary, index, count, tag, enabled = enabled, trailing = {
+    SettingsActionItem(title, summary, index, count, tag, enabled = enabled, leading = { SettingsIcon(icon) }, trailing = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             VerticalDivider(Modifier.height(32.dp))
             Switch(checked, onCheckedChange, enabled = enabled,

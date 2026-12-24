@@ -84,25 +84,28 @@ internal fun ThemeSettings(
                 SettingsToggleItem(
                     stringResource(R.string.settings_dynamic_colors), stringResource(R.string.settings_dynamic_colors_summary),
                     settings.useDynamicColors, 1, 5, "settings_dynamic_colors",
+                    leading = { SettingsIcon(R.drawable.ms_android) },
                 ) { value -> actions.updateSettings { current -> current.copy(useDynamicColors = value) } }
             }
             item {
                 SettingsActionItem(stringResource(R.string.settings_palette_style), settings.paletteStyle.label(), 2, 5,
-                    "settings_palette_style") { dialog = "palette" }
+                    "settings_palette_style", leading = { SettingsIcon(R.drawable.ms_palette) }) { dialog = "palette" }
             }
             item {
-                SettingsActionItem(stringResource(R.string.settings_theme_mode), settings.darkMode.label(), 3, 5, "settings_theme_mode") { dialog = "theme" }
+                SettingsActionItem(stringResource(R.string.settings_theme_mode), settings.darkMode.label(), 3, 5,
+                    "settings_theme_mode", leading = { SettingsIcon(R.drawable.ms_bedtime) }) { dialog = "theme" }
             }
             item {
                 SettingsToggleItem(
                     stringResource(R.string.settings_amoled_mode), stringResource(R.string.settings_amoled_mode_summary),
                     settings.amoledMode, 4, 5, "settings_amoled_mode",
+                    leading = { SettingsIcon(R.drawable.ms_circle) },
                 ) { value -> actions.updateSettings { it.copy(amoledMode = value) } }
             }
             item { Spacer(Modifier.height(16.dp)) }
             item {
                 SettingsActionItem(stringResource(R.string.settings_wallpaper), stringResource(R.string.settings_wallpaper_effects_summary),
-                    0, 1, "settings_wallpaper") { navigate(SettingsPage.Wallpaper) }
+                    0, 1, "settings_wallpaper", leading = { SettingsIcon(R.drawable.ms_crop) }) { navigate(SettingsPage.Wallpaper) }
             }
             relatedSettings(navigate, SettingsPage.IconsFonts to R.string.settings_icons_fonts)
         }
@@ -132,12 +135,17 @@ private fun AccentColorItem(isDynamic: Boolean, selectedColor: Int, style: Palet
         modifier = Modifier.testTag("settings_accent_color"),
         content = {
             Column(Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.settings_accent_color))
-                Text(
-                    stringResource(R.string.settings_dynamic_or_custom),
-                    Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    SettingsIcon(R.drawable.ms_water_drop)
+                    Column {
+                        Text(stringResource(R.string.settings_accent_color))
+                        Text(
+                            stringResource(R.string.settings_dynamic_or_custom),
+                            Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 HorizontalPager(pager, Modifier.fillMaxWidth().padding(top = 18.dp)) { page ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                         pages[page].forEachIndexed { index, color ->

@@ -372,6 +372,8 @@
     <string name="icon_designer_square_corner_radius">Raio da esquina</string>
     <string name="icon_designer_cookie_sides">Cookie · %1$d lados</string>
     <string name="icon_designer_color">Cor</string>
+    <string name="settings_tab_colors">Cores</string>
+    <string name="settings_media_playback">Reprodución</string>
     <string name="icon_designer_invert_background">Inverter a detección do fondo da icona</string>
     <string name="icon_designer_invert_background_summary">Só para imaxes planas: utiliza as zonas claras como símbolo no lugar das zonas escuras</string>
     <string name="icon_designer_tray_color">Cor da bandexa</string>
@@ -473,7 +475,7 @@
     <string name="licenses_full_text">Texto completo</string>
     <string name="licenses_named_full_text">%1$s · Texto completo</string>
     <string name="licenses_link_unavailable">Non hai ningunha aplicación dispoñible para abrir esta ligazón.</string>
-    <string name="clock_style_apply">Aplicar</string>
+    <string name="settings_reset_to_saved">Restablecer os últimos axustes gardados</string>
     <string name="clock_layout">Disposición do reloxo</string>
     <string name="clock_single_line">Horizontal</string>
     <string name="clock_two_lines">Vertical</string>
@@ -715,7 +717,7 @@
     <string name="widget_configuration_launch_error">Non foi posible abrir a configuración deste widget. Téntao de novo.</string>
     <string name="media_keep_while_playing">Manter mentres reproduce</string>
     <string name="media_keep_while_playing_summary">Os esvarados volven á posición orixinal no lugar de desbotar o reprodutor durante a reprodución</string>
-    <string name="lab_swipe_dismiss">Esvara para descartar</string>
+    <string name="lab_swipe_dismiss">Resistencia e distancia ao esvarar para descartar</string>
     <string name="lab_dismiss_resistance">Resistencia ao esvarado</string>
     <string name="lab_dismiss_resistance_summary" formatted="false">Compartido polas notificacións e o reprodutor multimedia. Os valores máis altos crean máis resistencia; o 0 % segue ao teu dedo.</string>
     <string name="lab_dismiss_threshold">Limiar de avance</string>
@@ -947,7 +949,6 @@
     <string name="clock_alignment_divider">Separador de aliñamento</string>
     <string name="clock_move_left">Mover cara á esquerda</string>
     <string name="clock_move_right">Mover cara á dereita</string>
-    <string name="clock_unsaved_message">Non se gardaron os cambios no reloxo nin no calendario.</string>
     <string name="clock_rotate_above_primary">Rotar as rexións por riba da primeira</string>
     <string name="clock_rotate_primary">Rotar a primeira rexión</string>
     <string name="clock_rotate_all">Rotar todas as rexións</string>
@@ -1019,7 +1020,6 @@
     <string name="media_progress_style_wavy">Ondada</string>
     <string name="media_progress_style_circular">Circular</string>
     <string name="media_progress">Barra de progreso</string>
-    <string name="media_unsaved_message">Non se gardaron os cambios no reprodutor multimedia.</string>
     <string name="settings_allow_screen_rotation">Permitir a rotación da pantalla</string>
     <string name="settings_allow_screen_rotation_summary">Siga a configuración de rotación do sistema. Desactiva para manter a pantalla de inicio en retrato.</string>
     <string name="home_pull_protection">Protección contra esvarados accidentais</string>
@@ -1106,7 +1106,6 @@
     <string name="agenda_tasks_first">Amosar primeiro as tarefas</string>
     <string name="agenda_hourly_weather">O tempo por hora</string>
     <string name="agenda_new_task">Nova tarefa</string>
-    <string name="agenda_unsaved_message">Non se gardaron os cambios da túa axenda.</string>
     <string name="weather_field_gusts">Refachos de vento</string>
     <string name="weather_field_wind_speed">Velocidade do vento</string>
     <string name="weather_field_wind_direction">Dirección do vento</string>
@@ -1361,16 +1360,10 @@
     <string name="settings_agenda_panel">Panel da axenda</string>
     <string name="glance_show_on_home">Amosar «Dunha ollada» na pantalla de inicio</string>
     <string name="glance_appearance">Aspecto «Dunha ollada»</string>
-    <string name="glance_presets">Preaxustes e disposición</string>
-    <string name="glance_regions">Rexións e contido</string>
-    <string name="glance_colors">Tipografías e cores</string>
     <string name="glance_sources">Data e accións</string>
     <string name="glance_off">Desactivado</string>
     <string name="glance_connected">Conectado</string>
     <string name="glance_weather_connection">Comprobar a conexión meteorolóxica</string>
-    <string name="glance_unsaved_message">Tes cambios sen gardar en «Dunha ollada».</string>
-    <string name="glance_layout_summary">Orde, espazamento e rotación das rexións</string>
-    <string name="glance_fonts_by_region">Escolle tipografías por rexión</string>
     <string name="glance_empty_region">Ningún contido seleccionado</string>
     <string name="glance_enable_weather_first">Activar O tempo en «Configuración relacionada»</string>
     <string name="glance_enable_tasks_first">Activar Tasks.org en «Configuración relacionada»</string>
@@ -1385,15 +1378,12 @@
     <string name="settings_manage_fonts">Xestionar tipografías</string>
     <string name="settings_font_colors_summary">Texto predeterminado, cores do tema e texto no fondo de pantalla</string>
     <string name="settings_media_appearance">Aparencia do reprodutor multimedia</string>
-    <string name="settings_media_appearance_summary">Disposición, portada do álbum, controis de reprodución e cores</string>
     <string name="settings_search_appearance">Aparencia da procura</string>
     <string name="settings_search_scope">Alcance da procura e coincidencia</string>
     <string name="settings_search_scope_summary">Suxestións, contactos, coincidencia difusa, aplicacións agochadas e calculadora</string>
     <string name="settings_popup_appearance">Aspecto e notificacións das fiestras emerxentes</string>
-    <string name="settings_popup_appearance_summary">Indicadores, vistas previas de notificacións, tipos de letra e cores</string>
-    <string name="settings_popup_swipe">Esvarar para abrir unha fiestra emerxente</string>
-    <string name="settings_popup_swipe_summary">Axusta a distancia e o ángulo do esvarado</string>
-    <string name="settings_dismiss_summary">Resistencia e distancia de esvarado para as notificacións e o reprodutor multimedia</string>
+    <string name="settings_popup_swipe_summary">Aplicacións e cartafoles</string>
+    <string name="settings_dismiss_summary">Notificacións e reprodutor multimedia</string>
     <string name="settings_grace_button_appearance">Aparencia do botón</string>
     <string name="settings_home_gestures_enable">Activar os xestos na pantalla de inicio</string>
     <string name="settings_gesture_recognition">Recoñecemento de xestos</string>

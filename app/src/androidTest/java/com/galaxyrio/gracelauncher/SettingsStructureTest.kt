@@ -5,6 +5,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.galaxyrio.gracelauncher.data.AgendaAppearance
+import com.galaxyrio.gracelauncher.data.LauncherSettings
 import com.galaxyrio.gracelauncher.data.RightScreen
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -20,10 +22,10 @@ class SettingsStructureTest {
     @get:Rule val compose = createComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
-    private fun show(actions: LauncherActions = LauncherActions()) {
+    private fun show(actions: LauncherActions = LauncherActions(), settings: LauncherSettings = LauncherSettings()) {
         compose.setContent {
             GraceLauncherTheme(dynamicColor = false) {
-                LauncherSettingsScreen(LauncherUiState(itemRevision = 1), actions, onBack = {})
+                LauncherSettingsScreen(LauncherUiState(itemRevision = 1, settings = settings), actions, onBack = {})
             }
         }
     }
@@ -41,6 +43,36 @@ class SettingsStructureTest {
             .assertTextContains(context.getString(R.string.settings_popup_description)).performClick()
         compose.onNodeWithTag("shortcuts_folders_settings").assertIsDisplayed()
         compose.onNodeWithText(context.getString(R.string.popups_title)).assertIsDisplayed()
+    }
+
+    @Test fun componentAppearanceLinksOpenTheMatchingToolbarTab() {
+        show()
+        fun checkLink(link: String, title: Int, tab: String) {
+            val label = context.getString(title)
+            setting(link).assertTextContains(label).performClick()
+            compose.onNodeWithTag(tab).assertIsSelected().assertTextContains(label)
+            compose.onNodeWithTag("settings_back").performClick()
+        }
+        setting("settings_category_glance").performClick()
+        compose.onNodeWithTag("glance_preview").assertDoesNotExist()
+        checkLink("glance_presets", R.string.clock_tab_presets, "clock_tab:Presets")
+        checkLink("settings_clock_style", R.string.clock_tab_style, "clock_tab:Style")
+        checkLink("glance_colors", R.string.settings_tab_colors, "clock_tab:Color")
+        compose.onNodeWithTag("settings_back").performClick()
+        setting("settings_category_mediaplayer").performClick()
+        checkLink("media_presets_link", R.string.clock_tab_presets, "media_tab:Presets")
+        checkLink("settings_media_appearance", R.string.clock_tab_style, "media_tab:Style")
+        checkLink("media_colors_link", R.string.settings_tab_colors, "media_tab:Color")
+        compose.onNodeWithTag("settings_back").performClick()
+        setting("settings_category_shortcutsfolders").performClick()
+        checkLink("settings_notification_appearance", R.string.clock_tab_style, "notification_tab:Style")
+        checkLink("notification_fonts_link", R.string.settings_font, "notification_tab:Font")
+        checkLink("notification_colors_link", R.string.settings_tab_colors, "notification_tab:Color")
+        setting("lab_open_popup").assertTextContains(context.getString(R.string.settings_popup_tuning)).performClick()
+        compose.onNodeWithTag("lab_popup").assertIsDisplayed()
+        compose.onNodeWithTag("settings_back").performClick()
+        setting("lab_open_dismiss").assertTextContains(context.getString(R.string.lab_swipe_dismiss)).performClick()
+        compose.onNodeWithTag("lab_dismiss").assertIsDisplayed()
     }
 
     @Test fun gesturesContainHapticsAndWellbeingOpensDirectly() {
@@ -64,20 +96,50 @@ class SettingsStructureTest {
         compose.onNodeWithTag("settings_root").assertIsDisplayed()
     }
 
-    @Test fun returningViaRelatedSettingsResumesAnUnsavedAgendaDraft() {
-        show()
+    @Test fun agendaResetRestoresSavedDailyContentWithoutLeavingOrWriting() {
+        var writes = 0
+        show(actions = LauncherActions(applyAgendaAppearance = { _, _ -> writes++; true }),
+            settings = LauncherSettings(agendaAppearance = AgendaAppearance(showDailyContent = false)))
+        setting("settings_category_agendaappearance").performClick()
+        val reset = compose.onNodeWithTag("agenda_appearance_reset")
+        reset.assertIsDisplayed().assertIsNotEnabled()
+        val controls = compose.onNodeWithTag("agenda_appearance_controls")
+        controls.performScrollToNode(hasTestTag("agenda_daily_content_switch"))
+        val daily = compose.onNodeWithTag("agenda_daily_content_switch")
+        daily.assertIsOff().performClick().assertIsOn()
+        reset.assertIsEnabled().performClick().assertIsNotEnabled()
+        compose.onNodeWithTag("agenda_appearance").assertIsDisplayed()
+        controls.performScrollToNode(hasTestTag("agenda_daily_content_switch"))
+        daily.assertIsOff()
+        compose.runOnIdle { assertEquals(0, writes) }
+        compose.onNodeWithTag("settings_back").performClick()
+        compose.onNodeWithTag("settings_root").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, writes) }
+    }
+
+    @Test fun agendaKeepsItsDraftAcrossRelatedSettingsAndSavesOnlyOnExit() {
+        val savedDailyContent = mutableListOf<Boolean>()
+        show(LauncherActions(applyAgendaAppearance = { appearance, _ ->
+            savedDailyContent += appearance.showDailyContent
+            true
+        }))
         setting("settings_category_agendaappearance").performClick()
         val controls = compose.onNodeWithTag("agenda_appearance_controls")
         controls.performScrollToNode(hasTestTag("agenda_daily_content_switch"))
         compose.onNodeWithTag("agenda_daily_content_switch").assertIsOn().performClick().assertIsOff()
         controls.performScrollToNode(hasTestTag("related_glance"))
         compose.onNodeWithTag("related_glance").performClick()
+        compose.onNodeWithTag("settings_glance").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(savedDailyContent.isEmpty()) }
         setting("calendar_agenda").performClick()
         setting("related_agendaappearance").performClick()
         controls.performScrollToNode(hasTestTag("agenda_daily_content_switch"))
         compose.onNodeWithTag("agenda_daily_content_switch").assertIsOff()
+        compose.runOnIdle { assertTrue(savedDailyContent.isEmpty()) }
         compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("agenda_appearance_unsaved").assertIsDisplayed()
+        compose.onNodeWithTag("agenda_appearance_unsaved").assertDoesNotExist()
+        compose.onNodeWithTag("settings_root").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf(false), savedDailyContent) }
     }
 
     @Test fun tabletsAndFoldablesRememberTheRightScreenWhenSwitchingLayouts() {

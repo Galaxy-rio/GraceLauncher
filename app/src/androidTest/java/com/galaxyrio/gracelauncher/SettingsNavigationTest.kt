@@ -31,15 +31,20 @@ import com.galaxyrio.gracelauncher.data.FolderPlacement
 import com.galaxyrio.gracelauncher.data.GraceButtonLayout
 import com.galaxyrio.gracelauncher.data.GraceButtonSettings
 import com.galaxyrio.gracelauncher.data.GraceButtonVisibility
+import com.galaxyrio.gracelauncher.data.ItemIcon
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.LauncherFolder
 import com.galaxyrio.gracelauncher.data.LauncherSettings
+import com.galaxyrio.gracelauncher.data.MediaCoverLayout
+import com.galaxyrio.gracelauncher.data.MediaPlayerStyle
+import com.galaxyrio.gracelauncher.data.icons.GraceButtonIcon
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherScreen
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.settings.LauncherSettingsScreen
 import com.galaxyrio.gracelauncher.ui.theme.GraceLauncherTheme
 import java.io.File
+import kotlin.math.abs
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
@@ -57,15 +62,23 @@ class SettingsNavigationTest {
     private lateinit var imeBottom: () -> Int
     private lateinit var imeTarget: () -> Int
 
-    private fun showSettings(embedded: Boolean = true, folderId: String? = null) {
+    private fun showSettings(
+        embedded: Boolean = true, folderId: String? = null, initialPage: String? = null,
+        actions: LauncherActions = LauncherActions(),
+        settings: LauncherSettings = LauncherSettings(), itemIcons: Map<String, ItemIcon> = emptyMap(),
+    ) {
+        val state = LauncherUiState(
+            apps = listOf(LauncherApp(ComponentName("test.calendar", "Calendar"), "Calendar", null)),
+            isLoadingApps = false, itemRevision = 1, graceButtonApp = GraceButtonIcon.item(context),
+            settings = settings, itemIcons = itemIcons,
+        )
         compose.setContent {
             val owner = requireNotNull(LocalOnBackPressedDispatcherOwner.current)
             SideEffect { dispatcher = owner.onBackPressedDispatcher }
             GraceLauncherTheme(dynamicColor = false) {
                 LauncherSettingsScreen(
-                    LauncherUiState(apps = listOf(LauncherApp(ComponentName("test.calendar", "Calendar"), "Calendar", null))),
-                    LauncherActions(), onBack = { closes++ },
-                    initialFolderId = folderId, handleRootBack = embedded,
+                    state, actions, onBack = { closes++ },
+                    initialPage = initialPage, initialFolderId = folderId, handleRootBack = embedded,
                 )
             }
         }
@@ -120,6 +133,301 @@ class SettingsNavigationTest {
         compose.onNodeWithTag("settings_root").assertIsDisplayed()
         compose.onNodeWithTag("home_screen_settings").assertDoesNotExist()
         assertEquals(0, closes)
+    }
+
+    @Test fun glanceEditorsAnimateAndSupportPredictiveBack() {
+        showSettings(initialPage = "Glance")
+        fun check(link: String, tab: String) {
+            checkEditorNavigation("settings_glance", link, "settings_clock_style_editor") {
+                compose.onNodeWithTag("clock_tab:$tab").assertIsSelected()
+            }
+        }
+        check("glance_presets", "Presets")
+        check("settings_clock_style", "Style")
+        check("glance_colors", "Color")
+    }
+
+    @Test fun clockPresetsShowEmptyCardsThenFillOneAtATime() {
+        showSettings(initialPage = "Glance")
+        val link = setting("glance_presets")
+        val first = compose.onNodeWithTag("clock_layout:Sacramento")
+        val firstPreview = compose.onNodeWithTag("clock_preset_preview:Sacramento", useUnmergedTree = true)
+        val secondPreview = compose.onNodeWithTag("clock_preset_preview:Bokor", useUnmergedTree = true)
+        compose.mainClock.autoAdvance = false
+        val emptySize = try {
+            link.performClick()
+            compose.mainClock.advanceTimeBy(160)
+            first.assertIsDisplayed()
+            compose.onNodeWithTag("clock_layout:Bokor").assertIsDisplayed()
+            firstPreview.assertDoesNotExist()
+            secondPreview.assertDoesNotExist()
+            val size = first.fetchSemanticsNode().size
+            val previews = compose.onAllNodesWithTag("clock_preset_preview:Sacramento", useUnmergedTree = true)
+            for (frame in 1..30) {
+                compose.mainClock.advanceTimeByFrame()
+                if (previews.fetchSemanticsNodes().isNotEmpty()) break
+            }
+            firstPreview.assertIsDisplayed()
+            secondPreview.assertDoesNotExist()
+            size
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        firstPreview.assertIsDisplayed()
+        secondPreview.assertIsDisplayed()
+        assertEquals(emptySize, first.fetchSemanticsNode().size)
+    }
+
+    @Test fun mediaPlayerEditorsAnimateAndSupportPredictiveBack() {
+        showSettings(initialPage = "MediaPlayer")
+        fun check(link: String, tab: String) {
+            checkEditorNavigation("settings_media_player_page", link, "media_appearance") {
+                compose.onNodeWithTag("media_tab:$tab").assertIsSelected()
+                compose.onNodeWithTag("media_style_reset").assertIsDisplayed().assertIsNotEnabled()
+            }
+        }
+        check("media_presets_link", "Presets")
+        check("settings_media_appearance", "Style")
+        check("media_colors_link", "Color")
+    }
+
+    @Test fun agendaPanelAnimatesAndSupportsPredictiveBack() {
+        showSettings()
+        checkEditorNavigation("settings_root", "settings_category_agendaappearance", "agenda_appearance") {
+            compose.onNodeWithTag("agenda_appearance_reset").assertIsDisplayed().assertIsNotEnabled()
+        }
+    }
+
+    @Test fun agendaSavesOnlyWhenLeavingThePanelAndNotItsChild() {
+        val saved = mutableListOf<Boolean>()
+        showSettings(actions = LauncherActions(applyAgendaAppearance = { style, _ ->
+            saved += style.showDailyContent
+            true
+        }))
+        setting("settings_category_agendaappearance").performClick()
+        val panel = compose.onNodeWithTag("agenda_appearance")
+        val controls = compose.onNodeWithTag("agenda_appearance_controls")
+        controls.performScrollToNode(hasTestTag("agenda_daily_content"))
+        compose.onNodeWithTag("agenda_daily_content_switch").assertIsOn().performClick().assertIsOff()
+        compose.onNodeWithTag("agenda_daily_content").performClick()
+        val child = compose.onNodeWithTag("agenda_daily_content_page")
+        checkCancelledBack(panel, child)
+        completeGesture()
+        child.assertDoesNotExist()
+        val root = compose.onNodeWithTag("settings_root")
+        checkCancelledBack(root, panel)
+        controls.performScrollToNode(hasTestTag("agenda_daily_content_switch"))
+        compose.onNodeWithTag("agenda_daily_content_switch").assertIsOff()
+        compose.runOnIdle { assertTrue(saved.isEmpty()) }
+        completeGesture()
+        root.assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf(false), saved) }
+    }
+
+    @Test fun directlyOpenedMediaEditorSavesOnlyOnCommittedRootBack() {
+        val saved = mutableListOf<MediaCoverLayout>()
+        showSettings(initialPage = "MediaPlayerAppearance", actions = LauncherActions(applyMediaStyle = {
+            saved += it.layout
+            true
+        }))
+        compose.onNodeWithTag("media_style_controls").performScrollToKey("media_layout")
+        val mini = compose.onNodeWithTag("media_layout:Mini", useUnmergedTree = true)
+        mini.performClick()
+        beginGesture(0.5f)
+        cancelGesture()
+        mini.assertIsSelected()
+        compose.runOnIdle { assertEquals(0, closes); assertTrue(saved.isEmpty()) }
+        completeGesture()
+        compose.runOnIdle { assertEquals(1, closes); assertEquals(listOf(MediaCoverLayout.Mini), saved) }
+    }
+
+    @Test fun buttonAppearanceAnimatesAndSupportsPredictiveBack() {
+        showSettings(initialPage = "GraceButton")
+        checkEditorNavigation("settings_grace_button_page", "settings_grace_button_appearance", "icon_designer") {
+            compose.onNodeWithTag("icon_designer_selected_app").assertIsDisplayed()
+            compose.onNodeWithTag("grace_button_appearance_reset").assertIsDisplayed().assertIsNotEnabled()
+        }
+    }
+
+    @Test fun mediaResetRestoresSavedLayoutWithoutLeavingOrWriting() {
+        var writes = 0
+        showSettings(initialPage = "MediaPlayer",
+            settings = LauncherSettings(mediaStyle = MediaPlayerStyle(layout = MediaCoverLayout.Large)),
+            actions = LauncherActions(applyMediaStyle = { writes++; true }))
+        setting("settings_media_appearance").performClick()
+        compose.onNodeWithTag("media_style_controls").performScrollToKey("media_layout")
+        checkChoiceReset("media_style_reset", "media_layout:Large", "media_layout:Mini")
+        compose.onNodeWithTag("media_appearance").assertIsDisplayed()
+        compose.onNodeWithTag("media_tab:Style").assertIsSelected()
+        compose.runOnIdle { assertEquals(0, writes) }
+        completeGesture()
+        compose.onNodeWithTag("settings_media_player_page").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, writes) }
+    }
+
+    @Test fun buttonResetRestoresSavedSymbolWithoutLeavingOrWriting() {
+        var writes = 0
+        showSettings(initialPage = "GraceButton",
+            itemIcons = mapOf(GraceButtonIcon.key to ItemIcon("symbol", name = "search")),
+            actions = LauncherActions(setItemIcon = { _, _ -> writes++; true }))
+        setting("settings_grace_button_appearance").performClick()
+        compose.onNodeWithTag("icon_designer_controls").performScrollToKey("suggestions")
+        checkChoiceReset("grace_button_appearance_reset", "icon_designer_suggestion:search", "icon_designer_suggestion:default")
+        compose.onNodeWithTag("icon_designer").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, writes) }
+        completeGesture()
+        compose.onNodeWithTag("settings_grace_button_page").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(0, writes) }
+    }
+
+    private fun checkChoiceReset(resetTag: String, savedTag: String, changedTag: String) {
+        val reset = compose.onNodeWithTag(resetTag)
+        val saved = compose.onNodeWithTag(savedTag, useUnmergedTree = true)
+        val changed = compose.onNodeWithTag(changedTag, useUnmergedTree = true)
+        saved.assertIsSelected()
+        reset.assertIsDisplayed().assertIsNotEnabled()
+        changed.assertIsNotSelected().performClick().assertIsSelected()
+        saved.assertIsNotSelected()
+        reset.assertIsEnabled().performClick().assertIsNotEnabled()
+        saved.assertIsSelected()
+        changed.assertIsNotSelected()
+    }
+
+    @Test fun mediaPlayerSavesOnceOnlyWhenBackCommits() = checkMediaBack(failFirst = false)
+
+    @Test fun mediaPlayerRetainsDraftForRetryWhenBackSaveFails() = checkMediaBack(failFirst = true)
+
+    private fun checkMediaBack(failFirst: Boolean) {
+        val attempts = mutableListOf<MediaPlayerStyle>()
+        showSettings(initialPage = "MediaPlayer", actions = LauncherActions(applyMediaStyle = { style ->
+            attempts += style
+            // The real repository suspends while the editor holds the gesture.
+            kotlinx.coroutines.delay(50)
+            !failFirst || attempts.size > 1
+        }))
+        setting("settings_media_appearance").performClick()
+        compose.onNodeWithTag("media_style_controls").performScrollToKey("media_layout")
+        checkEditedBack("settings_media_player_page", "media_appearance", "media_style_reset",
+            "media_layout:Mini", attempts, failFirst)
+        assertEquals(MediaCoverLayout.Mini, attempts.last().layout)
+    }
+
+    @Test fun buttonAppearanceSavesOnceOnlyWhenBackCommits() = checkButtonBack(failFirst = false)
+
+    @Test fun buttonAppearanceRetainsDraftForRetryWhenBackSaveFails() = checkButtonBack(failFirst = true)
+
+    private fun checkButtonBack(failFirst: Boolean) {
+        val attempts = mutableListOf<Pair<String, ItemIcon?>>()
+        showSettings(initialPage = "GraceButton", actions = LauncherActions(setItemIcon = { app, icon ->
+            attempts += app.key to icon
+            !failFirst || attempts.size > 1
+        }))
+        setting("settings_grace_button_appearance").performClick()
+        compose.onNodeWithTag("icon_designer_controls").performScrollToKey("suggestions")
+        checkEditedBack("settings_grace_button_page", "icon_designer", "grace_button_appearance_reset",
+            "icon_designer_suggestion:search", attempts, failFirst)
+        val (key, icon) = attempts.last()
+        assertEquals(GraceButtonIcon.key, key)
+        assertEquals("symbol", icon?.kind)
+        assertEquals("search", icon?.name)
+    }
+
+    private fun checkEditedBack(
+        parentTag: String, editorTag: String, resetTag: String, choiceTag: String,
+        attempts: List<*>, failFirst: Boolean,
+    ) {
+        val parent = compose.onNodeWithTag(parentTag)
+        val editor = compose.onNodeWithTag(editorTag)
+        val reset = compose.onNodeWithTag(resetTag)
+        val choice = compose.onNodeWithTag(choiceTag, useUnmergedTree = true)
+        fun assertDraft() {
+            parent.assertDoesNotExist()
+            editor.assertIsDisplayed()
+            reset.assertIsDisplayed().assertIsEnabled()
+            choice.assertIsSelected()
+        }
+        reset.assertIsNotEnabled()
+        choice.assertIsNotSelected().performClick().assertIsSelected()
+        checkCancelledBack(parent, editor)
+        assertDraft()
+        compose.runOnIdle { assertTrue("Cancelled back must not write $choiceTag", attempts.isEmpty()) }
+
+        completeGesture()
+        if (failFirst) {
+            assertDraft()
+            compose.runOnIdle { assertEquals(1, attempts.size) }
+            completeGesture()
+        }
+        parent.assertIsDisplayed()
+        editor.assertDoesNotExist()
+        compose.runOnIdle {
+            assertEquals(if (failFirst) 2 else 1, attempts.size)
+            if (failFirst) assertEquals("Retry must submit the same draft", attempts.first(), attempts.last())
+            assertEquals(0, closes)
+        }
+    }
+
+    private fun setting(tag: String): SemanticsNodeInteraction {
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag(tag))
+        return compose.onNodeWithTag(tag).assertIsEnabled()
+    }
+
+    private fun SemanticsNodeInteraction.x() = fetchSemanticsNode().positionInRoot.x
+
+    private fun checkEditorNavigation(parentTag: String, linkTag: String, editorTag: String, checkContent: () -> Unit) {
+        val parent = compose.onNodeWithTag(parentTag)
+        val editor = compose.onNodeWithTag(editorTag)
+        val link = setting(linkTag)
+        compose.mainClock.autoAdvance = false
+        try {
+            link.performClick()
+            compose.mainClock.advanceTimeBy(96)
+            // Coexistence alone would also pass if one page snapped into place.
+            val parentX = parent.x()
+            val editorX = editor.x()
+            compose.mainClock.advanceTimeBy(64)
+            val parentTravel = parent.x() - parentX
+            val editorTravel = editor.x() - editorX
+            when (linkTag) {
+                "media_presets_link" -> {
+                    compose.onNodeWithTag("media_preset:Default").assertIsDisplayed()
+                    compose.onNodeWithTag("media_preset_preview", useUnmergedTree = true).assertDoesNotExist()
+                }
+                "glance_presets" -> compose.onNodeWithTag("clock_layout:Sacramento").assertIsDisplayed()
+                else -> compose.onNodeWithTag("editor_loading_frames").assertIsDisplayed()
+            }
+            assertTrue("$linkTag must slide both pages in the same direction",
+                abs(parentTravel) > 1f && abs(editorTravel) > 1f && parentTravel * editorTravel > 0f)
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("editor_loading_frames").assertDoesNotExist()
+        if (linkTag == "media_presets_link") {
+            compose.onNodeWithTag("media_preset_preview", useUnmergedTree = true).assertIsDisplayed()
+        }
+        checkContent()
+        checkCancelledBack(parent, editor)
+        checkContent()
+
+        completeGesture()
+        parent.assertIsDisplayed()
+        editor.assertDoesNotExist()
+        assertEquals(0, closes)
+    }
+
+    private fun checkCancelledBack(parent: SemanticsNodeInteraction, editor: SemanticsNodeInteraction) {
+        parent.assertDoesNotExist()
+        val atRest = editor.assertIsDisplayed().x()
+        beginGesture(0.5f)
+        try {
+            parent.assertIsDisplayed()
+            assertTrue("Editor must follow the back gesture", abs(editor.x() - atRest) > 1f)
+        } finally {
+            cancelGesture()
+        }
+        parent.assertDoesNotExist()
+        assertEquals(atRest, editor.assertIsDisplayed().x(), 1f)
     }
 
     @Test fun embeddedRootTracksGestureAndOnlyClosesOnCommit() {

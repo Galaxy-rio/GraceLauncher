@@ -26,6 +26,7 @@ class ClockStyleEditorModesTest {
     @get:Rule val compose = createComposeRule()
     private var state by mutableStateOf(LauncherUiState(isLoadingApps = false))
     private var applied: ClockStyle? = null
+    private var writes = 0
     private var exits = 0
     private var failSave = false
 
@@ -36,6 +37,7 @@ class ClockStyleEditorModesTest {
                 val actions = LauncherActions(
                     updateSettings = { change -> state = state.copy(settings = change(state.settings)) },
                     applyClockStyle = { saved ->
+                        writes++
                         if (!failSave) {
                             applied = saved
                             state = state.copy(settings = state.settings.copy(clockStyle = saved))
@@ -56,10 +58,10 @@ class ClockStyleEditorModesTest {
         return compose.onNodeWithTag(tag)
     }
 
-    private fun findLayout(layout: ClockLayout): SemanticsNodeInteraction {
-        findControl("clock_layout_selector")
-        compose.onNodeWithTag("clock_layout_options", useUnmergedTree = true).performScrollToNode(hasTestTag("clock_layout:${layout.name}"))
-        return compose.onNodeWithTag("clock_layout:${layout.name}")
+    private fun findLayout(layout: ClockLayout) = findControl("clock_layout:${layout.name}")
+
+    private fun expand(vararg regions: ClockRegion) {
+        regions.forEach { region -> findControl("clock_region_heading:${region.name}").performClick() }
     }
 
     private fun element(region: ClockRegion, element: ClockElement) =
@@ -82,12 +84,17 @@ class ClockStyleEditorModesTest {
         screenshot("clock-regions-primary.png")
         compose.onNodeWithTag("clock_tab:Style").assertIsSelected()
         compose.onNodeWithTag("clock_layout_selector").assertDoesNotExist()
-        ClockRegion.entries.forEach { region ->
+        listOf(ClockRegion.Primary, ClockRegion.Secondary, ClockRegion.Tertiary).forEach { region ->
+            expand(region)
             ClockElement.entries.forEach { element(region, it).assertExists() }
         }
+        findControl("clock_region_heading:Agenda").assertExists()
+        findControl("clock_region_heading:Task").assertExists()
+        findControl("clock_layout_heading").assertExists()
 
         tab("Presets")
         compose.onNodeWithTag("clock_tab:Presets").assertIsSelected()
+        compose.onNodeWithTag("clock_preset_layout").assertDoesNotExist()
         ClockLayout.entries.filter { !it.allowsCustomFont }.forEach { findLayout(it).assertExists() }
         listOf(ClockLayout.SingleLine, ClockLayout.TwoLines, ClockLayout.Week).forEach {
             compose.onNodeWithTag("clock_layout:${it.name}").assertDoesNotExist()
@@ -96,8 +103,68 @@ class ClockStyleEditorModesTest {
         compose.runOnIdle { assertNull(applied) }
     }
 
-    @Test fun selectingAcrossGroupsMovesAnElementAndDoesNotSaveUntilApply() {
+    private fun slideOffset(incomingTag: String, checkPreview: Boolean = true, navigate: () -> Unit): Float {
+        val incoming = compose.onNodeWithTag(incomingTag, useUnmergedTree = true)
+        val preview = compose.onNodeWithTag("clock_style_preview")
+        val initialBounds = if (checkPreview) preview.fetchSemanticsNode().boundsInRoot else null
+        compose.mainClock.autoAdvance = false
+        val midX = try {
+            navigate()
+            compose.mainClock.advanceTimeBy(112)
+            if (checkPreview) assertEquals(initialBounds, preview.fetchSemanticsNode().boundsInRoot)
+            incoming.fetchSemanticsNode().positionInRoot.x
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+        compose.waitForIdle()
+        val finalX = incoming.assertIsDisplayed().fetchSemanticsNode().positionInRoot.x
+        if (checkPreview) assertEquals(initialBounds, preview.fetchSemanticsNode().boundsInRoot)
+        assertTrue("$incomingTag must travel horizontally", kotlin.math.abs(midX - finalX) > 1f)
+        return midX - finalX
+    }
+
+    @Test fun styleAndColorSlideUnderOneStationaryPreview() {
         show()
+        val forward = slideOffset("clock_color:HourTens") { tab("Color") }
+        compose.onNodeWithTag("clock_fonts_heading").assertDoesNotExist()
+        val back = slideOffset("clock_region_heading:Primary") { tab("Style") }
+        assertTrue(forward * back < 0f)
+        compose.runOnIdle { assertNull(applied) }
+    }
+
+    @Test fun contentPickerSlidesBelowPreviewAndReturnsToTheSameRow() {
+        show()
+        expand(ClockRegion.Agenda)
+        val row = findControl("clock_agenda_contents")
+        val rowY = row.fetchSemanticsNode().positionInRoot.y
+        val forward = slideOffset("clock_agenda_field_picker") { row.performClick() }
+        compose.onNodeWithTag("clock_style_toolbar").assertDoesNotExist()
+        val back = slideOffset("clock_style_controls") { compose.onNodeWithTag("settings_back").performClick() }
+        assertTrue(forward * back < 0f)
+        compose.onNodeWithTag("clock_tab:Style").assertIsSelected()
+        assertEquals(rowY, row.assertIsDisplayed().fetchSemanticsNode().positionInRoot.y, 1f)
+        compose.runOnIdle { assertNull(applied); assertEquals(0, exits) }
+    }
+
+    @Test fun shadowEditorSlidesOverTheWholeScreenAndLeavesTheClockDraftIntact() {
+        show()
+        setSize(100f)
+        val row = findControl("clock_font_shadow")
+        val forward = slideOffset("settings_font_shadow", checkPreview = false) { row.performClick() }
+        compose.onNodeWithTag("clock_style_preview").assertDoesNotExist()
+        val back = slideOffset("settings_clock_style_editor", checkPreview = false) {
+            compose.onNodeWithTag("settings_back").performClick()
+        }
+        assertTrue(forward * back < 0f)
+        row.assertIsDisplayed()
+        compose.runOnIdle { assertNull(applied); assertEquals(0, exits) }
+        compose.onNodeWithTag("settings_back").performClick()
+        compose.runOnIdle { assertEquals(100, requireNotNull(applied).resolvedRegions().face(ClockElement.Clock).size) }
+    }
+
+    @Test fun selectingAcrossGroupsMovesAnElementAndDoesNotSaveUntilBack() {
+        show()
+        expand(ClockRegion.Primary, ClockRegion.Secondary, ClockRegion.Tertiary)
         element(ClockRegion.Secondary, ClockElement.Clock).assertIsOff().assertIsNotEnabled()
         element(ClockRegion.Tertiary, ClockElement.Clock).assertIsOff().assertIsNotEnabled()
         element(ClockRegion.Primary, ClockElement.Clock).performClick()
@@ -111,7 +178,7 @@ class ClockStyleEditorModesTest {
             .assertIsNotEnabled()
         element(ClockRegion.Primary, ClockElement.Weather).assertIsOn()
         compose.runOnIdle { assertNull(applied); assertEquals(ClockStyle(), state.settings.clockStyle) }
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
         compose.runOnIdle {
             val regions = requireNotNull(applied).resolvedRegions()
             assertEquals(ClockElement.Weather, regions.primary)
@@ -122,13 +189,14 @@ class ClockStyleEditorModesTest {
 
     @Test fun clearingPrimaryHidesItsControlsAndLeavesTheOtherRegionsSelected() {
         show()
+        expand(ClockRegion.Primary, ClockRegion.Secondary)
         findControl("clock_font_selector").assertExists()
         element(ClockRegion.Primary, ClockElement.Clock).assertIsOn().performClick()
         compose.onNodeWithTag("clock_primary_alignment").assertDoesNotExist()
         compose.onNodeWithTag("clock_font_selector").assertDoesNotExist()
         compose.onNodeWithTag("clock_size_item").assertDoesNotExist()
         element(ClockRegion.Secondary, ClockElement.Date).assertIsOn()
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
         compose.runOnIdle {
             assertNull(requireNotNull(applied).resolvedRegions().primary)
             assertEquals(ClockRegions().secondary.selected, requireNotNull(applied).resolvedRegions().secondary.selected)
@@ -137,6 +205,7 @@ class ClockStyleEditorModesTest {
 
     @Test fun pointerDragsMoveIconsAndDividerWithoutTogglingSelection() {
         show()
+        expand(ClockRegion.Primary, ClockRegion.Secondary)
         drag(ClockRegion.Secondary, "Weather", "Weekday")
         drag(ClockRegion.Secondary, "Divider", "Date")
         // A locked Primary element remains a sortable, unselected slot.
@@ -149,7 +218,7 @@ class ClockStyleEditorModesTest {
         findControl("clock_secondary_elements")
         screenshot("clock-regions-secondary.png")
         compose.runOnIdle { assertNull(applied) }
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
         compose.runOnIdle {
             val row = requireNotNull(applied).resolvedRegions().secondary
             assertEquals(listOf(ClockElement.Weather, ClockElement.Weekday,
@@ -170,6 +239,7 @@ class ClockStyleEditorModesTest {
 
     @Test fun miscReordersRegionsWithoutChangingTheirContent() {
         show()
+        findControl("clock_layout_heading").performClick()
         findControl("clock_region_order")
         val list = compose.onNodeWithTag("clock_region_order_list", useUnmergedTree = true)
         val origin = list.fetchSemanticsNode().boundsInRoot.topLeft
@@ -181,12 +251,13 @@ class ClockStyleEditorModesTest {
         list.performTouchInput { moveTo(end, delayMillis = 100) }
         compose.waitForIdle()
         list.performTouchInput { up() }
-        findControl("clock_primary_elements")
+        findControl("clock_region_heading:Primary")
         findControl("clock_region_order")
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
         compose.runOnIdle {
             val regions = requireNotNull(applied).resolvedRegions()
-            assertEquals(listOf(ClockRegion.Secondary, ClockRegion.Tertiary, ClockRegion.Primary), regions.regionOrder)
+            assertEquals(listOf(ClockRegion.Secondary, ClockRegion.Tertiary, ClockRegion.Primary,
+                ClockRegion.Agenda, ClockRegion.Task), regions.regionOrder)
             assertEquals(ClockElement.Clock, regions.primary)
             assertEquals(ClockRegions().secondary, regions.secondary)
         }
@@ -194,6 +265,7 @@ class ClockStyleEditorModesTest {
 
     @Test fun clockAndWeatherOptionsFollowTheRegionThatOwnsTheElement() {
         show()
+        expand(ClockRegion.Primary, ClockRegion.Secondary, ClockRegion.Tertiary)
         findControl("clock_secondary_weather_icons").assertExists()
         element(ClockRegion.Primary, ClockElement.Clock).performClick()
         element(ClockRegion.Secondary, ClockElement.Clock).performClick()
@@ -208,7 +280,7 @@ class ClockStyleEditorModesTest {
         findControl("clock_primary_weather_icons").assertExists()
         element(ClockRegion.Secondary, ClockElement.Weather).assertIsNotEnabled()
         element(ClockRegion.Tertiary, ClockElement.Weather).assertIsNotEnabled()
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
         compose.runOnIdle {
             val regions = requireNotNull(applied).resolvedRegions()
             assertEquals(ClockElement.Weather, regions.primary)
@@ -220,12 +292,13 @@ class ClockStyleEditorModesTest {
 
     @Test fun rotationSwitchesRetainPrimaryWhileAllIsOnAndCanBothBeOff() {
         show()
+        findControl("clock_layout_heading").performClick()
         findControl("clock_rotate_primary").performClick().assertIsOn()
         findControl("clock_rotate_all").assertIsOff().performClick().assertIsOn()
         findControl("clock_rotate_primary").assertIsOn()
         findControl("clock_rotate_all").performClick().assertIsOff()
         findControl("clock_rotate_primary").assertIsOn().performClick().assertIsOff().performClick()
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
         compose.runOnIdle {
             val regions = requireNotNull(applied).resolvedRegions()
             assertFalse(regions.rotateAbovePrimary)
@@ -235,55 +308,76 @@ class ClockStyleEditorModesTest {
     }
 
     private fun setSize(value: Float) {
+        expand(ClockRegion.Primary)
         findControl("clock_size_item")
         compose.onNodeWithTag("clock_size", useUnmergedTree = true)
             .performSemanticsAction(SemanticsActions.SetProgress) { it(value) }
     }
 
-    @Test fun appBarBackOffersCancelDiscardOrSaveWithoutLosingTheDraft() {
+    @Test fun appBarBackSavesChangesOnceAndExits() {
         show()
         setSize(100f)
         compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("clock_unsaved").assertIsDisplayed()
-        compose.onNodeWithTag("clock_unsaved_cancel").performClick()
-        compose.onNodeWithTag("clock_unsaved").assertDoesNotExist()
-        compose.runOnIdle { assertNull(applied); assertEquals(0, exits) }
-        compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("clock_unsaved_save").performClick()
         compose.runOnIdle {
+            assertEquals(1, writes)
             assertEquals(100, requireNotNull(applied).resolvedRegions().face(ClockElement.Clock).size)
             assertEquals(1, exits)
         }
     }
 
-    @Test fun systemBackAlsoGuardsChangesAndDiscardDoesNotSave() {
+    @Test fun systemBackSavesChangesOnceAndExits() {
         show()
         setSize(100f)
         pressBack()
-        compose.onNodeWithTag("clock_unsaved").assertIsDisplayed()
-        compose.onNodeWithTag("clock_unsaved_discard").performClick()
-        compose.runOnIdle { assertNull(applied); assertEquals(1, exits) }
+        compose.runOnIdle {
+            assertEquals(1, writes)
+            assertEquals(100, requireNotNull(applied).resolvedRegions().face(ClockElement.Clock).size)
+            assertEquals(1, exits)
+        }
     }
 
-    @Test fun revertingTheOnlyEditDoesNotPromptForUnsavedChanges() {
+    @Test fun revertingTheOnlyEditExitsWithoutWriting() {
         show()
         setSize(100f)
         compose.onNodeWithTag("clock_size_reset", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("settings_back").performClick()
-        compose.onNodeWithTag("clock_unsaved").assertDoesNotExist()
-        compose.runOnIdle { assertNull(applied); assertEquals(1, exits) }
+        compose.runOnIdle { assertEquals(0, writes); assertNull(applied); assertEquals(1, exits) }
     }
 
-    @Test fun failedSaveFromExitDialogKeepsDraftAndCanBeRetried() {
+    @Test fun resetRestoresTheSavedPresetSelectionWithoutSavingOrExiting() {
+        show(ClockStyle(layout = ClockLayout.DoublePlaster))
+        tab("Presets")
+        val reset = compose.onNodeWithTag("clock_style_reset")
+        reset.assertIsNotEnabled()
+        findLayout(ClockLayout.DoublePlaster).assertIsSelected()
+        findLayout(ClockLayout.SacramentoWeek).performClick().assertIsSelected()
+        reset.assertIsEnabled().performClick()
+        compose.onNodeWithTag("clock_tab:Presets").assertIsSelected()
+        findLayout(ClockLayout.SacramentoWeek).assertIsNotSelected()
+        findLayout(ClockLayout.DoublePlaster).assertIsSelected()
+        reset.assertIsNotEnabled()
+        compose.runOnIdle { assertEquals(0, writes); assertEquals(0, exits) }
+    }
+
+    @Test fun failedBackSaveKeepsDraftAndCanBeRetried() {
+        failSave = true
         show()
         setSize(100f)
         compose.onNodeWithTag("settings_back").performClick()
-        compose.runOnIdle { failSave = true }
-        compose.onNodeWithTag("clock_unsaved_save").performClick()
-        compose.onNodeWithTag("clock_unsaved").assertIsDisplayed()
-        compose.runOnIdle { assertNull(applied); assertEquals(0, exits); failSave = false }
-        compose.onNodeWithTag("clock_unsaved_save").performClick()
-        compose.runOnIdle { assertNotNull(applied); assertEquals(1, exits) }
+        compose.onNodeWithTag("settings_clock_style_editor").assertIsDisplayed()
+        compose.onNodeWithTag("clock_style_reset").assertIsEnabled()
+        compose.runOnIdle {
+            assertEquals(1, writes)
+            assertNull(applied)
+            assertEquals(0, exits)
+            failSave = false
+        }
+        compose.onNodeWithTag("settings_back").performClick()
+        compose.runOnIdle {
+            assertEquals(2, writes)
+            assertEquals(100, requireNotNull(applied).resolvedRegions().face(ClockElement.Clock).size)
+            assertEquals(1, exits)
+        }
     }
 
     @Test fun applyingAPresetCopiesItsTypographyAndRestoresVisiblePartsInRegions() {
@@ -293,14 +387,14 @@ class ClockStyleEditorModesTest {
 
         tab("Presets")
         findLayout(ClockLayout.DoublePlaster).performClick()
+        tab("Style")
         compose.onNodeWithTag("clock_style_preview_text", useUnmergedTree = true).assertExists()
         compose.onNodeWithTag("home_weather").assertExists()
-        tab("Style")
-        findControl("clock_size_item")
-        compose.onNodeWithTag("clock_size", useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(100f) }
-        findControl("clock_show_leading_zero").performClick()
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        setSize(100f)
+        // Scrolling into view can leave the row behind the floating toolbar.
+        findControl("clock_show_leading_zero").assertIsOn()
+            .performSemanticsAction(SemanticsActions.OnClick).assertIsOff()
+        compose.onNodeWithTag("settings_back").performClick()
 
         compose.runOnIdle {
             val saved = requireNotNull(applied)
@@ -333,7 +427,7 @@ class ClockStyleEditorModesTest {
         compose.onNodeWithTag("icon_designer_color_close").performScrollTo().performClick()
         tab("Style")
         tab("Color")
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
 
         compose.runOnIdle {
             assertEquals(IconColor(0xFF12AB34.toInt()), requireNotNull(applied).colors[ClockColorPart.HourTens])
@@ -346,9 +440,7 @@ class ClockStyleEditorModesTest {
 
     @Test fun editingASavedFontColorAndReturningKeepsTheClockDraftAndRelativeOffsets() {
         show(navigation = true)
-        findControl("clock_size_item")
-        compose.onNodeWithTag("clock_size", useUnmergedTree = true)
-            .performSemanticsAction(SemanticsActions.SetProgress) { it(100f) }
+        setSize(100f)
         tab("Color")
         findControl("clock_color:HourTens").performClick()
         compose.onNodeWithTag("font_color_presets").performScrollTo().performClick()
@@ -372,7 +464,7 @@ class ClockStyleEditorModesTest {
         compose.onNodeWithTag("settings_clock_style_editor").assertExists()
         compose.onNodeWithTag("icon_designer_color_source:Theme", useUnmergedTree = true).assertIsSelected()
         compose.onNodeWithTag("icon_designer_color_close").performScrollTo().performClick()
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
         compose.runOnIdle {
             assertEquals(IconColor(0xFF345678.toInt()), state.settings.fontColors.color(FontColors.PrimaryId))
             val saved = requireNotNull(applied)
@@ -384,13 +476,14 @@ class ClockStyleEditorModesTest {
 
     @Test fun previewWeatherUsesItsRegionSelectionIndependentlyOfTheWeatherFeature() {
         show()
+        expand(ClockRegion.Secondary)
         compose.runOnIdle { assertFalse(state.settings.weatherEnabled) }
         compose.onNodeWithTag("home_weather").assertExists()
         element(ClockRegion.Secondary, ClockElement.Weather).performClick()
         compose.onNodeWithTag("home_weather").assertDoesNotExist()
         compose.runOnIdle { state = state.copy(settings = state.settings.copy(weatherEnabled = true)) }
         compose.onNodeWithTag("home_weather").assertDoesNotExist()
-        compose.onNodeWithTag("clock_style_apply").performClick()
+        compose.onNodeWithTag("settings_back").performClick()
 
         compose.runOnIdle {
             assertTrue(state.settings.weatherEnabled)
