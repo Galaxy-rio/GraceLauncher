@@ -32,6 +32,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -116,7 +118,8 @@ internal fun SettingsScaffold(
         (TopAppBarDefaults.LargeAppBarCollapsedHeight -
             TopAppBarDefaults.LargeFlexibleAppBarWithoutSubtitleExpandedHeight).toPx()
     }
-    val scrollBehavior = if (fixedCollapsed) {
+    val pinned = fixedCollapsed || LocalSettingsDetailPane.current
+    val scrollBehavior = if (pinned) {
         TopAppBarDefaults.pinnedScrollBehavior(
             state = rememberTopAppBarState(
                 initialHeightOffsetLimit = collapsedOffset,
@@ -129,8 +132,8 @@ internal fun SettingsScaffold(
     }
     // Keep the same flexible bar, including its typography and insets. Pin its
     // collapsed state even when font scaling changes the measured height limit.
-    LaunchedEffect(fixedCollapsed, scrollBehavior.state.heightOffsetLimit) {
-        if (fixedCollapsed) scrollBehavior.state.heightOffset = scrollBehavior.state.heightOffsetLimit
+    LaunchedEffect(pinned, scrollBehavior.state.heightOffsetLimit) {
+        if (pinned) scrollBehavior.state.heightOffset = scrollBehavior.state.heightOffsetLimit
     }
     val storage = LocalSettingsStorageState.current
     val containerColor = if (wallpaperBackground) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer
@@ -142,7 +145,7 @@ internal fun SettingsScaffold(
     val headerButtonSize = (with(LocalDensity.current) { titleHeight.toDp() } + 16.dp).coerceAtLeast(48.dp)
     Scaffold(
         modifier = modifier.fillMaxSize().testTag(tag).then(
-            if (fixedCollapsed) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+            if (pinned) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         ),
         containerColor = containerColor,
         // Transparent wallpaper pages cannot infer an on-color from their container.
@@ -161,7 +164,8 @@ internal fun SettingsScaffold(
                         }
                     } else {
                         // Match the capsule's text inset when collapsed, retaining the expanded title's original margin.
-                        Text(title, Modifier.padding(start = 4.dp + 16.dp * scrollBehavior.state.collapsedFraction))
+                        Text(title, Modifier.padding(start = 4.dp + 16.dp * scrollBehavior.state.collapsedFraction),
+                            maxLines = if (pinned) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
                     }
                 },
                 navigationIcon = {
@@ -273,8 +277,13 @@ internal fun SettingsAppBarAction(
 }
 
 @Composable
-internal fun SettingsList(padding: PaddingValues, content: LazyListScope.() -> Unit) {
+internal fun SettingsList(
+    padding: PaddingValues,
+    state: LazyListState = rememberLazyListState(),
+    content: LazyListScope.() -> Unit,
+) {
     LazyColumn(
+        state = state,
         modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding().padding(horizontal = 16.dp).testTag("settings_list"),
         contentPadding = PaddingValues(bottom = 24.dp + LocalSettingsBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),

@@ -56,6 +56,7 @@ internal fun FontShadowSettings(uiState: LauncherUiState, initial: FontShadow,
     var baseline by rememberSaveable(stateSaver = FontShadowSaver) { mutableStateOf(initial.normalized()) }
     var colorOpen by rememberSaveable { mutableStateOf(false) }
     var confirmExit by rememberSaveable { mutableStateOf(false) }
+    var changeSection by remember { mutableStateOf<(() -> Unit)?>(null) }
     var saving by remember { mutableStateOf(false) }
     val enabled = !saving && LocalSettingsStorageState.current.canEdit
     val listState = rememberLazyListState()
@@ -71,7 +72,7 @@ internal fun FontShadowSettings(uiState: LauncherUiState, initial: FontShadow,
                 if (onSave(value)) {
                     baseline = value
                     confirmExit = false
-                    onBack()
+                    (changeSection ?: onBack)()
                 } else Toast.makeText(context, R.string.settings_storage_save_error, Toast.LENGTH_LONG).show()
             } finally { saving = false }
         }
@@ -84,6 +85,20 @@ internal fun FontShadowSettings(uiState: LauncherUiState, initial: FontShadow,
         }
     }
     BackHandler(onBack = back)
+    SettingsSectionChangeHandler { proceed ->
+        if (!saving) {
+            if (draft == baseline) proceed() else {
+                changeSection = proceed
+                confirmExit = true
+            }
+        }
+    }
+    fun cancelExit() {
+        if (!saving) {
+            changeSection = null
+            confirmExit = false
+        }
+    }
     SettingsPreviewScaffold(uiState, stringResource(R.string.clock_font_shadow), "settings_font_shadow", back,
         actions = {
             SettingsApplyAction(stringResource(R.string.save), onClick = ::save,
@@ -124,14 +139,14 @@ internal fun FontShadowSettings(uiState: LauncherUiState, initial: FontShadow,
             }
         }
     }
-    if (confirmExit) AlertDialog(onDismissRequest = { if (!saving) confirmExit = false },
+    if (confirmExit) AlertDialog(onDismissRequest = ::cancelExit,
         title = { Text(stringResource(R.string.icon_designer_unsaved_title)) },
         text = { Text(stringResource(R.string.font_shadow_unsaved_message)) },
         confirmButton = { TextButton(onClick = ::save, enabled = enabled) { Text(stringResource(R.string.save)) } },
         dismissButton = {
             Row {
-                TextButton(onClick = { confirmExit = false }, enabled = !saving) { Text(stringResource(R.string.cancel)) }
-                TextButton(onClick = { confirmExit = false; onBack() }, enabled = !saving) {
+                TextButton(onClick = ::cancelExit, enabled = !saving) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { confirmExit = false; (changeSection ?: onBack)() }, enabled = !saving) {
                     Text(stringResource(R.string.icon_designer_discard))
                 }
             }

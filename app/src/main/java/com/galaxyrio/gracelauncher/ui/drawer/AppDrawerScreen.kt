@@ -251,13 +251,17 @@ private fun DrawerCells(row: DrawerRow, dualColumn: Boolean, modifier: Modifier,
         Box(modifier) { content(row.first) }
         return
     }
+    AppListPair(modifier, first = { content(row.first) }) {
+        row.second?.let { item -> key(item.key) { content(item) } }
+    }
+}
+
+/** Keep the second column even at an odd section end. Each row supplies its own inset. */
+@Composable
+internal fun AppListPair(modifier: Modifier = Modifier, first: @Composable () -> Unit, second: @Composable () -> Unit = {}) {
     Row(modifier.fillMaxWidth()) {
-        Box(Modifier.weight(1f)) { content(row.first) }
-        // Reserve the right cell even at an odd section end. Both cells keep
-        // their own row inset, and the tallest determines the next row's origin.
-        Box(Modifier.weight(1f)) {
-            row.second?.let { item -> key(item.key) { content(item) } }
-        }
+        Box(Modifier.weight(1f)) { first() }
+        Box(Modifier.weight(1f)) { second() }
     }
 }
 

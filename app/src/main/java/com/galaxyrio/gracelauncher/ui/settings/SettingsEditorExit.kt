@@ -19,9 +19,22 @@ import kotlinx.coroutines.launch
 
 internal class SettingsEditorExit {
     var save by mutableStateOf<(suspend () -> Boolean)?>(null)
+    var requestSectionChange: ((proceed: () -> Unit) -> Unit)? = null
 }
 
 internal val LocalSettingsEditorExit = compositionLocalOf<SettingsEditorExit?> { null }
+
+/** Editors with an explicit Save/Discard dialog decide when a directory click may proceed. */
+@Composable
+internal fun SettingsSectionChangeHandler(onRequest: (proceed: () -> Unit) -> Unit) {
+    val owner = LocalSettingsEditorExit.current ?: return
+    val request by rememberUpdatedState(onRequest)
+    DisposableEffect(owner) {
+        val handler: (proceed: () -> Unit) -> Unit = { proceed -> request(proceed) }
+        owner.requestSectionChange = handler
+        onDispose { if (owner.requestSectionChange === handler) owner.requestSectionChange = null }
+    }
+}
 
 /** The app bar and a completed system back use the same save operation. Opening a
  * child destination or cancelling the gesture leaves the editable draft alone. */

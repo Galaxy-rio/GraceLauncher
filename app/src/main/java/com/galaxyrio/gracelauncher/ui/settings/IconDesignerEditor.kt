@@ -80,6 +80,7 @@ internal fun IconDesignerSettings(
     var sourcePicker by rememberSaveable { mutableStateOf(false) }
     var colorPicker by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingAction by rememberSaveable { mutableStateOf<String?>(null) }
+    var changeSection by remember { mutableStateOf<(() -> Unit)?>(null) }
     var selection by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var saving by remember { mutableStateOf(false) }
     val specialChoice = special
@@ -144,7 +145,7 @@ internal fun IconDesignerSettings(
     }
     fun perform(target: String) {
         when {
-            target == "exit" -> scope.launch { cleanImports(); onBack() }
+            target == "exit" -> scope.launch { cleanImports(); (changeSection ?: onBack)() }
             target == "choose" -> onChooseApp()
             target.startsWith("page:") -> {
                 colorPicker = null; sourcePicker = false; selection = emptyList()
@@ -215,15 +216,27 @@ internal fun IconDesignerSettings(
         }
     }
     BackHandler(enabled = !buttonAppearance || saving || sourcePicker || colorPicker != null, onBack = back)
+    if (!buttonAppearance) SettingsSectionChangeHandler { proceed ->
+        if (!saving && pendingAction == null) {
+            changeSection = proceed
+            request("exit")
+        }
+    }
+    fun cancelExit() {
+        if (!saving) {
+            pendingAction = null
+            changeSection = null
+        }
+    }
     val pending = pendingAction.takeUnless { buttonAppearance }
     if (pending != null) AlertDialog(
-        onDismissRequest = { if (!saving) pendingAction = null },
+        onDismissRequest = ::cancelExit,
         title = { Text(stringResource(R.string.icon_designer_unsaved_title)) },
         text = { Text(stringResource(R.string.icon_designer_unsaved_message)) },
         confirmButton = { TextButton(onClick = { save(pending) }, enabled = !saving) { Text(stringResource(R.string.save)) } },
         dismissButton = {
             Row {
-                TextButton(onClick = { pendingAction = null }, enabled = !saving) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = ::cancelExit, enabled = !saving) { Text(stringResource(R.string.cancel)) }
                 TextButton(onClick = {
                     saving = true
                     scope.launch {

@@ -69,6 +69,7 @@ internal fun GraceButtonPositionSettings(uiState: LauncherUiState, actions: Laun
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
           // A roughly 2:1 window onto the desktop; only the mask changes, never the button scale.
           val previewHeight = ((maxWidth - 32.dp) / 2f).coerceIn(0.dp, maxHeight / 2f)
+          val paneWidth = if (LocalSettingsDetailPane.current) maxWidth.value else null
           Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().weight(1f).settingsPreviewScrim(previewBelow = true).padding(horizontal = 16.dp)) {
               LazyColumn(Modifier.fillMaxSize().clip(settingsPreviewControlsShape()).testTag("grace_button_position_controls"),
@@ -127,6 +128,7 @@ internal fun GraceButtonPositionSettings(uiState: LauncherUiState, actions: Laun
               }
             }
             GraceButtonPositionPreview(uiState, draft, viewportLeft, viewportWidth, viewportHeight, topInset, bottomInset, enabled,
+                paneWidth = paneWidth,
                 onCommit = { commit(it) },
                 modifier = Modifier.fillMaxWidth()
                     .padding(top = 12.dp, bottom = 12.dp + LocalSettingsBottomInset.current).height(previewHeight))
@@ -160,7 +162,7 @@ private fun <T : Enum<T>> GraceButtonChoices(options: List<T>, selected: T, enab
 @Composable
 private fun GraceButtonPositionPreview(uiState: LauncherUiState, layout: GraceButtonLayout,
     viewportLeft: Float, viewportWidth: Float, viewportHeight: Float, topInset: Float, bottomInset: Float, enabled: Boolean,
-    onCommit: (GraceButtonLayout) -> Unit, modifier: Modifier = Modifier) {
+    paneWidth: Float?, onCommit: (GraceButtonLayout) -> Unit, modifier: Modifier = Modifier) {
     val latest by rememberUpdatedState(layout)
     val commit by rememberUpdatedState(onCommit)
     // Follow the finger in placement only. Controls and persistence update once
@@ -174,13 +176,19 @@ private fun GraceButtonPositionPreview(uiState: LauncherUiState, layout: GraceBu
     val origin by rememberUpdatedState(previewOrigin)
     val pixelsPerDp = density.density
     val bounds = layout.bounds(viewportWidth, viewportHeight, topInset, bottomInset)
+    // Map the full desktop's horizontal travel into the detail pane. Keep the actual
+    // button size and convert drags back to desktop distances before persisting them.
+    val travelScale = if (paneWidth == null) 1f else
+        (paneWidth - bounds.size).coerceAtLeast(1f) / (viewportWidth - bounds.size).coerceAtLeast(1f)
+    fun previewX(left: Float, preview: Offset) =
+        (if (paneWidth == null) viewportLeft + left - preview.x else left * travelScale) * pixelsPerDp
     Box(modifier
             .testTag("grace_button_position_preview").semantics { contentDescription = description }
             .onGloballyPositioned { coordinates ->
                 previewOrigin = coordinates.positionInWindow() / pixelsPerDp
             }
             .clipToBounds()
-            .pointerInput(viewportLeft, viewportWidth, viewportHeight, topInset, bottomInset, pixelsPerDp, enabled) {
+            .pointerInput(viewportLeft, viewportWidth, viewportHeight, topInset, bottomInset, pixelsPerDp, enabled, paneWidth, travelScale) {
                 if (!enabled) return@pointerInput
                 var dragging = false
                 var position = Offset.Zero
@@ -188,7 +196,7 @@ private fun GraceButtonPositionPreview(uiState: LauncherUiState, layout: GraceBu
                     onDragStart = { point ->
                         val preview = origin ?: return@detectDragGestures
                         val current = latest.bounds(viewportWidth, viewportHeight, topInset, bottomInset)
-                        val left = (viewportLeft + current.left - preview.x) * pixelsPerDp
+                        val left = previewX(current.left, preview)
                         val top = (current.top - preview.y) * pixelsPerDp
                         val hit = Rect(left, top, left + current.size * pixelsPerDp, top + current.size * pixelsPerDp)
                         dragging = hit.inflate(24.dp.toPx()).contains(point)
@@ -202,7 +210,7 @@ private fun GraceButtonPositionPreview(uiState: LauncherUiState, layout: GraceBu
                         event.consume()
                         val current = dragLayout ?: latest
                         val side = current.bounds(viewportWidth, viewportHeight, topInset, bottomInset).size
-                        val moved = position + amount / pixelsPerDp
+                        val moved = position + Offset(amount.x / travelScale, amount.y) / pixelsPerDp
                         val lowestTop = (viewportHeight - bottomInset - side).coerceAtLeast(topInset)
                         val highestTop = (lowestTop - current.maxBottomMargin(viewportHeight, topInset, bottomInset)).coerceAtLeast(topInset)
                         position = Offset(moved.x.coerceIn(0f, (viewportWidth - side).coerceAtLeast(0f)),
@@ -216,10 +224,11 @@ private fun GraceButtonPositionPreview(uiState: LauncherUiState, layout: GraceBu
                 modifier = Modifier.align(AbsoluteAlignment.TopLeft)
                     .absoluteOffset {
                         val current = (dragLayout ?: layout).bounds(viewportWidth, viewportHeight, topInset, bottomInset)
-                        IntOffset(((viewportLeft + current.left - preview.x) * pixelsPerDp).roundToInt(),
+                        IntOffset(previewX(current.left, preview).roundToInt(),
                             ((current.top - preview.y) * pixelsPerDp).roundToInt())
                     }
-                    .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true))
+                    .wrapContentSize(AbsoluteAlignment.TopLeft, unbounded = true)
+                    .testTag("grace_button_position_artwork"))
         }
     }
 }

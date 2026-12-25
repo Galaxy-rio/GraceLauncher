@@ -71,7 +71,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 
-// Only launcher popups have a source column. Standalone panels and settings previews stay centered.
+// The desktop and its list preview supply a source column. Standalone panels stay centered.
 internal val LocalPopupDesktopLayout = staticCompositionLocalOf { DesktopLayout.Compact }
 
 @Stable

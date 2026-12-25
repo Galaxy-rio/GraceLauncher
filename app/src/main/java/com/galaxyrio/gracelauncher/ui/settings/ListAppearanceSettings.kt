@@ -23,11 +23,18 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
+import com.galaxyrio.gracelauncher.ui.components.DesktopLayout
+import com.galaxyrio.gracelauncher.ui.components.LauncherLayout
+import com.galaxyrio.gracelauncher.ui.components.horizontalPadding
+import com.galaxyrio.gracelauncher.ui.components.isWideWindow
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherTypography
 import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.resolvedFontColor
@@ -145,7 +152,7 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
                             { draft = draft.copy(appSpacing = it) }) { value -> change { it.copy(appSpacing = value) } }
                     }
                     item("side_padding") {
-                        ListSpacingSlider(stringResource(R.string.list_side_padding), draft.sidePadding, 44, 8..80, 2, 4, "list_side_padding",
+                        ListSpacingSlider(stringResource(R.string.list_side_padding), draft.sidePadding, 44, ListAppearance.SidePaddingRange, 2, 4, "list_side_padding",
                             { draft = draft.copy(sidePadding = it) }) { value -> change { it.copy(sidePadding = value) } }
                     }
                     item("icon_gap") {
@@ -206,10 +213,26 @@ internal fun ListAppearanceSettings(uiState: LauncherUiState, actions: LauncherA
     }
 }
 
+// Below the desktop breakpoint, fit the slider's entire range into the space left
+// after reserving the narrowest real desktop column for each app and its popup.
+private fun ListAppearance.fitWidePreview(width: Dp): ListAppearance {
+    val breakpoint = WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND.dp
+    if (width >= breakpoint) return this
+    val maxMargin = (ListAppearance.SidePaddingRange.last.dp - LauncherLayout.ContentInset) * 2
+    val minColumn = breakpoint / 2 - maxMargin
+    val fraction = ((width / 2 - minColumn) / maxMargin).coerceIn(0f, 1f)
+    val inset = LauncherLayout.ContentInset + horizontalPadding * fraction
+    return copy(sidePadding = inset.value.roundToInt())
+}
+
 @Composable
 internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance, iconSize: Int, showNotifications: Boolean,
-    onBack: () -> Unit, controls: @Composable () -> Unit) = Box(Modifier.fillMaxSize()) {
-    val preview = remember(showNotifications) { ListAppearancePreviewState(showNotifications) }
+    onBack: () -> Unit, controls: @Composable () -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+    // The settings directory can leave less than 600dp for a wide window's detail pane.
+    val wide = LocalSettingsDetailPane.current || isWideWindow(DpSize(maxWidth, maxHeight))
+    val desktop = DesktopLayout.resolve(wide, list, uiState.settings.homeLayout.enabled)
+    val previewList = if (wide) list.fitWidePreview(maxWidth) else list
+    val preview = remember(showNotifications, desktop) { ListAppearancePreviewState(showNotifications) }
     val popupSettings = uiState.settings.shortcutsFolders
     val shadeBlur = rememberNotificationShadeBlur(popupSettings, visible = showNotifications)
     NotificationShadeBlurSurface(shadeBlur, Modifier.matchParentSize())
@@ -217,10 +240,11 @@ internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance,
     SettingsPreviewScaffold(uiState, stringResource(title),
         if (showNotifications) "notification_appearance" else "list_appearance", onBack) { padding ->
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
+            val previewWidth = maxWidth
             val previewMaxHeight = (maxHeight - LocalSettingsBottomInset.current).coerceAtLeast(0.dp) * .45f
             Column(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalNotificationShadeBlur provides shadeBlur) {
-                    ListAppearancePreview(uiState, list, iconSize,
+                    ListAppearancePreview(uiState, previewList, iconSize, desktop, previewWidth,
                         Modifier.padding(top = 8.dp).fillMaxWidth().heightIn(max = previewMaxHeight)
                             .animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()), popupState = preview)
                 }
@@ -230,7 +254,7 @@ internal fun ListPreviewScaffold(uiState: LauncherUiState, list: ListAppearance,
         }
     }
     MaterialTheme(typography = LocalLauncherTypography.current) {
-        ListAppearancePreviewPopup(uiState, list, iconSize, preview)
+        ListAppearancePreviewPopup(uiState, previewList, iconSize, preview, desktop)
     }
 }
 

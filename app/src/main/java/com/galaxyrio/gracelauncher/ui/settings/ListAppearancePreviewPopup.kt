@@ -33,9 +33,11 @@ import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.performPopupGesture
 import com.galaxyrio.gracelauncher.ui.resolvePopupGesture
 import com.galaxyrio.gracelauncher.ui.components.AppRowGestures
+import com.galaxyrio.gracelauncher.ui.components.DesktopLayout
 import com.galaxyrio.gracelauncher.ui.components.LocalListAppearance
 import com.galaxyrio.gracelauncher.ui.components.LocalPopupGestureSettings
 import com.galaxyrio.gracelauncher.ui.overlays.FolderPopup
+import com.galaxyrio.gracelauncher.ui.overlays.LocalPopupDesktopLayout
 import com.galaxyrio.gracelauncher.ui.overlays.ShortcutPopup
 import com.galaxyrio.gracelauncher.ui.overlays.ShortcutRevealState
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
@@ -229,13 +231,14 @@ internal fun rememberListPreviewGestures(sampleState: LauncherUiState, state: Li
     )
 }
 
-/** Render at the settings root, outside the preview's clipping and scale layer. */
+/** Render in the editor outside the scrollable preview, using the same column geometry. */
 @Composable
 internal fun ListAppearancePreviewPopup(
     uiState: LauncherUiState,
     list: ListAppearance,
     iconSize: Int,
     state: ListAppearancePreviewState,
+    desktop: DesktopLayout,
 ) {
     val current = state.panel ?: return
     val content = rememberListAppearancePreviewContent(uiState, state)
@@ -249,6 +252,7 @@ internal fun ListAppearancePreviewPopup(
         LocalFontShadowEnabled provides false,
         LocalLauncherAppearance provides appearance,
         LocalListAppearance provides list,
+        LocalPopupDesktopLayout provides desktop,
         LocalPopupGestureSettings provides sampleState.settings.shortcutsFolders,
     ) {
         val app = current.app

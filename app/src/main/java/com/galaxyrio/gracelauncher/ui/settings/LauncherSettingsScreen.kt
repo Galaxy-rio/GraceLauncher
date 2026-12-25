@@ -14,18 +14,27 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -43,12 +52,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
@@ -56,9 +67,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -82,6 +93,7 @@ import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
+import com.galaxyrio.gracelauncher.ui.components.isWideWindow
 import com.galaxyrio.gracelauncher.ui.theme.withFontShadow
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherTypography
 import com.galaxyrio.gracelauncher.ui.theme.SystemLauncherTypography
@@ -139,7 +151,10 @@ fun LauncherSettingsScreen(
     initialIconDesignerApp: LauncherApp? = null,
     closePrivateSpaceOnDispose: Boolean = true,
     initialCategoryId: String? = null,
-) {
+) = BoxWithConstraints(modifier.fillMaxSize()) {
+    val split = !LocalSettingsDetailPane.current && isWideWindow(DpSize(maxWidth, maxHeight))
+    val menuWidth = (maxWidth * .36f).coerceIn(232.dp, 380.dp)
+    val menuState = rememberLazyListState()
     val navController = rememberNavController()
     val closePrivateSpace by rememberUpdatedState(actions.closePrivateSpace)
     DisposableEffect(closePrivateSpaceOnDispose) { onDispose { if (closePrivateSpaceOnDispose) closePrivateSpace() } }
@@ -154,6 +169,9 @@ fun LauncherSettingsScreen(
         }
     }
     val currentEntry by navController.currentBackStackEntryAsState()
+    var section by rememberSaveable(startDestination) { mutableStateOf(initialSettingsSection(startDestination)) }
+    val currentRoute = currentEntry?.destination?.route
+    val selected = if (currentRoute == SettingsPage.Root.name) SettingsPage.About else section
     val visibleEntries by navController.visibleEntries.collectAsState()
     val systemBack = checkNotNull(LocalNavigationEventDispatcherOwner.current)
     val editorInput = remember { SettingsEditorBackInput() }
@@ -161,10 +179,15 @@ fun LauncherSettingsScreen(
     val editorBackdrop = remember { mutableFloatStateOf(0f) }
     val saveEditor = editorExit.save
     LaunchedEffect(currentEntry?.id) {
+        if (currentRoute == SettingsPage.Root.name) section = SettingsPage.About
         // NavHost's predictive back can pop the editor without invoking its app-bar callback.
         if (currentEntry?.destination?.route == SettingsPage.PrivateSpace.name) closePrivateSpace()
     }
-    val canPop = currentEntry != null && navController.previousBackStackEntry != null
+    val previous = navController.previousBackStackEntry
+    // Keep the compact root in the stack for a future fold/resize. In split mode it is
+    // already visible, so Back at a section's first page leaves settings directly.
+    val besideRoot = split && previous?.destination?.route == SettingsPage.Root.name && currentRoute == section.name
+    val canPop = currentEntry != null && previous != null && !besideRoot
     val scope = rememberCoroutineScope()
     val rootExit = remember { Animatable(0f) }
     var closing by remember { mutableStateOf(false) }
@@ -210,20 +233,49 @@ fun LauncherSettingsScreen(
     val storage = SettingsStorageState(
         uiState.isLoadingSettings, uiState.settingsLoadFailed, uiState.settingsSaveFailed,
     )
+    fun selectSection(target: SettingsPage) {
+        val entry = currentEntry ?: return
+        if (entry.lifecycle.currentState != Lifecycle.State.RESUMED || closing || uiState.backupInProgress ||
+            (target == selected && (currentRoute == target.name || currentRoute == SettingsPage.Root.name))) return
+        fun switch() {
+            if (closing || navController.currentBackStackEntry !== entry) return
+            if (section == SettingsPage.Profiles) closePrivateSpace()
+            section = target
+            navController.navigate(target.name) {
+                // A direct editor entry has no directory destination below it.
+                if (startDestination == SettingsPage.Root.name) popUpTo(SettingsPage.Root.name)
+                else popUpTo(navController.graph.id)
+                launchSingleTop = true
+            }
+        }
+        val request = editorExit.requestSectionChange
+        if (request != null) request(::switch)
+        else scope.launch { if (editorExit.save?.invoke() != false) switch() }
+    }
     val reportSystemBarBackground by rememberUpdatedState(LocalSettingsSystemBarBackground.current)
     DisposableEffect(Unit) { onDispose { reportSystemBarBackground(SettingsSystemBarBackground.Surface) } }
     MaterialTheme(typography = (if (uiState.settings.applyFontToSettings) LocalLauncherTypography.current else SystemLauncherTypography)
         .withFontShadow(androidx.compose.ui.graphics.Shadow.None)) {
      CompositionLocalProvider(LocalFontShadowEnabled provides false, LocalSettingsStorageState provides storage,
-         LocalNavigationEventDispatcherOwner provides if (canPop && saveEditor != null) editorInput else systemBack) {
+         LocalNavigationEventDispatcherOwner provides if (besideRoot || (canPop && saveEditor != null)) editorInput else systemBack) {
       val surface = MaterialTheme.colorScheme.surfaceContainer
+      Row(Modifier.fillMaxSize().testTag("settings_navigation").graphicsLayer {
+          alpha = 1f - rootExit.value
+          translationX = distance * direction * rootExit.value
+      }.then(if (split) Modifier.background(surface).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+          else Modifier)) {
+      if (split && storage.canEdit) {
+          SettingsDirectoryPane(
+              selected = selected, state = menuState, showHomeActions = uiState.isDefaultHome == false,
+              onSetDefaultHome = actions.requestDefaultHome, onOpenHome = actions.openHome,
+              navigate = { selectSection(it) }, modifier = Modifier.width(menuWidth),
+          )
+      }
+      CompositionLocalProvider(LocalSettingsDetailPane provides (split || LocalSettingsDetailPane.current)) {
       NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = modifier.fillMaxSize().testTag("settings_navigation").graphicsLayer {
-            alpha = 1f - rootExit.value
-            translationX = distance * direction * rootExit.value
-        }.drawBehind {
+        modifier = Modifier.weight(1f).fillMaxSize().clipToBounds().drawBehind {
             // A fading destination is rendered in its own layer. Clear the
             // retained desktop under both pages until the transition ends.
             if (visibleEntries.any { it.destination.route in wallpaperEditorRoutes }) {
@@ -264,7 +316,7 @@ fun LauncherSettingsScreen(
                 }
                 val back: () -> Unit = {
                     if (isCurrent()) {
-                        if (navController.previousBackStackEntry != null) navController.popBackStack()
+                        if (canPop) navController.popBackStack()
                         else closeRoot()
                     }
                 }
@@ -284,8 +336,10 @@ fun LauncherSettingsScreen(
                 if (!storage.canEdit) {
                     SettingsScaffold(stringResource(R.string.settings_title), "settings_storage_blocked", back) { }
                 } else when (page) {
-                    SettingsPage.Root -> SettingsHome(uiState.isDefaultHome, uiState.effectiveHiddenAppKeys.size, actions.requestDefaultHome,
-                        onOpenHome = { if (isCurrent()) actions.openHome() }, onBack = back, navigate = navigate)
+                    SettingsPage.Root -> if (split) AboutSettings(back, navigate) else SettingsHome(
+                        uiState.isDefaultHome, uiState.effectiveHiddenAppKeys.size, actions.requestDefaultHome,
+                        onOpenHome = { if (isCurrent()) actions.openHome() }, onBack = back, menuState = menuState,
+                        navigate = { target -> if (isCurrent()) { section = target; navigate(target) } })
                     SettingsPage.AppListSettings -> AppListSettings(back, navigate)
                     SettingsPage.Groups -> GroupSettings(uiState, back, navigate)
                     SettingsPage.Profiles -> ProfilesSettings(uiState, back, navigate)
@@ -493,6 +547,8 @@ fun LauncherSettingsScreen(
             }
         }
       }
+      }
+      }
      }
     }
 }
@@ -550,13 +606,14 @@ private fun SettingsHome(
     onSetDefaultHome: () -> Unit,
     onOpenHome: () -> Unit,
     onBack: () -> Unit,
+    menuState: LazyListState,
     navigate: (SettingsPage) -> Unit,
 ) {
     val showDefaultHomeBanner = isDefaultHome == false
     val languageTag by rememberAppLanguage()
     val sections = remember { settingsDirectory(showLanguage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) }
     SettingsScaffold(stringResource(R.string.settings_title), "settings_root", onBack) { padding ->
-        SettingsList(padding) {
+        SettingsList(padding, state = menuState) {
             if (showDefaultHomeBanner) {
                 item(key = "settings_intro") { Spacer(Modifier.height(32.dp)) }
                 item(key = "default_home_banner") { DefaultHomeBanner(onSetDefaultHome) }
@@ -574,12 +631,7 @@ private fun SettingsHome(
                         SettingsActionItem(
                             stringResource(entry.title), summary, index, section.entries.size,
                             tag = "settings_category_${page.name.lowercase()}",
-                            leading = {
-                                if (page == SettingsPage.GraceButton) {
-                                    Icon(painterResource(R.drawable.ic_grace_solid), contentDescription = null,
-                                        modifier = Modifier.size(24.dp).graphicsLayer { scaleX = 5f / 3f; scaleY = 5f / 3f })
-                                } else LauncherIcon(entry.icon)
-                            },
+                            leading = { SettingsCategoryIcon(entry) },
                         ) { navigate(page) }
                     }
                 }
@@ -596,7 +648,7 @@ private fun SettingsHome(
 }
 
 @Composable
-private fun DefaultHomeBanner(onClick: () -> Unit) {
+internal fun DefaultHomeBanner(onClick: () -> Unit) {
     // The default-home action has its own banner above the settings categories.
     Surface(
         onClick = onClick,

@@ -8,6 +8,10 @@ import androidx.window.core.layout.computeWindowSizeClass
 import com.galaxyrio.gracelauncher.data.ListAppearance
 import com.galaxyrio.gracelauncher.data.RightScreen
 
+internal fun isWideWindow(window: DpSize): Boolean =
+    WindowSizeClass.BREAKPOINTS_V1.computeWindowSizeClass(window.width.value, window.height.value)
+        .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
+
 internal enum class DesktopLayout {
     Compact, DualColumn, HomeAndWidgets, HomeAndApps;
 
@@ -15,10 +19,11 @@ internal enum class DesktopLayout {
     val dualColumnDrawer get() = wide && this != HomeAndApps
 
     companion object {
-        fun resolve(window: DpSize, list: ListAppearance, homeEnabled: Boolean): DesktopLayout {
-            val sizeClass = WindowSizeClass.BREAKPOINTS_V1.computeWindowSizeClass(
-                window.width.value, window.height.value)
-            if (!sizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)) return Compact
+        fun resolve(window: DpSize, list: ListAppearance, homeEnabled: Boolean): DesktopLayout =
+            resolve(isWideWindow(window), list, homeEnabled)
+
+        fun resolve(wide: Boolean, list: ListAppearance, homeEnabled: Boolean): DesktopLayout {
+            if (!wide) return Compact
             if (!homeEnabled || list.dualColumnHome) return DualColumn
             return when (list.rightScreen) {
                 RightScreen.Widget -> HomeAndWidgets

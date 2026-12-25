@@ -69,6 +69,7 @@ class SettingsNavigationTest {
     ) {
         val state = LauncherUiState(
             apps = listOf(LauncherApp(ComponentName("test.calendar", "Calendar"), "Calendar", null)),
+            folders = listOfNotNull(folderId?.let { LauncherFolder(it, "Tools", emptyList(), FolderPlacement.Favorites) }),
             isLoadingApps = false, itemRevision = 1, graceButtonApp = GraceButtonIcon.item(context),
             settings = settings, itemIcons = itemIcons,
         )
@@ -354,10 +355,13 @@ class SettingsNavigationTest {
 
         completeGesture()
         if (failFirst) {
+            // A suspended repository write can outlive the first idle frame of the gesture.
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag(parentTag).fetchSemanticsNodes().isEmpty() }
             assertDraft()
             compose.runOnIdle { assertEquals(1, attempts.size) }
             completeGesture()
         }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag(editorTag).fetchSemanticsNodes().isEmpty() }
         parent.assertIsDisplayed()
         editor.assertDoesNotExist()
         compose.runOnIdle {
@@ -453,11 +457,13 @@ class SettingsNavigationTest {
 
     @Test fun cancellingBackKeepsFolderDraftAndDirectEditorExitsItsOwnFlow() {
         showSettings(folderId = "direct-folder")
-        compose.onNodeWithTag("folder_name").performTextReplacement("Draft name")
+        compose.onNodeWithTag("folder_name").performClick()
+        compose.onNodeWithTag("text_entry").performTextReplacement("Draft name")
         beginGesture(0.6f)
         cancelGesture()
-        compose.onNodeWithTag("folder_name").assertTextContains("Draft name")
-        compose.onNodeWithTag("settings_folder_editor").assertIsDisplayed()
+        compose.onNodeWithTag("text_entry").assertTextContains("Draft name")
+        compose.onNodeWithText(context.getString(R.string.cancel)).performClick()
+        compose.onNodeWithTag("popup_editor_screen").assertIsDisplayed()
         assertEquals(0, closes)
         compose.onNodeWithTag("settings_back").performClick()
         compose.waitForIdle()
