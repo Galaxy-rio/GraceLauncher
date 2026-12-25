@@ -816,7 +816,7 @@
     <string name="wallpaper_color_access_summary">¿Permitir que Grace use los colores de fondo de pantalla proporcionados por Android para elegir texto legible? Si lo rechaza, \"Automático\" trata el fondo de pantalla como oscuro.</string>
     <string name="wallpaper_color_access_allow">Permitir</string>
     <string name="wallpaper_color_access_decline">Ahora no</string>
-    <string name="clock_tab_presets">Ajustes preestablecidos</string>
+    <string name="clock_tab_presets">Ajuste preestablecido</string>
     <string name="clock_tab_style">Estilo</string>
     <string name="clock_show_leading_zero">Mostrar cero inicial</string>
     <string name="clock_show_clock">Mostrar reloj</string>
