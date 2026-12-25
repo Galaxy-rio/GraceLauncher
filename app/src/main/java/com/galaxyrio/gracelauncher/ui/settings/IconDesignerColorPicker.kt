@@ -65,11 +65,13 @@ internal fun IconDesignerColorPicker(title: String, choice: IconColor?, theme: I
     val fixed = source == IconColorSource.Fixed
     val automatic = (selectedColor ?: IconColor.Theme).copy(theme = source == IconColorSource.Theme,
         fromApp = source == IconColorSource.FromApp).normalized()
-    val initialHsv = remember { FloatArray(3).also { AndroidColor.colorToHSV(initial, it) } }
-    var hue by rememberSaveable { mutableFloatStateOf(initialHsv[0]) }
-    var saturation by rememberSaveable { mutableFloatStateOf(initialHsv[1]) }
-    var brightness by rememberSaveable { mutableFloatStateOf(initialHsv[2]) }
-    var hex by rememberSaveable { mutableStateOf(colorHex(initial)) }
+    // Restore local text and slider values even when the picker stays open.
+    val reset = LocalEditorResetVersion.current?.intValue
+    val initialHsv = remember(reset) { FloatArray(3).also { AndroidColor.colorToHSV(initial, it) } }
+    var hue by rememberSaveable(reset) { mutableFloatStateOf(initialHsv[0]) }
+    var saturation by rememberSaveable(reset) { mutableFloatStateOf(initialHsv[1]) }
+    var brightness by rememberSaveable(reset) { mutableFloatStateOf(initialHsv[2]) }
+    var hex by rememberSaveable(reset) { mutableStateOf(colorHex(initial)) }
     fun showColor(color: Int) {
         val hsv = FloatArray(3).also { AndroidColor.colorToHSV(color, it) }
         hue = hsv[0]; saturation = hsv[1]; brightness = hsv[2]; hex = colorHex(color)

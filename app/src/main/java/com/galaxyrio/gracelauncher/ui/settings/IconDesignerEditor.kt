@@ -244,11 +244,10 @@ internal fun IconDesignerSettings(
         return
     }
     val configuration = LocalConfiguration.current
-    val contentReady = !buttonAppearance || LocalEditorContentReady.current
-    val layers by produceState<IconLayers?>(null, contentReady, app?.key, specialChoice.kind, specialChoice.source, specialChoice.name,
+    val layers by produceState<IconLayers?>(null, app?.key, specialChoice.kind, specialChoice.source, specialChoice.name,
         uiState.settings, configuration) {
         value = null
-        if (contentReady && app != null) value = store.layers(app, specialChoice, uiState.settings, size = 768)
+        if (app != null) value = store.layers(app, specialChoice, uiState.settings, size = 768)
     }
     val layered = layers?.layered ?: (specialChoice.kind != "image" && app?.isAdaptiveIcon == true)
     val dynamicColors = remember(store, uiState.settings, configuration) { store.dynamicColors(uiState.settings) }
@@ -303,10 +302,6 @@ internal fun IconDesignerSettings(
                 enabled = !saving && (page == DesignerPage.All || app != null),
                 modifier = Modifier.testTag("icon_designer_save"))
         }) { padding ->
-        if (!contentReady) {
-            EditorLoadingFrames(Modifier.fillMaxSize().padding(padding), previewHeight = 220.dp)
-            return@SettingsPreviewScaffold
-        }
         BoxWithConstraints(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             val previewHeight by animateDpAsState(
                 ((maxHeight - LocalSettingsBottomInset.current) * .40f).coerceIn(if (page == DesignerPage.All)

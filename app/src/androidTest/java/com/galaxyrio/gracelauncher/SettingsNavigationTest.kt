@@ -394,7 +394,16 @@ class SettingsNavigationTest {
                     compose.onNodeWithTag("media_preset_preview", useUnmergedTree = true).assertDoesNotExist()
                 }
                 "glance_presets" -> compose.onNodeWithTag("clock_layout:Sacramento").assertIsDisplayed()
-                else -> compose.onNodeWithTag("editor_loading_frames").assertIsDisplayed()
+                "settings_clock_style", "glance_colors" -> {
+                    compose.onNodeWithTag("clock_style_preview").assertIsDisplayed()
+                    compose.onNodeWithTag("clock_style_controls").assertIsDisplayed()
+                }
+                "settings_media_appearance", "media_colors_link" -> {
+                    compose.onNodeWithTag("media_style_preview").assertIsDisplayed()
+                    compose.onNodeWithTag("media_style_controls").assertIsDisplayed()
+                }
+                "settings_category_agendaappearance" -> compose.onNodeWithTag("agenda_appearance_controls").assertIsDisplayed()
+                "settings_grace_button_appearance" -> compose.onNodeWithTag("icon_designer_controls").assertIsDisplayed()
             }
             assertTrue("$linkTag must slide both pages in the same direction",
                 abs(parentTravel) > 1f && abs(editorTravel) > 1f && parentTravel * editorTravel > 0f)
@@ -402,7 +411,6 @@ class SettingsNavigationTest {
             compose.mainClock.autoAdvance = true
         }
         compose.waitForIdle()
-        compose.onNodeWithTag("editor_loading_frames").assertDoesNotExist()
         if (linkTag == "media_presets_link") {
             compose.onNodeWithTag("media_preset_preview", useUnmergedTree = true).assertIsDisplayed()
         }

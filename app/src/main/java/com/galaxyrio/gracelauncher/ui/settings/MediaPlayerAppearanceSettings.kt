@@ -158,8 +158,6 @@ internal fun MediaPlayerAppearanceSettings(uiState: LauncherUiState, actions: La
                                 }
                             }
                         }
-                    } else if (!LocalEditorContentReady.current || !transition.currentState) {
-                        EditorLoadingFrames(contentModifier, previewHeight = 168.dp)
                     } else BoxWithConstraints(contentModifier) {
                         val previewMaxHeight = (maxHeight - LocalSettingsBottomInset.current).coerceAtLeast(0.dp) * .45f
                         Column(Modifier.fillMaxSize()) {

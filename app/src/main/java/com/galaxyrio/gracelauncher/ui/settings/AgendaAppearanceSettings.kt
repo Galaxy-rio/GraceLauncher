@@ -174,10 +174,6 @@ internal fun AgendaAppearanceSettings(
                     actions = { SettingsResetAction(enabled = pageEnabled && hasChanges(), onClick = ::reset,
                         modifier = Modifier.testTag("agenda_appearance_reset")) },
                 ) { padding ->
-                    if (!LocalEditorContentReady.current) {
-                        EditorLoadingFrames(Modifier.fillMaxSize().padding(padding))
-                        return@SettingsPreviewScaffold
-                    }
                     val contentModifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
                         .padding(horizontal = 16.dp)
                     when (displayed) {

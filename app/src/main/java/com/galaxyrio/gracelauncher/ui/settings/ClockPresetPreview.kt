@@ -109,7 +109,7 @@ internal fun ClockPresetPreview(
     appearance: LauncherAppearance,
     modifier: Modifier = Modifier,
 ) {
-    val contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+    val contentColor = MaterialTheme.colorScheme.onSurface
     val previewAppearance = remember(appearance, contentColor) {
         appearance.copy(darkText = contentColor.luminance() < 0.5f, textColor = contentColor)
     }

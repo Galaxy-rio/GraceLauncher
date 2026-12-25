@@ -307,8 +307,6 @@ internal fun ClockStyleSettings(
                                 presetLayout = layout
                             }
                         }
-                    } else if (!LocalEditorContentReady.current || !pageTransition.currentState) {
-                        EditorLoadingFrames(contentModifier, previewHeight = if (regions.stackedClock) 232.dp else 168.dp)
                     } else LookaheadScope {
                         Column(contentModifier) {
                             ClockStylePreview(draft, uiState, this@LookaheadScope, heroBounds, Modifier.padding(top = 8.dp))
