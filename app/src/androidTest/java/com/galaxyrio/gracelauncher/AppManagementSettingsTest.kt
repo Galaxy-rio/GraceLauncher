@@ -4,6 +4,7 @@ import android.content.ComponentName
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.gracelauncher.data.*
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -34,7 +35,9 @@ class AppManagementSettingsTest {
             }
         }
         setting("home_show_names").assertIsOn().performClick()
-        setting("home_names_in_folders").assertIsOff().performClick()
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        setting("home_names_in_folders").assertTextEquals(context.getString(R.string.desktop_show_folder_names))
+            .assertIsOff().performClick()
         compose.runOnIdle {
             assertEquals(AppNameVisibility.AppList, state.settings.listAppearance.names)
             assertTrue(state.settings.listAppearance.applyNameVisibilityToFolders)

@@ -637,6 +637,7 @@
     <string name="list_color_default">Nutzt die Farbe des Hintergrundbildes</string>
     <string name="list_show_names">App-Namen anzeigen</string>
     <string name="list_names_in_folders">Auch innerhalb von Ordnern anwenden</string>
+    <string name="desktop_show_folder_names">App-Namen in Ordnern anzeigen</string>
     <string name="icon_dot_color_custom">Benutzerdefiniert</string>
     <string name="icon_suggestion_list">Liste</string>
     <string name="icon_suggestion_power">Ein-/Ausschalter</string>

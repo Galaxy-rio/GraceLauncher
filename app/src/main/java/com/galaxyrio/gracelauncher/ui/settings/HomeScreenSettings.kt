@@ -41,7 +41,7 @@ internal fun HomeScreenSettings(uiState: LauncherUiState, actions: LauncherActio
                 }
             }
             item {
-                SettingsToggleItem(stringResource(R.string.list_names_in_folders), stringResource(R.string.desktop_folder_names_summary),
+                SettingsToggleItem(stringResource(R.string.desktop_show_folder_names), null,
                     appearance.applyNameVisibilityToFolders, 1, 2, "home_names_in_folders",
                     leading = { SettingsIcon(R.drawable.ms_folder) }) { enabled ->
                     actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(applyNameVisibilityToFolders = enabled)) }

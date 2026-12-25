@@ -1045,4 +1045,5 @@
     <string name="desktop_page_behavior_summary">Rotation de l\'écran et retour au dernier écran</string>
     <string name="desktop_folder_summary">Grouper les applications, raccourcis et widgets dans un pop-up</string>
     <string name="desktop_show_home_names">Montrer le nom des applications sur l\'écran d\'accueil</string>
+    <string name="desktop_show_folder_names">Afficher les noms des applications dans les dossiers</string>
 </resources>

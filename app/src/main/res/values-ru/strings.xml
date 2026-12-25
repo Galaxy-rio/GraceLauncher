@@ -840,6 +840,7 @@
     <string name="list_color_default">Следовать цвету шрифта по умолчанию</string>
     <string name="list_show_names">Показывать названия приложений</string>
     <string name="list_names_in_folders">Применять и внутри папок</string>
+    <string name="desktop_show_folder_names">Показывать названия приложений в папках</string>
     <string name="list_left_alphabet">Использовать слева</string>
     <string name="shortcuts_folders_title">Ярлыки и папки</string>
     <string name="popups_title">Всплывающие окна и уведомления</string>

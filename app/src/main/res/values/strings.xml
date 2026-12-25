@@ -1375,7 +1375,7 @@
     <string name="settings_profiles">Private space &amp; work profile</string>
     <string name="desktop_edit_home_summary">Arrange apps, groups and widgets</string>
     <string name="desktop_show_home_names">Show app names on the home screen</string>
-    <string name="desktop_folder_names_summary">Use the name visibility setting of the screen where the folder opens</string>
+    <string name="desktop_show_folder_names">Show app names inside folders</string>
     <string name="desktop_home_gestures">Home screen gestures</string>
     <string name="desktop_home_and_status_bar">Home screen and status bar</string>
     <string name="desktop_edit_list_summary">Reorder groups and manage Recently installed and Grace settings</string>

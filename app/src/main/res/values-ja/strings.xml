@@ -875,6 +875,7 @@
     <string name="list_color_default">既定の文字色に従う</string>
     <string name="list_show_names">アプリ名を表示</string>
     <string name="list_names_in_folders">フォルダ内にも適用</string>
+    <string name="desktop_show_folder_names">フォルダ内のアプリ名を表示</string>
     <string name="list_left_alphabet">左側から操作</string>
     <string name="shortcuts_folders_title">ショートカットとフォルダ</string>
     <string name="popups_title">ポップアップと通知</string>

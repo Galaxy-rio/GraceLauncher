@@ -1346,7 +1346,7 @@
     <string name="settings_profiles">Espacio privado y perfil de trabajo</string>
     <string name="desktop_edit_home_summary">Organizar aplicaciones, grupos y widgets</string>
     <string name="desktop_show_home_names">Mostrar los nombres de las aplicaciones en la pantalla de inicio</string>
-    <string name="desktop_folder_names_summary">Utiliza la configuración de visibilidad de nombre de la pantalla en la que se abre la carpeta</string>
+    <string name="desktop_show_folder_names">Mostrar los nombres de las aplicaciones dentro de las carpetas</string>
     <string name="desktop_home_gestures">Gestos en la pantalla de inicio</string>
     <string name="desktop_home_and_status_bar">Pantalla de inicio y barra de estado</string>
     <string name="desktop_edit_list_summary">Reorganiza los grupos y gestiona la configuración de «Instalaciones recientes» y «Configuración de Grace»</string>

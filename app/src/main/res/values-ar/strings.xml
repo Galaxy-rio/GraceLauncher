@@ -769,6 +769,7 @@
     <string name="list_color_default">اتّباع لون الخط الافتراضي</string>
     <string name="list_show_names">إظهار أسماء التطبيقات</string>
     <string name="list_names_in_folders">التطبيق داخل المجلدات أيضًا</string>
+    <string name="desktop_show_folder_names">إظهار أسماء التطبيقات داخل المجلدات</string>
     <string name="list_left_alphabet">الاستخدام من اليسار</string>
     <string name="shortcuts_folders_title">الاختصارات والمجلدات</string>
     <string name="notification_popups_heading">النوافذ المنبثقة</string>

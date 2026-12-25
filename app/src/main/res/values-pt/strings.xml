@@ -1044,6 +1044,7 @@
     <string name="list_preview_notification_text">Esta é uma mensagem de teste para mostrar como como as notificações serão exibidas.</string>
     <string name="list_side_padding">Margens laterais da lista</string>
     <string name="list_names_in_folders">Aplicar também dentro das pastas</string>
+    <string name="desktop_show_folder_names">Mostrar nomes das aplicações nas pastas</string>
     <string name="list_left_alphabet">Utilizar à esquerda</string>
     <string name="shortcuts_folders_enable">Ativar pop-ups das aplicações</string>
     <string name="palette_tonal_spot">Ponto tonal</string>

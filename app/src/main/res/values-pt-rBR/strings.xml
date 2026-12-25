@@ -658,6 +658,7 @@
     <string name="list_color_default">Seguir a cor do texto do papel de parede</string>
     <string name="list_show_names">Mostrar nomes de aplicativos</string>
     <string name="list_names_in_folders">Aplicar também dentro das pastas</string>
+    <string name="desktop_show_folder_names">Mostrar nomes dos aplicativos nas pastas</string>
     <string name="list_left_alphabet">Utilizar o alfabeto na esquerda</string>
     <string name="shortcuts_folders_title">Atalhos e pastas</string>
     <string name="popups_title">Janelas flutuantes e notificações</string>

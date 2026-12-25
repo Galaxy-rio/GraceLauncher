@@ -1335,7 +1335,7 @@
     <string name="settings_profiles">私密空间与工作资料</string>
     <string name="desktop_edit_home_summary">安排应用、分组和小组件的显示顺序</string>
     <string name="desktop_show_home_names">在主页显示应用名称</string>
-    <string name="desktop_folder_names_summary">文件夹内的名称跟随所在页面的显示设置</string>
+    <string name="desktop_show_folder_names">在文件夹内显示应用名称</string>
     <string name="desktop_home_gestures">主页手势</string>
     <string name="desktop_home_and_status_bar">主页与状态栏</string>
     <string name="desktop_edit_list_summary">调整分组顺序，管理“最近安装”和“Grace 设置”入口</string>
