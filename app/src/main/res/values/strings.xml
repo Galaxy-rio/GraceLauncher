@@ -1012,6 +1012,7 @@
     <string name="widget_screen_enable">Enable widget screen</string>
     <string name="widget_screen_swipe">Swipe left on home</string>
     <string name="widget_screen_swipe_disabled">You can open this screen using a gesture or a Grace button action</string>
+    <string name="widget_screen_disable_scrolling_summary">Keep the widget screen at its starting height. Some content may be out of view.</string>
     <string name="widget_screen_columns">Cells per row</string>
     <string name="widget_screen_edit">Edit widget screen</string>
     <string name="widget_screen_add_items">Add apps, shortcuts &amp; widgets</string>

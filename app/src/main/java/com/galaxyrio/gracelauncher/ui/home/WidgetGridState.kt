@@ -29,6 +29,7 @@ internal class WidgetGridState(
     private var cellWidth = 1f
     private var cellHeight = 1f
     private var origin = Offset.Zero
+    private var scrollableTop = 0f
     private var viewport = 0f
     private var bottomInset = 0f
     private var widgetKeys = emptySet<String>()
@@ -44,8 +45,9 @@ internal class WidgetGridState(
     }
 
     fun configure(columns: Int, width: Float, height: Float, origin: Offset, viewport: Float,
-        bottom: Float, widgetKeys: Set<String>) {
+        bottom: Float, widgetKeys: Set<String>, scrollableTop: Float = 0f) {
         this.columns = columns; cellWidth = width; cellHeight = height; this.origin = origin
+        this.scrollableTop = scrollableTop
         this.viewport = viewport; bottomInset = bottom; this.widgetKeys = widgetKeys
         updateScrollRange()
     }
@@ -94,8 +96,10 @@ internal class WidgetGridState(
     fun autoScroll(edge: Float, maxStep: Float, viewportTranslation: Float = 0f) {
         if (draggingKey == null) return
         val y = pointerViewport.y
+        // The adjustable gap moves the cells, never the viewport's drag threshold.
+        val topEdge = origin.y - scrollableTop + edge
         val factor = when {
-            y < origin.y + edge -> -((origin.y + edge - y) / edge).coerceIn(0f, 1f)
+            y < topEdge -> -((topEdge - y) / edge).coerceIn(0f, 1f)
             y > viewport - viewportTranslation - bottomInset - edge ->
                 ((y - viewport + viewportTranslation + bottomInset + edge) / edge).coerceIn(0f, 1f)
             else -> 0f
@@ -186,7 +190,8 @@ internal class WidgetGridState(
     private fun updateScrollRange() {
         val rows = cells.maxOfOrNull { it.row + it.size.rows } ?: 0
         val end = origin.y + rows * cellHeight + bottomInset + cellHeight * .3f
-        maxScroll = (end - viewport).coerceAtLeast(0f)
+        // Even one row can scroll up to the original grid inset.
+        maxScroll = if (rows == 0) 0f else (end - viewport).coerceAtLeast(scrollableTop)
         if (draggingKey != null) maxScroll = maxOf(maxScroll, scroll + cellHeight * 2f)
         scroll = scroll.coerceIn(0f, maxScroll)
     }

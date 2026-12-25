@@ -8,6 +8,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.gracelauncher.data.AgendaAppearance
 import com.galaxyrio.gracelauncher.data.LauncherSettings
 import com.galaxyrio.gracelauncher.data.RightScreen
+import com.galaxyrio.gracelauncher.ui.HeightTarget
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.settings.LauncherSettingsScreen
@@ -166,6 +167,10 @@ class SettingsStructureTest {
         setting("dual_column_home").performClick()
         setting("right_screen").assertTextContains(context.getString(R.string.settings_folder_app_list)).performClick()
         compose.onNodeWithTag("right_screen:AppList").assertIsSelected()
+        compose.onNodeWithTag("right_screen:None").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(RightScreen.None, state.settings.listAppearance.rightScreen) }
+        setting("right_screen").assertTextContains(context.getString(R.string.settings_none)).performClick()
+        compose.onNodeWithTag("right_screen:None").assertIsSelected()
         compose.onNodeWithTag("right_screen:Widget").performClick()
         compose.runOnIdle { assertEquals(RightScreen.Widget, state.settings.listAppearance.rightScreen) }
     }
@@ -190,8 +195,8 @@ class SettingsStructureTest {
     }
 
     @Test fun homepageEditorPlacesHeightActionBetweenBannerAndSelected() {
-        var adjustments = 0
-        show(LauncherActions(moveWidget = { adjustments++ }))
+        var adjustment: HeightTarget? = null
+        show(LauncherActions(adjustHeight = { adjustment = it }))
         setting("settings_category_homescreen").assertTextContains(context.getString(R.string.settings_home_screen)).performClick()
         compose.onNodeWithTag("settings_move_widget").assertDoesNotExist()
         setting("home_screen_edit").performClick()
@@ -202,6 +207,6 @@ class SettingsStructureTest {
         assertTrue(banner.bottom < action.fetchSemanticsNode().boundsInRoot.top)
         assertTrue(action.fetchSemanticsNode().boundsInRoot.bottom <= selected.top)
         action.assertTextContains(context.getString(R.string.homepage_adjust_height)).performClick()
-        compose.runOnIdle { assertEquals(1, adjustments) }
+        compose.runOnIdle { assertEquals(HeightTarget.Home, adjustment) }
     }
 }

@@ -1005,6 +1005,7 @@
     <string name="widget_screen_enable">启用小组件页面</string>
     <string name="widget_screen_swipe">在主页左滑打开</string>
     <string name="widget_screen_swipe_disabled">也可以通过主页手势或 Grace 按钮打开此页</string>
+    <string name="widget_screen_disable_scrolling_summary">小组件页面将固定在设定的起始高度，超出屏幕的内容可能无法显示。</string>
     <string name="widget_screen_columns">每行格子数</string>
     <string name="widget_screen_edit">编辑小组件页面</string>
     <string name="widget_screen_add_items">添加应用、快捷方式和小组件</string>

@@ -25,6 +25,8 @@ import com.galaxyrio.gracelauncher.data.ShortcutStatus
 import com.galaxyrio.gracelauncher.data.WallpaperTextMode
 import com.galaxyrio.gracelauncher.data.media.MediaCommand
 
+enum class HeightTarget { Home, AppList, WidgetScreen }
+
 /** Platform actions are injected so all launcher surfaces can be previewed and tested. */
 data class LauncherActions(
     val requestDefaultHome: () -> Unit = {},
@@ -121,7 +123,7 @@ data class LauncherActions(
     val addWidget: () -> Unit = {},
     val configureWidget: () -> Unit = {},
     val removeWidget: () -> Unit = {},
-    val moveWidget: () -> Unit = {},
+    val adjustHeight: (HeightTarget) -> Unit = {},
     val refreshWeather: () -> Unit = {},
     val openWeatherApp: () -> Unit = {},
     val openBreezyWeather: () -> Unit = {},

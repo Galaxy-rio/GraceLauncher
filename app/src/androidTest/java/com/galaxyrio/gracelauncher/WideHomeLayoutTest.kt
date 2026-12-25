@@ -117,6 +117,34 @@ class WideHomeLayoutTest {
         assertEquals(home.width, second.left - first.left, 1f)
     }
 
+    @Test fun blankPaneScrollsTheSingleColumnHomeAndLeavesTheDrawerFullWidth() {
+        show(ListAppearance(dualColumnHome = false, rightScreen = RightScreen.None), longPages = true)
+        val screen = bounds("home_pages")
+        val home = bounds("home_content")
+        val blank = bounds("home_blank_pane")
+        assertEquals(screen.center.x, home.right, 1f)
+        assertEquals(home.right, blank.left, 1f)
+        assertEquals(home.width, blank.width, 1f)
+        assertEquals(icon(0).left, icon(1).left, 1f)
+        assertTrue(icon(1).top > icon(0).top)
+        compose.onNodeWithTag("app_drawer").assertIsNotDisplayed()
+        compose.onNodeWithTag("widget_screen").assertIsNotDisplayed()
+        val pane = compose.onNodeWithTag("home_blank_pane", useUnmergedTree = true)
+        pane.onChildren().assertCountEquals(0)
+        fun homeOffset() = compose.onNodeWithTag("home_content")
+            .fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        val initial = homeOffset()
+        pane.performTouchInput { swipe(Offset(centerX, height * .65f), Offset(centerX, height * .4f), 450) }
+        compose.waitForIdle()
+        assertTrue(homeOffset() > initial)
+
+        compose.onNodeWithTag("alphabet:A").performClick()
+        val header = bounds("section:A")
+        assertEquals(home.left, header.left, 1f)
+        assertEquals(blank.right, header.right, 1f)
+        assertEquals(icon(0, "app_drawer").top, icon(1, "app_drawer").top, 1f)
+    }
+
     @Test fun alphabetScrubsOnlyThePinnedSingleColumnAppList() {
         show(ListAppearance(dualColumnHome = false, rightScreen = RightScreen.AppList))
         val home = bounds("home_content")

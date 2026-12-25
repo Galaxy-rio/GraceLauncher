@@ -133,6 +133,9 @@ class LauncherSettingsPersistenceTest {
         openRepository().mutateSettings { it.copy(listAppearance = it.listAppearance.copy(sidePadding = 48)) }
         val saved = withTimeout(10_000) { openRepository().snapshots.first().settings.listAppearance }
         assertEquals(split.copy(sidePadding = 48), saved)
+        val blank = saved.copy(rightScreen = RightScreen.None)
+        openRepository().mutateSettings { it.copy(listAppearance = blank) }
+        assertEquals(blank, withTimeout(10_000) { openRepository().snapshots.first().settings.listAppearance })
     }
 
     @Test

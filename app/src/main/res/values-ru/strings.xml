@@ -885,6 +885,7 @@
     <string name="widget_screen_enable">Включить экран виджетов</string>
     <string name="widget_screen_swipe">Свайп влево на главном экране</string>
     <string name="widget_screen_swipe_disabled">Этот экран можно открыть жестом или действием кнопки Grace</string>
+    <string name="widget_screen_disable_scrolling_summary">Закрепить экран виджетов на начальной высоте. Часть содержимого может оказаться за пределами экрана.</string>
     <string name="widget_screen_columns">Ячеек в строке</string>
     <string name="widget_screen_edit">Изменить экран виджетов</string>
     <string name="widget_screen_open">Открыть экран виджетов</string>

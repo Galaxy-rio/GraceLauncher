@@ -4,6 +4,7 @@ package com.galaxyrio.gracelauncher.ui.overlays
 
 import android.appwidget.AppWidgetManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.*
+import com.galaxyrio.gracelauncher.ui.HeightTarget
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.AppIcon
@@ -172,9 +174,7 @@ internal fun HomepageEditorScreen(uiState: LauncherUiState, actions: LauncherAct
                     actions.updateSettings { it.copy(homeLayout = it.homeLayout.copy(editingLocked = locked)) }
                 }
                 SettingsHeading(stringResource(R.string.home_layout_heading))
-                SettingsActionItem(stringResource(R.string.homepage_adjust_height), null, 0, 1, "homepage_adjust_height",
-                    enabled = !uiState.isLoadingSettings && !uiState.settingsLoadFailed,
-                    leading = { LauncherIcon(LauncherSymbol.Move) }, onClick = actions.moveWidget)
+                AdjustHeightItem(uiState, actions, HeightTarget.Home)
             }
         },
         selected = uiState.homeItems.map { item ->
@@ -211,6 +211,18 @@ internal fun HomepageEditorScreen(uiState: LauncherUiState, actions: LauncherAct
             else -> null
         } },
     )
+}
+
+@Composable
+private fun AdjustHeightItem(uiState: LauncherUiState, actions: LauncherActions, target: HeightTarget) {
+    val tag = when (target) {
+        HeightTarget.Home -> "homepage_adjust_height"
+        HeightTarget.AppList -> "app_list_adjust_height"
+        HeightTarget.WidgetScreen -> "widget_screen_adjust_height"
+    }
+    SettingsActionItem(stringResource(R.string.homepage_adjust_height), null, 0, 1, tag,
+        enabled = !uiState.isLoadingSettings && !uiState.settingsLoadFailed,
+        leading = { LauncherIcon(LauncherSymbol.Move) }) { actions.adjustHeight(target) }
 }
 
 @Composable
@@ -259,10 +271,15 @@ internal fun AppListEditorScreen(uiState: LauncherUiState, actions: LauncherActi
     }
     ItemSelectionScreen(stringResource(R.string.app_list_edit), "app_list_editor",
         header = {
-            SettingsFeatureBanner(stringResource(R.string.app_list_align_with_home), layout.alignWithHome,
-                "app_list_align_with_home") { checked ->
-                actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(
-                    appList = it.listAppearance.appList.copy(alignWithHome = checked))) }
+            Column {
+                SettingsFeatureBanner(stringResource(R.string.app_list_align_with_home), layout.alignWithHome,
+                    "app_list_align_with_home") { checked ->
+                    actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(
+                        appList = it.listAppearance.appList.copy(alignWithHome = checked))) }
+                }
+                AnimatedVisibility(!layout.alignWithHome) {
+                    AdjustHeightItem(uiState, actions, HeightTarget.AppList)
+                }
             }
         },
         selected = layout.orderedKeys(uiState.appCategories).mapNotNull { key ->
@@ -439,7 +456,11 @@ internal fun PopupEditorScreen(owner: LauncherApp, uiState: LauncherUiState, act
 internal fun WidgetScreenEditor(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
     val title = stringResource(R.string.widget_screen_title)
     val owner = remember(title) { widgetScreenOwner(title) }
-    PopupEditorScreen(owner, uiState, actions, onBack, widgetScreen = true)
+    PopupEditorScreen(owner, uiState, actions, onBack, widgetScreen = true, header = {
+        Column(Modifier.padding(top = 24.dp)) {
+            AdjustHeightItem(uiState, actions, HeightTarget.WidgetScreen)
+        }
+    })
 }
 
 /** One full-screen editor for the homepage and mixed pop-up contents. Search only filters All apps. */

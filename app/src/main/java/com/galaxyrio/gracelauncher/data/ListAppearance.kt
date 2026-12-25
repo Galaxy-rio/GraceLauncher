@@ -39,7 +39,7 @@ data class FontLibrary(
 
 enum class AppNameVisibility { Both, Favorites, AppList, Neither }
 
-enum class RightScreen { Widget, AppList }
+enum class RightScreen { Widget, AppList, None }
 
 data class ListTextAppearance(val fontId: String? = null, val size: Int = 16, val color: IconColor? = null) {
     internal fun normalized(minSize: Int = 10) = copy(size = size.coerceIn(minSize, 32))

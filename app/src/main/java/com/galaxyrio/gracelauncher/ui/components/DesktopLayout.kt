@@ -13,7 +13,7 @@ internal fun isWideWindow(window: DpSize): Boolean =
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
 internal enum class DesktopLayout {
-    Compact, DualColumn, HomeAndWidgets, HomeAndApps;
+    Compact, DualColumn, HomeAndWidgets, HomeAndApps, HomeAndBlank;
 
     val wide get() = this != Compact
     val dualColumnDrawer get() = wide && this != HomeAndApps
@@ -28,6 +28,7 @@ internal enum class DesktopLayout {
             return when (list.rightScreen) {
                 RightScreen.Widget -> HomeAndWidgets
                 RightScreen.AppList -> HomeAndApps
+                RightScreen.None -> HomeAndBlank
             }
         }
     }

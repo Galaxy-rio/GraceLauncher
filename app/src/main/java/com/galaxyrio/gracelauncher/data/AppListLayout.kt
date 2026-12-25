@@ -13,6 +13,8 @@ data class AppListLayout(
     val showGraceSettings: Boolean = true,
     /** Start the app list at the same height as the home content instead of a fixed offset. */
     val alignWithHome: Boolean = false,
+    /** Relative to the default app-list anchor. Kept while alignment with home is enabled. */
+    val topOffsetDp: Float = 0f,
 ) {
     /** Empty categories remain selectable blocks even when their runtime headings are hidden. */
     fun orderedKeys(categories: List<AppCategory>): List<String> {
@@ -23,13 +25,17 @@ data class AppListLayout(
         return ((order ?: defaultOrder) + visible).distinct().filter { it in keys }
     }
 
-    fun normalized() = copy(order = order?.filter(String::isNotBlank)?.distinct())
+    fun normalized() = copy(
+        order = order?.filter(String::isNotBlank)?.distinct(),
+        topOffsetDp = topOffsetDp.takeIf { it.isFinite() }?.coerceIn(-1200f, 1200f) ?: 0f,
+    )
 
     internal fun json(): JSONObject = normalized().let { value -> JSONObject().apply {
         value.order?.let { put("order", JSONArray(it)) }
         put("showGraceLauncher", value.showGraceLauncher)
         put("showGraceSettings", value.showGraceSettings)
         put("alignWithHome", value.alignWithHome)
+        put("topOffsetDp", value.topOffsetDp)
     } }
 
     companion object {
@@ -43,6 +49,7 @@ data class AppListLayout(
             showGraceLauncher = value.optBoolean("showGraceLauncher", true),
             showGraceSettings = value.optBoolean("showGraceSettings", true),
             alignWithHome = value.optBoolean("alignWithHome", false),
+            topOffsetDp = value.optDouble("topOffsetDp", 0.0).toFloat(),
         ).normalized()
     }
 }

@@ -29,6 +29,7 @@ import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.data.LauncherProfiles
 import com.galaxyrio.gracelauncher.data.LauncherProfileType
+import com.galaxyrio.gracelauncher.ui.HeightTarget
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.AppIcon
@@ -73,7 +74,7 @@ internal fun HomeWidgetSheet(uiState: LauncherUiState, actions: LauncherActions,
         if (custom) {
             WidgetAction(LauncherSymbol.Home, stringResource(R.string.edit_homepage)) { onChange(LauncherOverlay.Homepage()) }
             if (app != null) WidgetAction(LauncherSymbol.Info, stringResource(R.string.app_info)) { onChange(null); actions.appInfo(app) }
-            WidgetAction(LauncherSymbol.Resize, stringResource(R.string.widget_move_resize)) { actions.moveWidget() }
+            WidgetAction(LauncherSymbol.Resize, stringResource(R.string.widget_move_resize)) { actions.adjustHeight(HeightTarget.Home) }
             WidgetAction(LauncherSymbol.Edit, stringResource(R.string.widget_configuration)) { onChange(null); actions.configureWidget() }
             WidgetAction(LauncherSymbol.Delete, stringResource(R.string.widget_remove)) { onChange(null); actions.removeWidget() }
         } else {

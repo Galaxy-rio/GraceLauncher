@@ -121,6 +121,24 @@ class HomeGestureInteractionTest {
         assertNotEquals(before, rowTop(overflowingApps.first()))
     }
 
+    @Test fun blankPaneMovesTheSameFavoritesAsTheHomePane() {
+        showHome(overflowingApps, blankOnRight = true)
+        val before = rowTop(overflowingApps.first())
+        dragUp(36f * compose.density.density, "home_blank_pane")
+        val afterRight = rowTop(overflowingApps.first())
+        assertTrue(afterRight < before)
+        dragUp(36f * compose.density.density)
+        assertTrue(rowTop(overflowingApps.first()) < afterRight)
+    }
+
+    @Test fun blankPaneHonorsTheHomeScrollLockAndEdgeGesture() {
+        showHome(overflowingApps, disableScrolling = true, gestureSettings = swipeUpSettings(), blankOnRight = true)
+        val before = rowTop(overflowingApps.first())
+        dragUp(120f * compose.density.density, "home_blank_pane")
+        assertEquals(before, rowTop(overflowingApps.first()))
+        compose.runOnIdle { assertEquals(listOf(GraceButtonGesture.SwipeUp), homeGestures) }
+    }
+
     @Test fun deliberateSwipeUpStillFiresWhenLocked() {
         showHome(overflowingApps, disableScrolling = true, gestureSettings = GraceButtonSettings(
             swipeUp = GraceButtonTarget(GraceButtonAction.Search, enabled = true),
@@ -152,8 +170,8 @@ class HomeGestureInteractionTest {
     private fun rowTop(app: LauncherApp): Float =
         compose.onNodeWithTag("app:${app.key}").fetchSemanticsNode().boundsInRoot.top
 
-    private fun dragUp(distancePx: Float) {
-        compose.onNodeWithTag("home_content").performTouchInput {
+    private fun dragUp(distancePx: Float, tag: String = "home_content") {
+        compose.onNodeWithTag(tag).performTouchInput {
             val start = Offset(centerX, height * 0.6f)
             down(start)
             repeat(12) { step -> moveTo(start + Offset(0f, -distancePx * (step + 1) / 12), delayMillis = 32) }
@@ -223,6 +241,7 @@ class HomeGestureInteractionTest {
         disableScrolling: Boolean = false,
         disableStretch: Boolean = false,
         gestureSettings: GraceButtonSettings = GraceButtonSettings(doubleTap = GraceButtonTarget(GraceButtonAction.Search)),
+        blankOnRight: Boolean = false,
     ) {
         val state = LauncherUiState(
             apps = apps, favoriteKeys = apps.map { it.key }.toSet(),
@@ -237,6 +256,7 @@ class HomeGestureInteractionTest {
             GraceLauncherTheme(dynamicColor = false) {
                 HomeScreen(
                     uiState = state, topSpace = 128.dp,
+                    wideLayout = blankOnRight, blankOnRight = blankOnRight,
                     onLaunchApp = { appClicks++ }, onAppDetails = {}, onAppShortcuts = { _, _ -> },
                     onDateClick = {}, onClockClick = {},
                     widgetInputEnabled = !covered,

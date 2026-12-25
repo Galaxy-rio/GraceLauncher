@@ -39,6 +39,7 @@ internal fun ScreenSettings(uiState: LauncherUiState, actions: LauncherActions, 
 }
 
 private enum class RightScreenChoice(val title: Int, val screen: RightScreen? = null) {
+    None(R.string.settings_none, RightScreen.None),
     Widget(R.string.widget_screen_title, RightScreen.Widget),
     Feed(R.string.settings_feed_screen),
     Status(R.string.settings_status_screen),

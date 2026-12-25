@@ -79,9 +79,15 @@ internal fun WidgetScreen(
     onOpenFolder: (LauncherFolder, Rect) -> Unit,
     modifier: Modifier = Modifier,
     stackGestures: AppRowGestures? = null,
+    editingLayout: Boolean = false,
 ) {
     val title = stringResource(R.string.widget_screen_title)
     val owner = remember(title) { widgetScreenOwner(title) }
+    val settings = uiState.settings.widgetScreen
+    var topOffset by remember(settings.topOffsetDp) { mutableFloatStateOf(settings.topOffsetDp) }
+    fun saveTopOffset(value: Float) {
+        actions.updateSettings { it.copy(widgetScreen = it.widgetScreen.copy(topOffsetDp = value)) }
+    }
     // Keep disabled/unavailable profiles saved, but do not expose their launchers.
     val savedEntries = uiState.popupItems(owner, emptyList()).filter {
         (it.key != PrivateSpaceFolderKey || uiState.canFavoritePrivateSpace) &&
@@ -121,8 +127,9 @@ internal fun WidgetScreen(
     val interactiveStackKeys by rememberUpdatedState(stacks.keys + widgetStacks.keys)
     val stackExpansion = LocalAppStackExpansion.current ?: remember { AppStackExpansion() }
     val widgetKeys = entries.filter { it.widget != null }.map { it.key }.toSet()
-    val inputEnabled = enabled && !uiState.isLoadingSettings && !uiState.settingsLoadFailed
-    val editable = inputEnabled && !uiState.settings.widgetScreen.editingLocked
+    val inputEnabled = enabled && !editingLayout && !uiState.isLoadingSettings && !uiState.settingsLoadFailed
+    val scrollEnabled = inputEnabled && !settings.disableScrolling
+    val editable = inputEnabled && !settings.editingLocked
     val currentInputEnabled by rememberUpdatedState(inputEnabled)
     val currentEditable by rememberUpdatedState(editable)
     val currentEditingChange by rememberUpdatedState(onEditingChange)
@@ -144,9 +151,11 @@ internal fun WidgetScreen(
         if (previousSelection != grid.selectedKey) previousSelection?.let { flushWidgetDraft(it) }
         previousSelection = grid.selectedKey
     }
-    LaunchedEffect(editing, enabled, editable) {
+    LaunchedEffect(editing, inputEnabled, editable, editingLayout, settings.disableScrolling) {
         if (!editing || !editable) grid.cancelInteraction()
-        if (!enabled) grid.scrolling.stopScroll()
+        if (!scrollEnabled) grid.scrolling.stopScroll()
+        // Dragging may temporarily reveal other rows. Restore the saved starting height when editing ends.
+        if (editingLayout || (settings.disableScrolling && !editing)) grid.scrolling.scrollBy(grid.scroll)
     }
     DisposableEffect(grid) { onDispose {
         dirtyWidgetDrafts.keys.toList().forEach { flushWidgetDraft(it) }
@@ -190,7 +199,7 @@ internal fun WidgetScreen(
         val density = LocalDensity.current
         val context = LocalContext.current
         val pageWidth = maxWidth
-        val columns = uiState.settings.widgetScreen.columns.coerceIn(2, 8)
+        val columns = settings.columns.coerceIn(2, 8)
         // Symmetric page margins; the alphabet is an overlay, not reserved grid space.
         val side = 16.dp
         val gap = 8.dp
@@ -199,7 +208,11 @@ internal fun WidgetScreen(
         val widthPx = with(density) { cellWidth.toPx() }
         val heightPx = with(density) { cellHeight.toPx() }
         val gapPx = with(density) { gap.toPx() }
-        val origin = with(density) { Offset(side.toPx(), (topInset + 12.dp).toPx()) }
+        val defaultTop = topInset + 12.dp
+        val maxOffset = (maxHeight - bottomInset - 56.dp - defaultTop).value.coerceIn(0f, WidgetScreenSettings.MaxTopOffsetDp)
+        val visibleOffset = topOffset.coerceIn(0f, maxOffset).dp
+        val scrollableTop = with(density) { visibleOffset.toPx() }
+        val origin = with(density) { Offset(side.toPx(), defaultTop.toPx()) }
         val viewportPx = with(density) { maxHeight.toPx() }
         val bottomPx = with(density) { bottomInset.toPx() + 12.dp.toPx() }
         val widgetRevision = LocalWidgetHost.current?.revision
@@ -244,7 +257,8 @@ internal fun WidgetScreen(
                         saved.columns != cell.size.columns || saved.rows != cell.size.rows
                 }) persist(resolved, null)
         }
-        SideEffect { grid.configure(columns, widthPx, heightPx, origin, viewportPx, bottomPx, widgetKeys) }
+        SideEffect { grid.configure(columns, widthPx, heightPx, origin + Offset(0f, scrollableTop),
+            viewportPx, bottomPx, widgetKeys, scrollableTop) }
         val hitCell by rememberUpdatedState<(Offset) -> WidgetGridCell?>({ pointer ->
             grid.cellAt(pointer) ?: grid.cells.firstOrNull { cell ->
                 byKey[cell.key]?.widget?.widgetFullWidth == true &&
@@ -302,14 +316,16 @@ internal fun WidgetScreen(
             .onGloballyPositioned { gridCoordinates = it }.testTag("widget_screen_grid")
             // Keep this node enabled during a held drag. Consumed pointer changes stop scrolling;
             // toggling/removing gesture modifiers here would cancel the same pointer stream.
-            .scrollable(grid.scrolling, Orientation.Vertical, enabled = enabled)
+            .scrollable(grid.scrolling, Orientation.Vertical, enabled = scrollEnabled)
             .widgetGridInput(grid, { hitCell(it) }, { currentInputEnabled }, { currentEditable }, { currentWidgetKeys }, { interactiveStackKeys }, { launch(it) },
                 { key, point -> currentStart(key, point) }, { currentEdit() })
             .semantics {
-                verticalScrollAxisRange = ScrollAxisRange({ grid.scroll }, { grid.maxScroll })
                 customActions = listOf(CustomAccessibilityAction(editLabel) { if (inputEnabled) onEdit(); inputEnabled })
-                semanticsScrollBy { _, y ->
-                    if (!enabled || grid.busy) false else { scope.launch { grid.scrolling.scrollBy(-y) }; true }
+                if (scrollEnabled) {
+                    verticalScrollAxisRange = ScrollAxisRange({ grid.scroll }, { grid.maxScroll })
+                    semanticsScrollBy { _, y ->
+                        if (grid.busy) false else { scope.launch { grid.scrolling.scrollBy(-y) }; true }
+                    }
                 }
             }) {
             if (entries.isEmpty()) WithoutFontShadow {
@@ -341,8 +357,9 @@ internal fun WidgetScreen(
                 val stackHeight by animateDpAsState(cellHeight * cell.size.rows,
                     MaterialTheme.motionScheme.defaultSpatialSpec(), label = "stackGridHeight")
                 val height = if (cell.key in stacks) stackHeight else cellHeight * cell.size.rows
-                val top = position.y - grid.scroll
-                val destinationTop = destination.y - grid.scroll
+                // Translate the grid as a whole without starting a reflow animation for every cell.
+                val top = position.y + scrollableTop - grid.scroll
+                val destinationTop = destination.y + scrollableTop - grid.scroll
                 fun inViewport(y: Float) = y + contentReveal + cell.size.rows * heightPx >= -heightPx &&
                     y + contentReveal <= viewportPx + heightPx
                 // Keep departing content until its animated position leaves the viewport,
@@ -352,14 +369,14 @@ internal fun WidgetScreen(
                     val hosted = entry.widget?.let { rememberHostedWidget(it) }
                     val label = app?.label ?: entry.widget?.widgetLabel ?: stringResource(R.string.popup_item_unavailable)
                     DisposableEffect(cell.key) { onDispose { iconCoordinates.remove(cell.key) } }
-                    Box(Modifier.absoluteOffset { IntOffset((position.x - if (fullWidth) origin.x else 0f).roundToInt(), (position.y - grid.scroll).roundToInt()) }
+                    Box(Modifier.absoluteOffset { IntOffset((position.x - if (fullWidth) origin.x else 0f).roundToInt(), top.roundToInt()) }
                         .wrapContentSize(Alignment.TopStart, unbounded = true).size(width, height)
                         .zIndex(if (dragging) 3f else if (selected) 2f else 0f)
                         .graphicsLayer { scaleX = scale; scaleY = scale }
                         .padding(horizontal = if (fullWidth) 0.dp else gap / 2, vertical = gap / 2).testTag("widget_screen_item:${entry.key}")
                         .semantics {
                             contentDescription = label
-                            if (app != null && cell.key !in stacks && cell.key !in widgetStacks) onClick { if (enabled) launch(cell.key); enabled }
+                            if (inputEnabled && app != null && cell.key !in stacks && cell.key !in widgetStacks) onClick { launch(cell.key); true }
                             customActions = if (!editable) emptyList() else buildList {
                                 add(CustomAccessibilityAction(previousLabel) { grid.moveBy(cell.key, -1); true })
                                 add(CustomAccessibilityAction(nextLabel) { grid.moveBy(cell.key, 1); true })
@@ -381,11 +398,11 @@ internal fun WidgetScreen(
                             val stack = stacks[cell.key]
                             val widgetStack = widgetStacks[cell.key]
                             if (widgetStack != null) com.galaxyrio.gracelauncher.ui.widgets.WidgetStack(widgetStack, uiState,
-                                enabled = enabled && !grid.busy, gridManaged = true, modifier = Modifier.fillMaxWidth())
+                                enabled = inputEnabled && !grid.busy, gridManaged = true, modifier = Modifier.fillMaxWidth())
                             else if (stack != null) AppStack(stack, uiState,
                                 onLaunch = { item, bounds -> actions.launchAppAt?.invoke(item, bounds) ?: onLaunchApp(item) },
                                 onDetails = onAppDetails, onEdit = { onAppDetails(uiState.folderItem(stack)) },
-                                enabled = enabled && !grid.busy, surface = AppStackSurface.WidgetScreen,
+                                enabled = inputEnabled && !grid.busy, surface = AppStackSurface.WidgetScreen,
                                 expansion = stackExpansion, gestures = stackGestures,
                                 modifier = Modifier.fillMaxWidth())
                             else if (entry.widget != null && hosted != null) {
@@ -415,7 +432,7 @@ internal fun WidgetScreen(
                                     Box(Modifier.matchParentSize().clip(RoundedCornerShape(16.dp))
                                         .background(entry.widget.widgetBackgroundColor())) {
                                         HomeWidget(entry.widget, hosted, (height - gap).value.roundToInt(),
-                                            editing = selected && editable, enabled = enabled, hapticsEnabled = false,
+                                            editing = selected && editable, enabled = inputEnabled, hapticsEnabled = false,
                                             editGesturesEnabled = editable,
                                             onLongPress = {},
                                             onDragStart = { x, y ->
@@ -451,6 +468,15 @@ internal fun WidgetScreen(
             } }
         }
         }
+        if (editingLayout) HomeEditHandle(
+            label = stringResource(R.string.homepage_adjust_height), changed = topOffset != 0f,
+            tag = "widget_screen_position_handle",
+            onReset = { topOffset = 0f; saveTopOffset(0f) },
+            onDelta = { delta -> topOffset = (topOffset.coerceIn(0f, maxOffset) + delta).coerceIn(0f, maxOffset) },
+            onFinished = { saveTopOffset(topOffset) },
+            // Keep the entire 40 dp handle below the status bar, including at zero offset.
+            modifier = Modifier.padding(horizontal = side).offset(y = topInset + visibleOffset),
+        )
         if (showControls) {
             val selectedKey = requireNotNull(grid.selectedKey)
             Box(Modifier.align(Alignment.TopCenter).padding(top = topInset + 8.dp, start = 4.dp, end = 4.dp)

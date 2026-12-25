@@ -4,13 +4,16 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import com.galaxyrio.gracelauncher.ui.theme.FontShadowText as Text
@@ -20,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -31,11 +35,15 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.data.LauncherApp
@@ -55,6 +63,7 @@ import com.galaxyrio.gracelauncher.ui.components.stableStatusBarInset
 import com.galaxyrio.gracelauncher.ui.components.desktopBottomInset
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.settings.categoryLabel
+import com.galaxyrio.gracelauncher.ui.widgets.HomeEditHandle
 import kotlinx.coroutines.flow.first
 
 @Composable
@@ -87,6 +96,8 @@ fun AppDrawerScreen(
     folderNotificationPreviews: (LauncherApp) -> List<AppNotification> = notificationsFor,
     wideLayout: Boolean = false,
     dualColumn: Boolean = false,
+    editingLayout: Boolean = false,
+    onTopOffsetChange: (Float) -> Unit = {},
 ) {
     val appearance = LocalLauncherAppearance.current
     val listAppearance = LocalListAppearance.current
@@ -95,6 +106,13 @@ fun AppDrawerScreen(
     val safeTop = with(density) { (stableStatusBarInset() + 12.dp)
         .coerceAtLeast(LauncherLayout.TopFadeHeight).roundToPx() }
     val rows = model.rows(dualColumn)
+    // On cold start, apps can arrive before the previously visible Folders section.
+    // During height adjustment keep the line anchored to the first row, not its old key.
+    LaunchedEffect(listState, editingLayout, dualColumn, rows.firstOrNull()?.first?.key) {
+        if (editingLayout) listState.requestScrollToItem(0)
+    }
+    val firstHeader = (rows.firstOrNull()?.first as? DrawerItem.Header)?.takeUnless { listAppearance.hideSymbol }
+    var headerHeight by remember(firstHeader, density) { mutableStateOf(if (firstHeader == null) 0.dp else 44.dp) }
     // LazyListState restores a row index across rotation. Keep the same leading
     // app or heading even if it moves to the second cell of a differently packed row.
     var previousDualColumn by rememberSaveable { mutableStateOf(dualColumn) }
@@ -105,7 +123,7 @@ fun AppDrawerScreen(
         val target = rows.indexOfFirst { it.first.key == anchor || it.second?.key == anchor }
         SideEffect {
             previousDualColumn = dualColumn
-            if (anchor != null && target >= 0) listState.requestScrollToItem(target, offset)
+            if (!editingLayout && anchor != null && target >= 0) listState.requestScrollToItem(target, offset)
         }
     }
     val currentRows by rememberUpdatedState(rows)
@@ -146,25 +164,10 @@ fun AppDrawerScreen(
         val desiredTop = (viewport - blockHeight - with(density) { (24.dp + bottomInset).roundToPx() }).coerceAtLeast(safeTop)
         // Short lists settle against the real bottom inset; tall lists start with
         // the Private row in view and continue below it in this same LazyColumn.
-        listState.animateScrollToItem(index, with(density) { topSpace.roundToPx() } - desiredTop)
+        listState.animateScrollToItem(index, listState.layoutInfo.beforeContentPadding - desiredTop)
     }
-    LazyColumn(
-        state = listState,
-        modifier = modifier
-            .fillMaxSize()
-            .testTag("app_drawer"),
-        // Scrollable leading space, not padding on the viewport: earlier groups
-        // may occupy this area after jumping to a later letter. The small, real
-        // bottom inset lets LazyColumn naturally clamp sections near the end
-        // without clipping scrolling rows above the navigation bar.
-        contentPadding = PaddingValues(
-            start = if (wideLayout) 0.dp else listAppearance.horizontalPadding,
-            end = if (wideLayout) 0.dp else listAppearance.appListEndPadding,
-            top = topSpace,
-            bottom = 24.dp + bottomInset,
-        ),
-        userScrollEnabled = selectedLetter == null,
-    ) {
+    PositionedDrawerList(listState, topSpace, headerHeight, bottomInset, selectedLetter == null, wideLayout,
+        editingLayout, onTopOffsetChange, modifier) {
         items(
             items = rows,
             key = { it.first.key },
@@ -193,6 +196,9 @@ fun AppDrawerScreen(
                                 else -> item.section
                             },
                             modifier = Modifier.testTag("section:${item.section}")
+                                .then(if (item == firstHeader) Modifier.onSizeChanged {
+                                    headerHeight = with(density) { it.height.toDp() }
+                                } else Modifier)
                                 .then(if (dualColumn) Modifier.fillMaxWidth() else Modifier), icon = category?.icon,
                         )
                     }
@@ -241,6 +247,53 @@ fun AppDrawerScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PositionedDrawerList(
+    listState: LazyListState, topSpace: Dp, headerHeight: Dp, bottomInset: Dp, scrollEnabled: Boolean,
+    wideLayout: Boolean, editingLayout: Boolean, onTopOffsetChange: (Float) -> Unit, modifier: Modifier,
+    content: LazyListScope.() -> Unit,
+) {
+    val appearance = LocalListAppearance.current
+    val layout = appearance.appList
+    val editing = editingLayout && !layout.alignWithHome
+    var offset by remember(layout.topOffsetDp) { mutableFloatStateOf(layout.topOffsetDp) }
+    val start = if (wideLayout) 0.dp else appearance.horizontalPadding
+    val end = if (wideLayout) 0.dp else appearance.appListEndPadding
+    val minimumTop = stableStatusBarInset() + if (headerHeight == 0.dp) 20.dp else 8.dp
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val maximumTop = (maxHeight - bottomInset - headerHeight - LauncherLayout.RowMinHeight).coerceAtLeast(minimumTop)
+        val top = if (layout.alignWithHome || offset == 0f) topSpace
+            else (topSpace + offset.dp).coerceIn(minimumTop, maximumTop)
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize().testTag("app_drawer")
+                .then(if (editing) Modifier.semantics { hideFromAccessibility() } else Modifier),
+            // Leading space scrolls with the rows. Letter jumps use this same anchor,
+            // and short groups still settle against the real navigation-bar inset.
+            contentPadding = PaddingValues(start = start, end = end, top = top, bottom = 24.dp + bottomInset),
+            userScrollEnabled = scrollEnabled && !editing,
+            content = content,
+        )
+        if (editing) {
+            // Keep the live rows in place without launching anything beneath the handle.
+            Box(Modifier.matchParentSize().pointerInput(Unit) {
+                awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+            })
+            HomeEditHandle(
+                label = stringResource(R.string.homepage_adjust_height), changed = offset != 0f,
+                tag = "app_list_position_handle",
+                onReset = { offset = 0f; onTopOffsetChange(0f) },
+                onDelta = { delta ->
+                    val current = (topSpace + offset.dp).coerceIn(minimumTop, maximumTop)
+                    offset = ((current + delta.dp).coerceIn(minimumTop, maximumTop) - topSpace).value
+                },
+                onFinished = { onTopOffsetChange(offset) },
+                modifier = Modifier.padding(horizontal = start).offset(y = top + headerHeight - 20.dp),
+            )
         }
     }
 }

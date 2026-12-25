@@ -4,7 +4,9 @@ import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -40,6 +42,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -66,6 +69,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -166,6 +170,7 @@ fun HomeScreen(
     onCalendarLongClick: (() -> Unit)? = null,
     wideLayout: Boolean = false,
     dualColumn: Boolean = false,
+    blankOnRight: Boolean = false,
 ) {
     val now by rememberHomeTime()
     val headphones by rememberHeadphonesConnected()
@@ -337,7 +342,9 @@ fun HomeScreen(
                 else listState.requestScrollToItem(baselineIndex, 0)
             }
         }
-        Box(Modifier.fillMaxSize().statusBarContentFade()) {
+        val userScrollEnabled = !editingLayout && reorder.draggingKey == null && !resizing
+        val paneWidth = if (blankOnRight) .5f else 1f
+        Box(Modifier.fillMaxWidth(paneWidth).fillMaxHeight().statusBarContentFade()) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().graphicsLayer { translationY = contentShift.value }
@@ -346,7 +353,7 @@ fun HomeScreen(
                 top = (anchoredOrigin ?: if (baselineIndex >= 0) baselineTop else resolvedTop).coerceAtLeast(0.dp),
                 bottom = if (baselineIndex >= 0 && (anchoredOrigin == null || anchoredOrigin < 0.dp))
                     (availableHeight - baselineTop).coerceAtLeast(72.dp + bottomInset) else 72.dp + bottomInset),
-            userScrollEnabled = !editingLayout && reorder.draggingKey == null && !resizing,
+            userScrollEnabled = userScrollEnabled,
             overscrollEffect = null,
         ) {
             homeCells(rows, dualColumn, reorder, selectedWidget, rowHeights) { entry, cell ->
@@ -464,7 +471,13 @@ fun HomeScreen(
             }
         }
         }
-        if (selectedLayout != null) Box(Modifier.fillMaxWidth()
+        if (blankOnRight) {
+            // Share the list's drag, fling and edge gestures. Only the visible pane draws the stretch.
+            Spacer(Modifier.align(Alignment.CenterEnd).fillMaxWidth(paneWidth).fillMaxHeight()
+                .testTag("home_blank_pane").nestedScroll(scrollConnection)
+                .scrollable(listState, Orientation.Vertical, enabled = userScrollEnabled, reverseDirection = true))
+        }
+        if (selectedLayout != null) Box(Modifier.fillMaxWidth(paneWidth)
             .padding(horizontal = 16.dp).offset(y = minimumTop).zIndex(4f)
             .onSizeChanged { measuredToolbarHeight = it.height }) {
             PopupWidgetControls(selectedLayout,
@@ -485,7 +498,7 @@ fun HomeScreen(
                 val current = (topSpace.value + topOffset + anchorOffset).coerceIn(minimumTop.value, maximumTop.value)
                 topOffset = (current + delta).coerceIn(minimumTop.value, maximumTop.value) - topSpace.value - anchorOffset
             }, onFinished = { onTopOffsetChange(topOffset) },
-            modifier = Modifier.padding(horizontal = horizontalPadding)
+            modifier = Modifier.fillMaxWidth(paneWidth).padding(horizontal = horizontalPadding)
                 .offset(y = (if (baselineIndex >= 0) baselineTop else resolvedTop) - 20.dp))
     }
 }
