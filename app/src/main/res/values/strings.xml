@@ -1181,6 +1181,8 @@
     <string name="category_open_dw">Open Digital wellbeing</string>
     <string name="app_list_bottom_folders">Bottom folders</string>
     <string name="app_list_edit">Edit app list</string>
+    <string name="app_list_auto_hide_favorites">Automatically hide favorites</string>
+    <string name="app_list_auto_hide_favorites_summary">Remove apps in Favorites from the app list</string>
     <string name="app_list_align_with_home">Align with home</string>
     <string name="app_list_grace_settings">Grace settings</string>
     <string name="app_list_add_grace">Grace launcher</string>
@@ -1399,6 +1401,7 @@
     <string name="desktop_stack_gestures_summary">Choose what swiping left or right does</string>
     <string name="desktop_hidden_without_search">Hidden apps stay in favorites, folders and pop-ups. They are excluded from the app list and search.</string>
     <string name="desktop_hidden_by_group">Hidden by folder or stack</string>
+    <string name="hidden_by_favorites">Hidden by favorites</string>
 
     <!-- At a glance and agenda panel -->
     <string name="settings_glance">At a glance</string>

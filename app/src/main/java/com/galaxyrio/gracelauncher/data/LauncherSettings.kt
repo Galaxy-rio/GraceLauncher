@@ -145,13 +145,21 @@ data class LauncherStorageSnapshot(
     val folders: List<LauncherFolder> = emptyList(),
 ) {
     val folderHiddenAppKeys: Set<String> get() = hiddenAppsFromFolders(folders)
-    val effectiveHiddenAppKeys: Set<String> get() = hiddenAppKeys + folderHiddenAppKeys
+    val favoriteHiddenAppKeys: Set<String>
+        get() = hiddenAppsFromFavorites(settings.listAppearance.appList.autoHideFavorites, settings.appCategories.orEmpty())
+    val effectiveHiddenAppKeys: Set<String> get() = hiddenAppKeys + folderHiddenAppKeys + favoriteHiddenAppKeys
 }
 
 /** Derive this union from current membership, including folders not shown on any surface. */
 internal fun hiddenAppsFromFolders(folders: List<LauncherFolder>): Set<String> =
     folders.asSequence().filter { it.autoHideApps }.flatMap { it.appKeys.asSequence() }
         .filter(String::isNotBlank).toSet()
+
+/** Dynamic membership already excludes hidden apps, so hiding its own result would empty the category. */
+internal fun hiddenAppsFromFavorites(enabled: Boolean, categories: List<AppCategory>): Set<String> =
+    if (!enabled) emptySet() else categories
+        .firstOrNull { it.id == FavoritesCategoryId && it.inclusion == CategoryInclusion.Manual }
+        ?.itemKeys.orEmpty().filter(String::isNotBlank).toSet()
 
 internal fun decodePaletteStyle(value: String): PaletteStyle =
     PaletteStyle.entries.firstOrNull { it.name == value } ?: PaletteStyle.TonalSpot

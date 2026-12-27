@@ -45,8 +45,7 @@ internal fun AppSelectionList(
     itemTagPrefix: String = "app_choice",
     singleChoice: Boolean = false,
     enabled: Boolean = true,
-    lockedKeys: Set<String> = emptySet(),
-    lockedLabel: String? = null,
+    lockedLabels: Map<String, String> = emptyMap(),
     userScrollEnabled: Boolean = true,
     showApps: Boolean = true,
     emptyContent: @Composable () -> Unit = {
@@ -77,8 +76,8 @@ internal fun AppSelectionList(
                     AppSelectionRow(
                         label = app.label, selected = app.key in selectedKeys, onClick = { onSelect(app) },
                         modifier = Modifier.animateItem().testTag("$itemTagPrefix:${app.key}"),
-                        enabled = enabled && app.key !in lockedKeys,
-                        annotation = lockedLabel.takeIf { app.key in lockedKeys },
+                        enabled = enabled && app.key !in lockedLabels,
+                        annotation = lockedLabels[app.key],
                         singleChoice = singleChoice, icon = { AppIcon(app, size = 36.dp) },
                     )
                 }

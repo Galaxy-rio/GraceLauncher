@@ -67,13 +67,16 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun HiddenAppsSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit, navigate: (SettingsPage) -> Unit) {
     // Store edits, not a snapshot of a possibly still-loading manual hidden set.
-    // Folder-derived keys are never copied into manual storage by the Save action.
+    // Folder- and favorite-derived keys are never copied into manual storage by the Save action.
     var selection by rememberSaveable { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
     val selectedKeys = uiState.hiddenAppKeys.toMutableSet().apply {
         selection.forEach { (key, hidden) -> if (hidden) add(key) else remove(key) }
     }
-    val folderHidden = uiState.folderHiddenAppKeys
-    val checkedKeys = selectedKeys.toSet() + folderHidden
+    val favoriteLabel = stringResource(R.string.hidden_by_favorites)
+    val folderLabel = stringResource(R.string.desktop_hidden_by_group)
+    val lockedLabels = uiState.favoriteHiddenAppKeys.associateWith { favoriteLabel } +
+        uiState.folderHiddenAppKeys.associateWith { folderLabel }
+    val checkedKeys = selectedKeys.toSet() + lockedLabels.keys
     val queryState = rememberTextFieldState()
     val enabled = LocalSettingsStorageState.current.canEdit
     SettingsScaffold(
@@ -89,10 +92,10 @@ internal fun HiddenAppsSettings(uiState: LauncherUiState, actions: LauncherActio
     ) { padding ->
         AppSelectionList(
             apps = uiState.allApps, selectedKeys = checkedKeys, query = queryState,
-            onSelect = { app -> if (app.key !in folderHidden) selection = selection + (app.key to (app.key !in selectedKeys)) },
+            onSelect = { app -> if (app.key !in lockedLabels) selection = selection + (app.key to (app.key !in selectedKeys)) },
             modifier = Modifier.padding(padding).consumeWindowInsets(padding).imePadding(),
             enabled = enabled, itemTagPrefix = "hidden_app",
-            lockedKeys = folderHidden, lockedLabel = stringResource(R.string.desktop_hidden_by_group),
+            lockedLabels = lockedLabels,
         ) {
             item {
                 val search = uiState.settings.search

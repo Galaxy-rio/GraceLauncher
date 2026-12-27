@@ -15,6 +15,8 @@ data class AppListLayout(
     val alignWithHome: Boolean = false,
     /** Relative to the default app-list anchor. Kept while alignment with home is enabled. */
     val topOffsetDp: Float = 0f,
+    /** Membership-derived hiding, like LauncherFolder.autoHideApps. */
+    val autoHideFavorites: Boolean = false,
 ) {
     /** Empty categories remain selectable blocks even when their runtime headings are hidden. */
     fun orderedKeys(categories: List<AppCategory>): List<String> {
@@ -36,6 +38,7 @@ data class AppListLayout(
         put("showGraceSettings", value.showGraceSettings)
         put("alignWithHome", value.alignWithHome)
         put("topOffsetDp", value.topOffsetDp)
+        put("autoHideFavorites", value.autoHideFavorites)
     } }
 
     companion object {
@@ -50,6 +53,7 @@ data class AppListLayout(
             showGraceSettings = value.optBoolean("showGraceSettings", true),
             alignWithHome = value.optBoolean("alignWithHome", false),
             topOffsetDp = value.optDouble("topOffsetDp", 0.0).toFloat(),
+            autoHideFavorites = value.optBoolean("autoHideFavorites", false),
         ).normalized()
     }
 }

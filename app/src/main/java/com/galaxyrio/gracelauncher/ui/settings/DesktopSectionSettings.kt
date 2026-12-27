@@ -8,28 +8,38 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
+import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
 
 @Composable
-internal fun AppListSettings(onBack: () -> Unit, navigate: (SettingsPage) -> Unit) {
+internal fun AppListSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit, navigate: (SettingsPage) -> Unit) {
     SettingsScaffold(stringResource(R.string.settings_folder_app_list), "app_list_settings", onBack) { padding ->
         SettingsList(padding) {
             item { Spacer(Modifier.height(24.dp)) }
             item {
                 SettingsActionItem(stringResource(R.string.app_list_edit), stringResource(R.string.desktop_edit_list_summary),
-                    0, 3, "app_list_edit", leading = { SettingsIcon(R.drawable.ms_edit) }) { navigate(SettingsPage.AppList) }
+                    0, 4, "app_list_edit", leading = { SettingsIcon(R.drawable.ms_edit) }) { navigate(SettingsPage.AppList) }
             }
             item {
                 SettingsActionItem(stringResource(R.string.desktop_list_appearance), stringResource(R.string.desktop_list_appearance_summary),
-                    1, 3, "settings_list_appearance", leading = { SettingsIcon(R.drawable.ms_format_list_bulleted) }) {
+                    1, 4, "settings_list_appearance", leading = { SettingsIcon(R.drawable.ms_format_list_bulleted) }) {
                     navigate(SettingsPage.ListAppearance)
                 }
             }
             item {
                 SettingsActionItem(stringResource(R.string.settings_alphabet), stringResource(R.string.desktop_alphabet_summary),
-                    2, 3, "settings_alphabet", leading = { SettingsIcon(R.drawable.ms_text_fields) }) { navigate(SettingsPage.Alphabet) }
+                    2, 4, "settings_alphabet", leading = { SettingsIcon(R.drawable.ms_text_fields) }) { navigate(SettingsPage.Alphabet) }
+            }
+            item {
+                SettingsToggleItem(stringResource(R.string.app_list_auto_hide_favorites),
+                    stringResource(R.string.app_list_auto_hide_favorites_summary),
+                    uiState.settings.listAppearance.appList.autoHideFavorites, 3, 4, "app_list_auto_hide_favorites",
+                    leading = { LauncherIcon(LauncherSymbol.VisibilityOff) }) { enabled ->
+                    actions.updateSettings { it.copy(listAppearance = it.listAppearance.copy(
+                        appList = it.listAppearance.appList.copy(autoHideFavorites = enabled))) }
+                }
             }
             relatedSettings(navigate,
                 SettingsPage.AppCategories to R.string.app_categories_title,

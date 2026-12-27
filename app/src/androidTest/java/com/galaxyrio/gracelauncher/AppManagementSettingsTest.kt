@@ -168,4 +168,25 @@ class AppManagementSettingsTest {
         compose.onNodeWithTag("shortcut_confirm_remove").performClick()
         compose.runOnIdle { assertEquals(item.key, removed) }
     }
+
+    @Test fun favoritesToggleLocksMembersOnTheHiddenListWithoutSavingThemAsManualHides() {
+        var state by mutableStateOf(LauncherUiState(apps = apps, isLoadingApps = false,
+            settings = LauncherSettings(appCategories = AppCategory.defaults(listOf(apps[0].key)))))
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherSettingsScreen(state, LauncherActions(
+                    updateSettings = { state = state.copy(settings = it(state.settings)) },
+                    setHiddenApps = { state = state.copy(hiddenAppKeys = it) },
+                ), onBack = {}, initialPage = "AppListSettings")
+            }
+        }
+        setting("app_list_auto_hide_favorites").assertIsOff().performClick()
+        setting("app_list_auto_hide_favorites").assertIsOn()
+        compose.runOnIdle { assertEquals(setOf(apps[0].key), state.effectiveHiddenAppKeys) }
+        setting("related_hiddenapps").performClick()
+        setting("hidden_app:${apps[0].key}").assertIsOn().assertIsNotEnabled()
+        setting("hidden_app:${apps[1].key}").assertIsOff().assertIsEnabled()
+        compose.onNodeWithTag("hidden_apps_save").performClick()
+        compose.runOnIdle { assertTrue(state.hiddenAppKeys.isEmpty()) }
+    }
 }

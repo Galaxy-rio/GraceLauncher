@@ -340,7 +340,7 @@ fun LauncherSettingsScreen(
                         uiState.isDefaultHome, uiState.effectiveHiddenAppKeys.size, actions.requestDefaultHome,
                         onOpenHome = { if (isCurrent()) actions.openHome() }, onBack = back, menuState = menuState,
                         navigate = { target -> if (isCurrent()) { section = target; navigate(target) } })
-                    SettingsPage.AppListSettings -> AppListSettings(back, navigate)
+                    SettingsPage.AppListSettings -> AppListSettings(uiState, actions, back, navigate)
                     SettingsPage.Groups -> GroupSettings(uiState, back, navigate)
                     SettingsPage.Profiles -> ProfilesSettings(uiState, back, navigate)
                     SettingsPage.Glance -> GlanceSettings(uiState, actions, back, navigate)

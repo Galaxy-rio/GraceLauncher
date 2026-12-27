@@ -44,4 +44,31 @@ class FolderAutoHideTest {
         assertEquals(setOf(workKey), hidden)
         assertFalse("app/A" in hidden)
     }
+
+    @Test fun favoritesFollowTheirSwitchAndReleaseRemovedMembers() {
+        val categories = AppCategory.defaults(listOf("app/A", "app/B"))
+        assertFalse(AppListLayout().autoHideFavorites)
+        assertTrue(hiddenAppsFromFavorites(false, categories).isEmpty())
+        assertEquals(setOf("app/A", "app/B"), hiddenAppsFromFavorites(true, categories))
+        assertEquals(setOf("app/B"), hiddenAppsFromFavorites(true, AppCategory.defaults(listOf("app/B"))))
+        assertEquals(setOf("app/A", "app/B"),
+            hiddenAppsFromFavorites(true, categories.map { it.copy(placement = CategoryPlacement.None) }))
+    }
+
+    @Test fun onlyManualFavoritesHideTheirMembers() {
+        val categories = AppCategory.defaults(listOf("app/A"))
+        assertTrue(hiddenAppsFromFavorites(true, categories.map { it.copy(inclusion = CategoryInclusion.Dynamic) }).isEmpty())
+        val music = categories.map { if (it.id == MusicCategoryId) it.copy(itemKeys = listOf("app/M")) else it }
+        assertEquals(setOf("app/A"), hiddenAppsFromFavorites(true, music))
+    }
+
+    @Test fun manualAndFolderHidesSurviveReleasingFavorites() {
+        val hiding = LauncherSettings(appCategories = AppCategory.defaults(listOf("app/A", "app/B", "app/C")),
+            listAppearance = ListAppearance(appList = AppListLayout(autoHideFavorites = true)))
+        val snapshot = LauncherStorageSnapshot(settings = hiding, hiddenAppKeys = setOf("app/A"),
+            folders = listOf(folder.copy(appKeys = listOf("app/B"), autoHideApps = true)))
+        assertEquals(setOf("app/A", "app/B", "app/C"), snapshot.effectiveHiddenAppKeys)
+        assertEquals(setOf("app/A", "app/B"),
+            snapshot.copy(settings = hiding.copy(listAppearance = ListAppearance())).effectiveHiddenAppKeys)
+    }
 }

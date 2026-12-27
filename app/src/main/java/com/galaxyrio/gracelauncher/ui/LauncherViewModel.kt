@@ -188,7 +188,10 @@ data class LauncherUiState(
     val savedShortcutKeys: Set<String> = emptySet(),
 ) {
     val folderHiddenAppKeys: Set<String> = com.galaxyrio.gracelauncher.data.hiddenAppsFromFolders(folders)
-    val effectiveHiddenAppKeys: Set<String> = hiddenAppKeys + folderHiddenAppKeys
+    val favoriteHiddenAppKeys: Set<String> =
+        if (!settings.listAppearance.appList.autoHideFavorites) emptySet()
+        else com.galaxyrio.gracelauncher.data.hiddenAppsFromFavorites(true, appCategories)
+    val effectiveHiddenAppKeys: Set<String> = hiddenAppKeys + folderHiddenAppKeys + favoriteHiddenAppKeys
 
     fun findItem(key: String): LauncherApp? = apps.firstOrNull { it.key == key }
         ?: shortcutApps.firstOrNull { it.key == key && (!it.isPrivateSpace || privateContentVisible) }

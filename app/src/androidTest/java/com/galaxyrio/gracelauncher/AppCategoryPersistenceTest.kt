@@ -16,7 +16,7 @@ class AppCategoryPersistenceTest {
     @Test fun appListLayoutRoundTripsInsideExistingAppearanceJson() {
         val appearance = ListAppearance(showRecentlyInstalled = false, appList = AppListLayout(
             order = listOf(AppListBlock.GraceLauncher.key, "category:pinned", AppListBlock.AllApps.key, AppListBlock.BottomFolders.key),
-            showGraceLauncher = false, showGraceSettings = false))
+            showGraceLauncher = false, showGraceSettings = false, autoHideFavorites = true))
         assertEquals(appearance, ListAppearance.decode(appearance.encode()))
         assertEquals(AppListLayout(), ListAppearance.decode("{}").appList)
     }

@@ -5,7 +5,10 @@ import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.gracelauncher.data.FavoritesStore
+import com.galaxyrio.gracelauncher.data.AppListLayout
 import com.galaxyrio.gracelauncher.data.LauncherApp
+import com.galaxyrio.gracelauncher.data.LauncherSettings
+import com.galaxyrio.gracelauncher.data.ListAppearance
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.json.JSONArray
@@ -68,6 +71,19 @@ class FavoritesStoreTest {
         assertEquals(keys - keys[1], state.appListApps.map(LauncherApp::key))
         assertEquals(order, state.copy(hiddenAppKeys = emptySet()).favoriteApps.map(LauncherApp::key))
         assertEquals(order, state.copy(apps = apps.reversed(), hiddenAppKeys = emptySet()).favoriteApps.map(LauncherApp::key))
+    }
+
+    @Test fun autoHiddenFavoritesLeaveOnlyTheAppListAndReturnWhenReleased() {
+        val favorites = listOf(keys[2], keys[0])
+        val hiding = LauncherSettings(listAppearance = ListAppearance(appList = AppListLayout(autoHideFavorites = true)))
+        val state = LauncherUiState(apps = apps, favoriteKeys = favorites.toSet(), favoriteOrder = favorites, settings = hiding)
+        assertEquals(listOf(keys[1], keys[3]), state.appListApps.map(LauncherApp::key))
+        assertEquals(favorites, state.favoriteApps.map(LauncherApp::key))
+        assertEquals(favorites, state.categoryItems(state.appCategories.first { it.id == "favorites" }))
+        assertTrue(state.hiddenAppKeys.isEmpty())
+        assertEquals(keys - keys[2], state.copy(favoriteKeys = setOf(keys[2]), favoriteOrder = listOf(keys[2]))
+            .appListApps.map(LauncherApp::key))
+        assertEquals(keys, state.copy(settings = LauncherSettings()).appListApps.map(LauncherApp::key))
     }
 
     @Test fun changingOnlyOrderIsNotLostToSetEquality() {
