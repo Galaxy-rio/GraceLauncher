@@ -51,7 +51,7 @@ class WidgetScreenPositionTest {
         val original = WidgetScreenSettings(enabled = false, swipeToOpen = false, columns = 6, editingLocked = true)
         assertEquals(original, WidgetScreenSettings.decode(
             """{"enabled":false,"swipeToOpen":false,"columns":6,"editingLocked":true}"""))
-        val adjusted = original.copy(topOffsetDp = 123.5f, disableScrolling = true)
+        val adjusted = original.copy(topOffsetDp = 123.5f, disableScrolling = true, alignWithHome = true)
         assertEquals(adjusted, WidgetScreenSettings.decode(adjusted.encode()))
         assertEquals(original, WidgetScreenSettings.decode(original.copy(topOffsetDp = Float.NaN).encode()))
         assertEquals(0f, WidgetScreenSettings.decode("""{"topOffsetDp":-10}""").topOffsetDp, 0f)

@@ -25,7 +25,7 @@ import com.galaxyrio.gracelauncher.data.ShortcutStatus
 import com.galaxyrio.gracelauncher.data.WallpaperTextMode
 import com.galaxyrio.gracelauncher.data.media.MediaCommand
 
-enum class HeightTarget { Home, AppList, WidgetScreen }
+enum class HeightTarget { Home, AppList, WidgetScreen, FeedScreen }
 
 /** Platform actions are injected so all launcher surfaces can be previewed and tested. */
 data class LauncherActions(

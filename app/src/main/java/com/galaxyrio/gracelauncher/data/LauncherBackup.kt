@@ -30,9 +30,8 @@ class LauncherBackupException(message: String) : IOException(message)
 /**
  * One zip holding the launcher's layout, settings and appearance preferences, saved shortcut
  * references, plus the icon and font files they reference. Widget IDs are cleared on export,
- * so restored widget slots start empty. The database version must match exactly, since rows
- * are restored without migration. A restore that fails part-way is rolled back to the setup
- * it started from.
+ * so restored widget slots start empty. Rows are restored by column name. Only explicitly
+ * compatible schemas can be restored. A partial restore is rolled back to the original setup.
  */
 class LauncherBackup(
     private val context: Context,
@@ -223,7 +222,9 @@ class LauncherBackup(
             throw LauncherBackupException("This backup uses an unsupported format version.")
         }
         val expected = database.openHelper.readableDatabase.version
-        if (manifest.optInt("databaseVersion", -1) != expected) {
+        val saved = manifest.optInt("databaseVersion", -1)
+        // 38 only adds nullable feedScreenJson. Omitting it gives the same opt-in default as Room migration.
+        if (saved != expected && !(saved == 37 && expected == 38)) {
             throw LauncherBackupException("This backup was made by a different launcher version and cannot be restored.")
         }
         return Archive(

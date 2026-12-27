@@ -5,6 +5,9 @@ import androidx.room.Room
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.gracelauncher.data.FolderPlacement
+import com.galaxyrio.gracelauncher.data.FeedScreenSettings
+import com.galaxyrio.gracelauncher.data.FeedText
+import com.galaxyrio.gracelauncher.data.ListTextAppearance
 import com.galaxyrio.gracelauncher.data.AlphabetAppearance
 import com.galaxyrio.gracelauncher.data.IconColor
 import com.galaxyrio.gracelauncher.data.FontColorEntry
@@ -83,7 +86,7 @@ class LauncherSettingsPersistenceTest {
                 LauncherDatabase.Migration30To31, LauncherDatabase.Migration31To32,
                 LauncherDatabase.Migration32To33, LauncherDatabase.Migration33To34,
                 LauncherDatabase.Migration34To35, LauncherDatabase.Migration35To36,
-                LauncherDatabase.Migration36To37).build()
+                LauncherDatabase.Migration36To37, LauncherDatabase.Migration37To38).build()
         database = reopened
         return LauncherSettingsRepository(reopened)
     }
@@ -115,9 +118,13 @@ class LauncherSettingsPersistenceTest {
         assertFalse(migrated.rememberScreenPosition)
         assertFalse(migrated.allowScreenRotation)
         assertEquals(12345, migrated.themeColor)
-        repository.mutateSettings { it.copy(rememberScreenPosition = true) }
+        assertEquals(FeedScreenSettings(), migrated.feedScreen)
+        val feed = FeedScreenSettings(enabled = true, swipeToOpen = false, topOffsetDp = 45f,
+            typography = mapOf(FeedText.Body to ListTextAppearance("system", 22)), hidden = setOf(FeedText.Summary),
+            emphasizeWords = true, prefixLength = 3)
+        repository.mutateSettings { it.copy(rememberScreenPosition = true, feedScreen = feed) }
         openRepository().mutateSettings { it.copy(allowScreenRotation = true) }
-        assertEquals(migrated.copy(rememberScreenPosition = true, allowScreenRotation = true),
+        assertEquals(migrated.copy(rememberScreenPosition = true, allowScreenRotation = true, feedScreen = feed),
             withTimeout(10_000) { openRepository().snapshots.first().settings })
     }
 

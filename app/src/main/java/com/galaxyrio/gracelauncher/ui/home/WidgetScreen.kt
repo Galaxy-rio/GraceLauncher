@@ -80,6 +80,7 @@ internal fun WidgetScreen(
     modifier: Modifier = Modifier,
     stackGestures: AppRowGestures? = null,
     editingLayout: Boolean = false,
+    homeContentTop: Dp = topInset + 8.dp,
 ) {
     val title = stringResource(R.string.widget_screen_title)
     val owner = remember(title) { widgetScreenOwner(title) }
@@ -157,6 +158,7 @@ internal fun WidgetScreen(
         // Dragging may temporarily reveal other rows. Restore the saved starting height when editing ends.
         if (editingLayout || (settings.disableScrolling && !editing)) grid.scrolling.scrollBy(grid.scroll)
     }
+    LaunchedEffect(settings.alignWithHome) { grid.scrolling.scrollBy(grid.scroll) }
     DisposableEffect(grid) { onDispose {
         dirtyWidgetDrafts.keys.toList().forEach { flushWidgetDraft(it) }
         grid.cancelInteraction()
@@ -208,9 +210,11 @@ internal fun WidgetScreen(
         val widthPx = with(density) { cellWidth.toPx() }
         val heightPx = with(density) { cellHeight.toPx() }
         val gapPx = with(density) { gap.toPx() }
-        val defaultTop = topInset + 12.dp
+        // Anchor the visible edge, accounting for each cell's half-gap of internal padding.
+        val defaultTop = if (settings.alignWithHome) topInset + 8.dp - gap / 2 else topInset + 12.dp
         val maxOffset = (maxHeight - bottomInset - 56.dp - defaultTop).value.coerceIn(0f, WidgetScreenSettings.MaxTopOffsetDp)
-        val visibleOffset = topOffset.coerceIn(0f, maxOffset).dp
+        val visibleOffset = if (settings.alignWithHome) (homeContentTop - gap / 2 - defaultTop).coerceAtLeast(0.dp)
+            else topOffset.coerceIn(0f, maxOffset).dp
         val scrollableTop = with(density) { visibleOffset.toPx() }
         val origin = with(density) { Offset(side.toPx(), defaultTop.toPx()) }
         val viewportPx = with(density) { maxHeight.toPx() }
@@ -468,7 +472,7 @@ internal fun WidgetScreen(
             } }
         }
         }
-        if (editingLayout) HomeEditHandle(
+        if (editingLayout && !settings.alignWithHome) HomeEditHandle(
             label = stringResource(R.string.homepage_adjust_height), changed = topOffset != 0f,
             tag = "widget_screen_position_handle",
             onReset = { topOffset = 0f; saveTopOffset(0f) },

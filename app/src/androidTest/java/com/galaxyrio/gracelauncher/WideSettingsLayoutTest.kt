@@ -90,6 +90,61 @@ class WideSettingsLayoutTest {
         compose.onNodeWithTag("settings_category_about").assertIsSelected()
     }
 
+    private fun openExtensions() {
+        list("settings_root").performScrollToKey("Extensions")
+        compose.onNodeWithTag("settings_category_extensions")
+            .assertTextContains(context.getString(R.string.settings_extensions)).performClick()
+    }
+
+    @Test fun feedFitsCompactSettings() = openFeed(400.dp, "compact")
+
+    @Test fun feedFitsSplitSettings() = openFeed(600.dp, "split")
+
+    @Test fun feedFitsWideSettings() = openFeed(Dp.Infinity, "wide")
+
+    private fun openFeed(width: Dp, label: String) {
+        show(maxWidth = width)
+        list("settings_root").performScrollToKey("FeedScreen")
+        compose.onNodeWithTag("settings_category_feedscreen").performClick()
+        if (width >= 600.dp) checkPanes("feed_screen_settings")
+        compose.onNodeWithTag("feed_screen_enabled").assertIsOff()
+        compose.onNodeWithTag("feed_screen_swipe").assertIsOn()
+        compose.onNodeWithTag("feed_screen_edit").performClick()
+        compose.onNodeWithTag("feed_align").assertIsOff()
+        compose.onNodeWithTag("feed_screen_adjust_height").assertExists()
+        back()
+        compose.onNodeWithTag("feed_appearance").performClick()
+        compose.onNodeWithTag("feed_card:0").assertIsDisplayed()
+        if (width >= 600.dp) compose.onNodeWithTag("settings_category_feedscreen").assertIsSelected()
+        screenshot("feed-$label")
+        compose.onNodeWithTag("feed_reader_tab").performClick()
+        compose.onNodeWithTag("feed_reader_preview").assertIsDisplayed()
+        screenshot("reader-$label")
+    }
+
+    @Test fun compactExtensionsReturnsToTheDirectoryOnBack() {
+        show(maxWidth = 400.dp)
+        openExtensions()
+        compose.onNodeWithTag("extensions_settings").assertIsDisplayed()
+        compose.onNodeWithTag("settings_root").assertDoesNotExist()
+
+        back()
+        compose.onNodeWithTag("extensions_settings").assertDoesNotExist()
+        compose.onNodeWithTag("settings_category_extensions").assertIsDisplayed()
+        assertEquals(0, exits)
+    }
+
+    @Test fun splitExtensionsReplacesAboutAndBackLeavesSettings() {
+        show(maxWidth = 600.dp)
+        openExtensions()
+        checkPanes("extensions_settings")
+        compose.onNodeWithTag("settings_about").assertDoesNotExist()
+        compose.onNodeWithTag("settings_category_extensions").assertIsSelected()
+
+        back()
+        assertEquals(1, exits)
+    }
+
     @Test fun lightSettingsUseSurfaceBrightForBothLists() = checkListColors(light = true)
 
     @Test fun darkSettingsUseSurfaceBrightForBothLists() = checkListColors(light = false)

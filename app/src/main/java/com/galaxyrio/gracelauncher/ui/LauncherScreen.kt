@@ -39,7 +39,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -53,6 +53,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +68,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -75,6 +77,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.lifecycle.Lifecycle
@@ -147,6 +150,7 @@ import com.galaxyrio.gracelauncher.ui.components.LocalAppStackExpansion
 import com.galaxyrio.gracelauncher.ui.components.collapseAppStackOnTap
 import com.galaxyrio.gracelauncher.ui.drawer.AppDrawerScreen
 import com.galaxyrio.gracelauncher.ui.drawer.AppListModel
+import com.galaxyrio.gracelauncher.ui.feed.FeedScreen
 import com.galaxyrio.gracelauncher.ui.home.HomeScreen
 import com.galaxyrio.gracelauncher.ui.home.rememberHeadphonesConnected
 import com.galaxyrio.gracelauncher.ui.home.rememberHomeTime
@@ -682,6 +686,8 @@ fun LauncherRoute(
     }
 }
 
+private enum class DesktopPage { Feed, Home, Widgets }
+
 @Composable
 internal fun LauncherScreen(
     uiState: LauncherUiState,
@@ -705,23 +711,69 @@ internal fun LauncherScreen(
     val editingHome = heightTarget == HeightTarget.Home
     val editingAppList = heightTarget == HeightTarget.AppList
     val editingWidgetHeight = heightTarget == HeightTarget.WidgetScreen
+    val editingFeedHeight = heightTarget == HeightTarget.FeedScreen
     // drawerOpen only means a covering page. A pinned app list never hides or animates HOME.
     var drawerOpen by rememberSaveable(homeEnabled, appsOnRight) {
         mutableStateOf(!homeEnabled || (initialDrawerOpen && !appsOnRight))
     }
     val listVisible = drawerOpen || appsOnRight
-    val widgetPageEnabled = (uiState.settings.widgetScreen.enabled || editingWidgetHeight) && !widgetsOnRight
-    val homePager = rememberPagerState { if (widgetPageEnabled) 2 else 1 }
+    val feedSettings = uiState.settings.feedScreen
+    val widgetSettings = uiState.settings.widgetScreen
+    // A gesture-only side page joins the pager for a direct visit. Remove it when
+    // the user returns, so a disabled swipe never swallows drags on the other side.
+    var settledPage by rememberSaveable { mutableStateOf(DesktopPage.Home) }
+    var requestedPage by remember { mutableStateOf<DesktopPage?>(null) }
+    val includeFeed = editingFeedHeight || (feedSettings.enabled &&
+        (feedSettings.swipeToOpen || requestedPage == DesktopPage.Feed || settledPage == DesktopPage.Feed))
+    val includeWidgets = !widgetsOnRight && (editingWidgetHeight || (widgetSettings.enabled &&
+        (widgetSettings.swipeToOpen || requestedPage == DesktopPage.Widgets || settledPage == DesktopPage.Widgets)))
+    val visiblePages = remember(includeFeed, includeWidgets) {
+        buildList {
+            if (includeFeed) add(DesktopPage.Feed)
+            add(DesktopPage.Home)
+            if (includeWidgets) add(DesktopPage.Widgets)
+        }
+    }
+    // Pager's lazy key map can be recomputed before its parent layout recomposes.
+    // Read the count, keys and content from the same snapshot of the page order.
+    val pages by rememberUpdatedState(visiblePages)
+    val homeIndex by rememberUpdatedState(pages.indexOf(DesktopPage.Home))
+    // Save the page identity, not its numeric index, across fold and layout changes.
+    val homePager = remember {
+        PagerState(currentPage = pages.indexOf(settledPage).takeIf { it >= 0 } ?: homeIndex) { pages.size }
+    }
+    LaunchedEffect(homePager) {
+        snapshotFlow {
+            if (homePager.isScrollInProgress) null else homePager.layoutInfo.visiblePagesInfo
+                .firstOrNull { it.index == homePager.currentPage }?.key as? DesktopPage
+        }.collect { if (it != null) settledPage = it }
+    }
+    LaunchedEffect(requestedPage, pages) {
+        val target = requestedPage ?: return@LaunchedEffect
+        val index = pages.indexOf(target)
+        try {
+            if (index >= 0) {
+                // Inserting Feed before Home changes the index on the next measure.
+                withFrameNanos { }
+                homePager.animateScrollToPage(index)
+                settledPage = target
+            }
+        } finally {
+            if (requestedPage == target) requestedPage = null
+        }
+    }
     val pageScope = rememberCoroutineScope()
     var editingWidgetScreen by rememberSaveable { mutableStateOf(false) }
     var editingHomeContent by remember { mutableStateOf(false) }
     var selectedLetter by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(desktop, uiState.settings.widgetScreen.enabled, widgetPageEnabled) {
-        if (!widgetPageEnabled) homePager.scrollToPage(0)
-        if (!uiState.settings.widgetScreen.enabled) editingWidgetScreen = false
+    LaunchedEffect(desktop, widgetSettings.enabled, feedSettings.enabled) {
+        if (!widgetSettings.enabled) editingWidgetScreen = false
         // A saved open drawer may have been restored from the smaller display.
         if (appsOnRight) drawerOpen = false
         selectedLetter = null
+    }
+    LaunchedEffect(homeEnabled, editingHeight, settledPage, requestedPage) {
+        if (!homeEnabled && !editingHeight && settledPage == DesktopPage.Home && requestedPage == null) drawerOpen = true
     }
     var overlay by remember { mutableStateOf<LauncherOverlay?>(null) }
     var systemActionAccess by rememberSaveable { mutableStateOf(false) }
@@ -788,7 +840,7 @@ internal fun LauncherScreen(
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val calendarHomeVisible = homeEnabled && !drawerOpen && overlay == null && !systemActionAccess &&
-        homePager.settledPage == 0 && !homePager.isScrollInProgress
+        homePager.settledPage == homeIndex && !homePager.isScrollInProgress
     val reportCalendarHomeVisible by rememberUpdatedState(onCalendarHomeVisible)
     DisposableEffect(lifecycle, calendarHomeVisible) {
         fun updateHomeVisibility() {
@@ -910,13 +962,25 @@ internal fun LauncherScreen(
     LaunchedEffect(heightEditRequests) {
         heightEditRequests.collect { heightTarget = it }
     }
-    LaunchedEffect(heightTarget, desktop, homeEnabled) {
-        if (!editingHeight) return@LaunchedEffect
+    LaunchedEffect(heightTarget, desktop, homeEnabled, pages) {
+        if (!editingHeight) {
+            // A disabled page can be previewed while adjusting its height, but
+            // ending the preview or pinning that page must return to Home.
+            if (settledPage !in pages && requestedPage == null) homePager.scrollToPage(homeIndex)
+            return@LaunchedEffect
+        }
+        requestedPage = null
         editingWidgetScreen = false
         selectedLetter = null
         overlay = null
         drawerOpen = editingAppList && !appsOnRight
-        homePager.scrollToPage(if (editingWidgetHeight && !widgetsOnRight) 1 else 0)
+        val page = when {
+            editingFeedHeight -> DesktopPage.Feed
+            editingWidgetHeight && !widgetsOnRight -> DesktopPage.Widgets
+            else -> DesktopPage.Home
+        }
+        homePager.scrollToPage(pages.indexOf(page))
+        settledPage = page
     }
     fun finishHeightEdit() {
         heightTarget = null
@@ -952,7 +1016,8 @@ internal fun LauncherScreen(
         drawerOpen = !latestUiState.settings.homeLayout.enabled; selectedLetter = null; overlay = null; heightTarget = null
         editingWidgetScreen = false
         privateListOpen = false; workListOpen = false
-        homePager.scrollToPage(0)
+        requestedPage = null
+        homePager.scrollToPage(homeIndex)
         if (buttonTransition?.lockCommitted != true) buttonTransition = null
     }
     ScreenPositionEffect(
@@ -976,7 +1041,10 @@ internal fun LauncherScreen(
             overlay != null -> overlay = (overlay as? LauncherOverlay.AppDetails)?.returnTo
             editingHeight -> finishHeightEdit()
             editingWidgetScreen -> editingWidgetScreen = false
-            homePager.currentPage != 0 -> { drawerOpen = !homeEnabled; pageScope.launch { homePager.animateScrollToPage(0) } }
+            homePager.currentPage != homeIndex || requestedPage != null -> {
+                drawerOpen = !homeEnabled
+                requestedPage = DesktopPage.Home
+            }
             selectedLetter != null -> selectedLetter = null
             else -> drawerOpen = !homeEnabled
         }
@@ -1029,10 +1097,11 @@ internal fun LauncherScreen(
     val finishScrubbing: () -> Unit = {
         // The list is already positioned. Only remove the temporary mask;
         // scrolling here would cause a jump between the held and released views.
+        val homeSelected = selectedLetter == null && !drawerOpen
         selectedLetter = null
-        // The star still means Favorites, including when scrubbing began on Widget screen.
+        // The star still means Favorites when scrubbing starts on a side page.
         // Wait for release so changing pages cannot interrupt the alphabet pointer stream.
-        if (!listVisible && homePager.currentPage != 0) pageScope.launch { homePager.animateScrollToPage(0) }
+        if (homeSelected && homePager.currentPage != homeIndex) requestedPage = DesktopPage.Home
     }
     val popupSettings = uiState.settings.shortcutsFolders
     LaunchedEffect(popupSettings.enabled) {
@@ -1243,7 +1312,8 @@ internal fun LauncherScreen(
             }
             GraceButtonAction.AppList -> {
                 editingWidgetScreen = false
-                pageScope.launch { homePager.scrollToPage(0) }
+                requestedPage = null
+                pageScope.launch { homePager.scrollToPage(homeIndex) }
                 if (!appsOnRight && fromButton && buttonSettings.animationsEnabled)
                     buttonTransition = GraceButtonTransition(target.action, origin, durationMillis = buttonSettings.appListAnimationDurationMs)
                 selectedLetter = null
@@ -1251,11 +1321,17 @@ internal fun LauncherScreen(
                 drawerState.requestScrollToItem(0)
                 drawerOpen = !appsOnRight
             }
-            GraceButtonAction.WidgetScreen -> {
-                if (uiState.settings.widgetScreen.enabled) {
+            GraceButtonAction.WidgetScreen, GraceButtonAction.FeedScreen -> {
+                val feed = target.action == GraceButtonAction.FeedScreen
+                val enabled = if (feed) feedSettings.enabled else widgetSettings.enabled
+                if (enabled) {
                     drawerOpen = false; selectedLetter = null; overlay = null; heightTarget = null
-                    if (widgetPageEnabled) pageScope.launch { homePager.animateScrollToPage(1) }
-                } else overlay = LauncherOverlay.SettingsDestination("WidgetScreen")
+                    requestedPage = when {
+                        feed -> DesktopPage.Feed
+                        widgetsOnRight -> DesktopPage.Home
+                        else -> DesktopPage.Widgets
+                    }
+                } else overlay = LauncherOverlay.SettingsDestination(target.action.name)
             }
             GraceButtonAction.Agenda -> {
                 actions.refreshWeatherIfNeeded()
@@ -1317,10 +1393,13 @@ internal fun LauncherScreen(
         val regularHomeTop = (safeHeight * if (safeHeight < 600.dp) 0.12f else 0.32f).coerceIn(24.dp, 320.dp)
         // Variable sections extend below the clock; they never reposition the home anchor.
         val homeTop = statusBarHeight + regularHomeTop
-        // Optionally start the app list where the home content (e.g. the clock) starts.
+        // Every linked page uses the same measured home anchor, including a custom baseline.
         var homeContentTop by remember { mutableStateOf<androidx.compose.ui.unit.Dp?>(null) }
-        val drawerTop = homeContentTop?.takeIf { uiState.settings.listAppearance.appList.alignWithHome }
-            ?.coerceAtLeast(statusBarHeight + 8.dp) ?: (statusBarHeight + safeHeight * 0.28f)
+        val minimumTop = statusBarHeight + 8.dp
+        val linkedTop = (homeContentTop?.takeIf { homeEnabled } ?: (homeTop + uiState.settings.homeLayout.topOffsetDp.dp))
+            .coerceIn(minimumTop, (maxHeight - bottomInset - 56.dp).coerceAtLeast(minimumTop))
+        val drawerTop = if (uiState.settings.listAppearance.appList.alignWithHome) linkedTop
+            else statusBarHeight + safeHeight * 0.28f
         val alphabet = uiState.settings.listAppearance.alphabet.normalized()
         val railLayout = alphabet.layout(maxHeight.value, model.letters.size + if (homeEnabled) 1 else 0)
         val outerMargin = desktop.outerMargin(maxWidth, uiState.settings.listAppearance)
@@ -1342,9 +1421,10 @@ internal fun LauncherScreen(
         }
         CompositionLocalProvider(LocalHomeAnimationTarget provides true, LocalNotificationShadeBlur provides shadeBlur.takeUnless { drawerOpen }) {
           HorizontalPager(
-            state = homePager, beyondViewportPageCount = 1,
-            userScrollEnabled = homeEnabled && widgetPageEnabled &&
-                (uiState.settings.widgetScreen.swipeToOpen || homePager.currentPage == 1) &&
+            state = homePager, beyondViewportPageCount = 1, key = { pages[it] },
+            // Feed stays physically to the left even when the text and row layout are RTL.
+            reverseLayout = LocalLayoutDirection.current == LayoutDirection.Rtl,
+            userScrollEnabled = homeEnabled && pages.size > 1 &&
                 !drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && !editingHomeContent &&
                 buttonTransition == null && !systemActionAccess,
             modifier = Modifier.fillMaxSize().testTag("home_pages")
@@ -1357,9 +1437,19 @@ internal fun LauncherScreen(
                 .graceReveal(drawerTransition, reveal = false)
                 .then(if (drawerTransition != null) Modifier.background(homeScrim) else Modifier)
                 .padding(start = outerMargin, end = if (appsOnRight) halfWidth else outerMargin),
-          ) { page ->
+          ) { index ->
+           val page = pages[index]
            Row(Modifier.fillMaxSize()) {
-           if (page == 0 && (homeEnabled || editingHome)) {
+           if (page == DesktopPage.Feed) {
+            CompositionLocalProvider(LocalHomeAnimationTarget provides false) {
+                FeedScreen(uiState, actions, statusBarHeight, bottomInset, linkedTop,
+                    editingLayout = editingFeedHeight,
+                    enabled = settledPage == DesktopPage.Feed && !drawerOpen && !editingHeight && overlay == null && !systemActionAccess &&
+                        buttonTransition == null && homePager.settledPage == index && !homePager.isScrollInProgress,
+                    modifier = Modifier.weight(1f))
+            }
+           }
+           if (page == DesktopPage.Home && (homeEnabled || editingHome)) {
             HomeScreen(
                 uiState = uiState,
                 topSpace = homeTop,
@@ -1378,9 +1468,9 @@ internal fun LauncherScreen(
                 onWidgetEditingChange = { editingHomeContent = it },
                 editingLayout = editingHome,
                 widgetInputEnabled = !drawerOpen && !editingHeight && !editingWidgetScreen && overlay == null && buttonTransition == null && !systemActionAccess &&
-                    homePager.settledPage == 0 && !homePager.isScrollInProgress,
+                    homePager.settledPage == homeIndex && !homePager.isScrollInProgress,
                 onHomeGesture = { gesture, position ->
-                    if (!drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && homePager.currentPage == 0 && !homePager.isScrollInProgress) {
+                    if (!drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && homePager.currentPage == homeIndex && !homePager.isScrollInProgress) {
                         val origin = GraceButtonOrigin(Rect(position.x - homeGestureRadius, position.y - homeGestureRadius,
                             position.x + homeGestureRadius, position.y + homeGestureRadius))
                         performGestureAction(uiState.settings.homeGestures.target(gesture), origin, fromButton = false)
@@ -1402,7 +1492,7 @@ internal fun LauncherScreen(
                 blankOnRight = desktop == DesktopLayout.HomeAndBlank,
             )
            }
-           if (page != 0 || widgetsOnRight) {
+           if (page == DesktopPage.Widgets || (page == DesktopPage.Home && widgetsOnRight)) {
             CompositionLocalProvider(LocalHomeAnimationTarget provides false) {
                 if (!uiState.settings.widgetScreen.enabled && !editingWidgetHeight) {
                     Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -1412,9 +1502,10 @@ internal fun LauncherScreen(
                     }
                 } else {
                     WidgetScreen(uiState, actions, statusBarHeight, bottomInset, editingWidgetScreen,
+                        homeContentTop = linkedTop,
                         editingLayout = editingWidgetHeight,
                         enabled = !drawerOpen && !editingHeight && !editingHomeContent && overlay == null && !systemActionAccess &&
-                            buttonTransition == null && (widgetsOnRight || homePager.settledPage == 1) && !homePager.isScrollInProgress,
+                            buttonTransition == null && homePager.settledPage == index && !homePager.isScrollInProgress,
                         onEditingChange = { editingWidgetScreen = it },
                         onEdit = { editingWidgetScreen = false; overlay = LauncherOverlay.SettingsDestination("WidgetScreenEditor") },
                         onLaunchApp = onLaunchApp, onAppDetails = { overlay = LauncherOverlay.AppDetails(it) },
@@ -1490,7 +1581,7 @@ internal fun LauncherScreen(
                 }
             })
         }
-        // One persistent rail serves both home pages. Fade it out while paging,
+        // One persistent rail serves all home pages. Fade it out while paging,
         // then restore each page's visibility without changing the hit-test node.
         val pagingRailAlpha by animateFloatAsState(
             if (homePager.isScrollInProgress || editingWidgetScreen || editingHomeContent) 0f else 1f,
@@ -1537,8 +1628,8 @@ internal fun LauncherScreen(
                 val origin = GraceButtonOrigin(Rect(position.x - radius, position.y - radius, position.x + radius, position.y + radius))
                 performGestureAction(uiState.settings.homeGestures.alphabetDoubleTap, origin, fromButton = false)
             } else null,
-            // Widget screen always hides the idle glyphs; its edge touch areas stay active.
-            autoHide = if (listVisible) !alphabet.showInAppList else !showHomeAlphabet || homePager.currentPage == 1,
+            // Side pages hide the idle glyphs while keeping edge touches active.
+            autoHide = if (listVisible) !alphabet.showInAppList else !showHomeAlphabet || homePager.currentPage != homeIndex,
         )
         if (!editingWidgetScreen && !editingHomeContent && (editingHeight || uiState.settings.graceButton.isVisible(drawerOpen))) {
             val buttonBounds = uiState.settings.graceButton.layout.bounds(maxWidth.value, maxHeight.value,

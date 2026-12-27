@@ -22,6 +22,13 @@ class LauncherPreferences(context: Context) {
     fun textMode(mode: WallpaperTextMode) = preferences.edit { putString("text_mode", mode.name) }
     fun themedIcons(enabled: Boolean) = preferences.edit { putBoolean("themed_icons", enabled) }
 
+    /** A launcher opt-in per extension. Switching it off must leave its settings activity accessible. */
+    fun isExtensionEnabled(packageName: String): Boolean = preferences.getBoolean("extension:$packageName", false)
+
+    fun setExtensionEnabled(packageName: String, enabled: Boolean) = preferences.edit {
+        if (enabled) putBoolean("extension:$packageName", true) else remove("extension:$packageName")
+    }
+
     fun renames(): Map<String, String> = values("label:")
     fun customLabel(key: String): String? = preferences.getString("label:$key", null)
     fun categories(): Map<String, String> = values("category:")

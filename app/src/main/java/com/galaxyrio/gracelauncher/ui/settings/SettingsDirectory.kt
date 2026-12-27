@@ -8,7 +8,7 @@ import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
 internal enum class SettingsPage {
     Root,
     HomeScreen, Homepage, AppListSettings, AppList, ListAppearance, Alphabet,
-    WidgetScreen, WidgetScreenEditor, FeedScreen, StatusScreen, TabletsFoldables, Screens,
+    WidgetScreen, WidgetScreenEditor, FeedScreen, FeedEditor, FeedAppearance, StatusScreen, TabletsFoldables, Screens,
 
     Glance, GlancePresets, ClockStyle, GlanceColors, Clock,
     Calendar, CalendarSources, CalendarApp, TasksOrg, TaskLists, Weather, WeatherApp, AgendaAppearance,
@@ -23,7 +23,7 @@ internal enum class SettingsPage {
 
     Themes, Wallpaper, WallpaperDesigner, IconsFonts, IconPacks, IconDesigner, IconDesignerApp,
     Fonts, FontColors, FontShadow, Gestures, DigitalWellbeing,
-    Advanced, LabGraceButton, LabGesture, LabPopup, LabAccessibility, LabDismiss,
+    Extensions, Advanced, LabGraceButton, LabGesture, LabPopup, LabAccessibility, LabDismiss,
     Backup, Language, About, Changelog, Licenses, AppLicense,
 }
 
@@ -80,7 +80,7 @@ internal fun settingsDirectory(showLanguage: Boolean): List<SettingsSection> = l
         SettingsEntry(SettingsPage.HomeScreen, R.string.settings_home_screen, LauncherSymbol.Home),
         SettingsEntry(SettingsPage.AppListSettings, R.string.settings_folder_app_list, LauncherSymbol.Apps),
         SettingsEntry(SettingsPage.WidgetScreen, R.string.widget_screen_title, LauncherSymbol.Widgets),
-        SettingsEntry(SettingsPage.FeedScreen, R.string.settings_feed_screen, LauncherSymbol.Category, R.string.settings_coming_soon),
+        SettingsEntry(SettingsPage.FeedScreen, R.string.settings_feed_screen, LauncherSymbol.Category),
         SettingsEntry(SettingsPage.StatusScreen, R.string.settings_status_screen, LauncherSymbol.Notifications, R.string.settings_coming_soon),
         SettingsEntry(SettingsPage.TabletsFoldables, R.string.settings_tablets_foldables, LauncherSymbol.SplitscreenLandscape),
     )),
@@ -106,6 +106,7 @@ internal fun settingsDirectory(showLanguage: Boolean): List<SettingsSection> = l
         SettingsEntry(SettingsPage.DigitalWellbeing, R.string.digital_wellbeing, LauncherSymbol.Hourglass),
     )),
     SettingsSection(R.string.settings_misc, buildList {
+        add(SettingsEntry(SettingsPage.Extensions, R.string.settings_extensions, LauncherSymbol.Extension))
         add(SettingsEntry(SettingsPage.Advanced, R.string.settings_advanced, LauncherSymbol.Settings, R.string.settings_advanced_description))
         add(SettingsEntry(SettingsPage.Backup, R.string.settings_backup, LauncherSymbol.Cloud))
         if (showLanguage) add(SettingsEntry(SettingsPage.Language, R.string.settings_language, LauncherSymbol.Language))

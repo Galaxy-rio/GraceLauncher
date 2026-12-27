@@ -66,6 +66,7 @@ data class LauncherSettings(
     val graceButton: GraceButtonSettings = GraceButtonSettings(),
     val homeGestures: GraceButtonSettings = GraceButtonSettings.homeDefaults(),
     val widgetScreen: WidgetScreenSettings = WidgetScreenSettings(),
+    val feedScreen: FeedScreenSettings = FeedScreenSettings(),
     /** Null until the legacy favorite order has been migrated. */
     val appCategories: List<AppCategory>? = null,
     val preferNonAccessibility: Boolean = false,

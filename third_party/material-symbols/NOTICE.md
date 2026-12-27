@@ -20,6 +20,10 @@ current content tint.
 
 ## Sources
 
+### Extensions icon added 2026-12-25
+
+- `ms_extension.xml`: https://raw.githubusercontent.com/google/material-design-icons/master/symbols/android/extension/materialsymbolsoutlined/extension_24px.xml
+
 ### App stack alignment icons added 2026-12-12
 
 - `ms_horizontal_align_left.xml`: https://raw.githubusercontent.com/google/material-design-icons/master/symbols/android/horizontal_align_left/materialsymbolsoutlined/horizontal_align_left_24px.xml

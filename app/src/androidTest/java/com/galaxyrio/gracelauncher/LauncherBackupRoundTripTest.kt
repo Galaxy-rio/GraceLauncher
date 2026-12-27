@@ -126,6 +126,22 @@ class LauncherBackupRoundTripTest {
         assertTrue(File(files.root, "clock_fonts/Font_1.ttf").readBytes().contentEquals(byteArrayOf(9, 8)))
     }
 
+    @Test fun restoringVersion37PreservesLayoutAndLeavesFeedOff() {
+        val dao = database.settingsDao()
+        kotlinx.coroutines.runBlocking { dao.saveSettings(settings(themeColor = 12345)) }
+        val files = archiveEntries(exportBytes()).toMutableMap()
+        val manifest = JSONObject(String(files.getValue("manifest.json"))).put("databaseVersion", 37)
+        val rows = JSONObject(String(files.getValue("database.json")))
+        rows.getJSONArray("launcher_settings").getJSONObject(0).remove("feedScreenJson")
+        files["manifest.json"] = manifest.toString().toByteArray()
+        files["database.json"] = rows.toString().toByteArray()
+        kotlinx.coroutines.runBlocking { dao.saveSettings(settings(0).copy(feedScreenJson = """{"enabled":true}""")) }
+        restore(zipOf(files))
+        val restored = kotlinx.coroutines.runBlocking { dao.readSettings()!! }
+        assertEquals(12345, restored.themeColor)
+        assertEquals(null, restored.feedScreenJson)
+    }
+
     @Test fun rejectsAnotherDatabaseVersionWithoutChangingAnything() {
         kotlinx.coroutines.runBlocking {
             database.settingsDao().replaceHiddenApps(listOf(HiddenAppEntity("keep.me/Main")))

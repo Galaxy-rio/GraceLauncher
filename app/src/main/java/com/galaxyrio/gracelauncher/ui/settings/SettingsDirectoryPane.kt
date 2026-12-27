@@ -49,6 +49,7 @@ internal fun initialSettingsSection(route: String): SettingsPage {
         SettingsPage.Homepage -> SettingsPage.HomeScreen
         SettingsPage.AppList, SettingsPage.ListAppearance, SettingsPage.Alphabet -> SettingsPage.AppListSettings
         SettingsPage.WidgetScreenEditor -> SettingsPage.WidgetScreen
+        SettingsPage.FeedEditor, SettingsPage.FeedAppearance -> SettingsPage.FeedScreen
         SettingsPage.Clock, SettingsPage.ClockStyle, SettingsPage.GlancePresets, SettingsPage.GlanceColors,
         SettingsPage.Calendar, SettingsPage.CalendarSources, SettingsPage.CalendarApp, SettingsPage.TasksOrg,
         SettingsPage.TaskLists, SettingsPage.Weather, SettingsPage.WeatherApp -> SettingsPage.Glance

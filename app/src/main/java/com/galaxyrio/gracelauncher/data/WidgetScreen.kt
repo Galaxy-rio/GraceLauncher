@@ -17,10 +17,12 @@ data class WidgetScreenSettings(
     val editingLocked: Boolean = false,
     val topOffsetDp: Float = 0f,
     val disableScrolling: Boolean = false,
+    val alignWithHome: Boolean = false,
 ) {
     fun encode(): String = JSONObject().put("enabled", enabled).put("swipeToOpen", swipeToOpen)
         .put("columns", columns.coerceIn(2, 8)).put("editingLocked", editingLocked)
-        .put("topOffsetDp", normalizedOffset(topOffsetDp)).put("disableScrolling", disableScrolling).toString()
+        .put("topOffsetDp", normalizedOffset(topOffsetDp)).put("disableScrolling", disableScrolling)
+        .put("alignWithHome", alignWithHome).toString()
 
     companion object {
         internal const val MaxTopOffsetDp = 1200f
@@ -31,7 +33,8 @@ data class WidgetScreenSettings(
             val data = JSONObject(json ?: "{}")
             WidgetScreenSettings(data.optBoolean("enabled", true), data.optBoolean("swipeToOpen", true),
                 data.optInt("columns", 4).coerceIn(2, 8), data.optBoolean("editingLocked", false),
-                normalizedOffset(data.optDouble("topOffsetDp", 0.0).toFloat()), data.optBoolean("disableScrolling", false))
+                normalizedOffset(data.optDouble("topOffsetDp", 0.0).toFloat()), data.optBoolean("disableScrolling", false),
+                data.optBoolean("alignWithHome", false))
         }.getOrDefault(WidgetScreenSettings())
     }
 }

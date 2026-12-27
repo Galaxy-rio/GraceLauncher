@@ -50,8 +50,22 @@ class SettingsDirectoryTest {
     @Test fun layoutsKeepTabletAndUnfinishedScreensDiscoverable() {
         val layouts = sections.single { it.title == R.string.settings_pages_layout }
         assertTrue(layouts.entries.any { it.page == SettingsPage.TabletsFoldables })
-        assertEquals(setOf(SettingsPage.FeedScreen, SettingsPage.StatusScreen),
+        assertEquals(setOf(SettingsPage.StatusScreen),
             layouts.entries.filter { it.summary == R.string.settings_coming_soon }.map { it.page }.toSet())
+    }
+
+    @Test fun extensionsComeFirstInMiscWithOrWithoutAppLanguage() {
+        val misc = sections.single { it.title == R.string.settings_misc }
+        assertEquals(R.string.settings_extensions, misc.entries.first().title)
+        assertEquals(
+            listOf(SettingsPage.Extensions, SettingsPage.Advanced, SettingsPage.Backup, SettingsPage.Language, SettingsPage.About),
+            misc.entries.map { it.page },
+        )
+        val olderMisc = settingsDirectory(showLanguage = false).single { it.title == R.string.settings_misc }
+        assertEquals(
+            listOf(SettingsPage.Extensions, SettingsPage.Advanced, SettingsPage.Backup, SettingsPage.About),
+            olderMisc.entries.map { it.page },
+        )
     }
 
     @Test fun olderAndroidVersionsOnlyOmitAppLanguage() {

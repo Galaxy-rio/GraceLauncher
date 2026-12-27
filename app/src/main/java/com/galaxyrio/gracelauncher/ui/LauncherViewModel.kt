@@ -1795,6 +1795,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     notificationBody = current.listAppearance.notificationBody.withoutFonts(imported),
                     alphabet = current.listAppearance.alphabet.let { it.copy(fontId = it.fontId.takeUnless { id -> id in imported }) }),
                 clockStyle = current.clockStyle.withoutFonts(imported),
+                feedScreen = current.feedScreen.withoutFonts(imported),
             ) }
             store.delete(imported)
             _uiState.update { it.copy(settingsSaveFailed = false) }

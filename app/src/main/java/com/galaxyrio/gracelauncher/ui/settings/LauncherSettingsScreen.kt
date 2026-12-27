@@ -114,6 +114,7 @@ private val editorRoutes = buildSet {
 
 private val wallpaperEditorRoutes = buildSet {
     addAll(listOf(SettingsPage.IconDesigner, SettingsPage.ListAppearance, SettingsPage.AppStackAppearance,
+        SettingsPage.FeedAppearance,
         SettingsPage.Alphabet, SettingsPage.GraceButtonAppearance, SettingsPage.GraceButtonPosition,
         SettingsPage.FontShadow).map { it.name })
     ClockEditorPage.entries.mapTo(this) { it.page.name }
@@ -355,7 +356,9 @@ fun LauncherSettingsScreen(
                     SettingsPage.Homepage -> com.galaxyrio.gracelauncher.ui.overlays.HomepageEditorScreen(
                         uiState, actions, actions.toggleFavorite, actions.reorderFavorites, onDone = back)
                     SettingsPage.AppList -> com.galaxyrio.gracelauncher.ui.overlays.AppListEditorScreen(uiState, actions, back)
-                    SettingsPage.FeedScreen -> SettingsPlaceholder(stringResource(R.string.settings_feed_screen), "feed_screen_settings", back)
+                    SettingsPage.FeedScreen -> FeedSettings(uiState, actions, back, navigate)
+                    SettingsPage.FeedEditor -> FeedEditor(uiState, actions, back)
+                    SettingsPage.FeedAppearance -> FeedAppearance(uiState, actions, back) { navigate(SettingsPage.Fonts) }
                     SettingsPage.StatusScreen -> SettingsPlaceholder(stringResource(R.string.settings_status_screen), "status_screen_settings", back)
                     SettingsPage.Clock -> ClockSettings(uiState, actions, back) { navigate(SettingsPage.ClockStyle) }
                     SettingsPage.Search -> SearchSettingsScreen(uiState, actions, back, navigate)
@@ -495,6 +498,7 @@ fun LauncherSettingsScreen(
                     SettingsPage.TasksOrg -> TasksSettings(uiState, actions, back,
                         onLists = { navigate(SettingsPage.TaskLists) }, navigate = navigate)
                     SettingsPage.TaskLists -> TasksListsSettings(uiState, actions, back)
+                    SettingsPage.Extensions -> ExtensionsSettings(uiState, actions, back)
                     SettingsPage.Advanced -> AdvancedSettings(back, navigate,
                         onChooseDefaultHome = { if (isCurrent()) actions.requestDefaultHome() })
                     SettingsPage.Backup -> BackupSettings(actions, back, uiState.backupInProgress)
@@ -614,9 +618,13 @@ private fun SettingsHome(
     val sections = remember { settingsDirectory(showLanguage = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) }
     SettingsScaffold(stringResource(R.string.settings_title), "settings_root", onBack) { padding ->
         SettingsList(padding, state = menuState) {
-            if (showDefaultHomeBanner) {
-                item(key = "settings_intro") { Spacer(Modifier.height(32.dp)) }
-                item(key = "default_home_banner") { DefaultHomeBanner(onSetDefaultHome) }
+            // Keep the same first key as the wide directory. Inserting a new item above
+            // the first visible section would leave the banner scrolled offscreen.
+            item(key = "settings_intro") {
+                if (showDefaultHomeBanner) {
+                    Spacer(Modifier.height(32.dp))
+                    DefaultHomeBanner(onSetDefaultHome)
+                }
             }
             sections.forEach { section ->
                 item(key = "section_${section.title}") { SettingsHeading(stringResource(section.title)) }

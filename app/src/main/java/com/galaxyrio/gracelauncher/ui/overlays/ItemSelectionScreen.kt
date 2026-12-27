@@ -214,11 +214,12 @@ internal fun HomepageEditorScreen(uiState: LauncherUiState, actions: LauncherAct
 }
 
 @Composable
-private fun AdjustHeightItem(uiState: LauncherUiState, actions: LauncherActions, target: HeightTarget) {
+internal fun AdjustHeightItem(uiState: LauncherUiState, actions: LauncherActions, target: HeightTarget) {
     val tag = when (target) {
         HeightTarget.Home -> "homepage_adjust_height"
         HeightTarget.AppList -> "app_list_adjust_height"
         HeightTarget.WidgetScreen -> "widget_screen_adjust_height"
+        HeightTarget.FeedScreen -> "feed_screen_adjust_height"
     }
     SettingsActionItem(stringResource(R.string.homepage_adjust_height), null, 0, 1, tag,
         enabled = !uiState.isLoadingSettings && !uiState.settingsLoadFailed,
@@ -457,8 +458,15 @@ internal fun WidgetScreenEditor(uiState: LauncherUiState, actions: LauncherActio
     val title = stringResource(R.string.widget_screen_title)
     val owner = remember(title) { widgetScreenOwner(title) }
     PopupEditorScreen(owner, uiState, actions, onBack, widgetScreen = true, header = {
-        Column(Modifier.padding(top = 24.dp)) {
-            AdjustHeightItem(uiState, actions, HeightTarget.WidgetScreen)
+        Column {
+            val alignWithHome = uiState.settings.widgetScreen.alignWithHome
+            SettingsFeatureBanner(stringResource(R.string.app_list_align_with_home), alignWithHome,
+                "widget_screen_align_with_home") { checked ->
+                actions.updateSettings { it.copy(widgetScreen = it.widgetScreen.copy(alignWithHome = checked)) }
+            }
+            AnimatedVisibility(!alignWithHome) {
+                AdjustHeightItem(uiState, actions, HeightTarget.WidgetScreen)
+            }
         }
     })
 }

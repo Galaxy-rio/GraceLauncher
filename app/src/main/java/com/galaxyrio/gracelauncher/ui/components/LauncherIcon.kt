@@ -13,7 +13,7 @@ import com.galaxyrio.gracelauncher.R
 enum class LauncherSymbol {
     Star, Info, Hourglass, Category, Delete, Chevron, Settings, Language, Launch, Outbound, Android,
     Plus, Edit, Apps, Check, Palette, Home, Search, Folder, Clock, Calendar, Weather, Move, Resize, DesignServices, Lock, Work, Encrypted, History2,
-    Music, Widgets, Notifications, VisibilityOff, Gesture, Vibration, Steppers, SplitscreenLandscape, Cloud
+    Music, Widgets, Notifications, VisibilityOff, Gesture, Vibration, Steppers, SplitscreenLandscape, Extension, Cloud
 }
 
 /** Official Material Symbols Outlined: optical size 24, weight 400, grade 0, fill 0. */
@@ -63,6 +63,7 @@ fun LauncherIcon(
                 LauncherSymbol.Gesture -> R.drawable.ms_gesture
                 LauncherSymbol.Vibration -> R.drawable.ms_vibration
                 LauncherSymbol.SplitscreenLandscape -> R.drawable.ms_splitscreen_landscape
+                LauncherSymbol.Extension -> R.drawable.ms_extension
                 LauncherSymbol.Cloud -> R.drawable.ms_cloud
             },
         ),
