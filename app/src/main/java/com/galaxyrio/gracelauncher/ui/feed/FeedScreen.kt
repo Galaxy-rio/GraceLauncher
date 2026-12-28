@@ -26,6 +26,7 @@ import com.galaxyrio.gracelauncher.ui.widgets.HomeEditHandle
 internal fun FeedScreen(
     uiState: LauncherUiState, actions: LauncherActions, topInset: Dp, bottomInset: Dp, homeContentTop: Dp,
     editingLayout: Boolean, enabled: Boolean, modifier: Modifier = Modifier,
+    startMargin: Dp = 0.dp, endMargin: Dp = 0.dp,
 ) {
     val settings = uiState.settings.feedScreen
     var offset by remember(settings.topOffsetDp) { mutableFloatStateOf(settings.topOffsetDp) }
@@ -43,7 +44,7 @@ internal fun FeedScreen(
         } else bottomInset
         FeedContent(
             modifier = Modifier.fillMaxSize().statusBarContentFade(minOf(defaultTop, top)),
-            contentPadding = PaddingValues(top = top, bottom = bottom),
+            contentPadding = PaddingValues(start = startMargin, end = endMargin, top = top, bottom = bottom),
             settings = settings,
             enabled = enabled && !editingLayout && !uiState.isLoadingSettings && !uiState.settingsLoadFailed,
             editingLayout = editingLayout,
@@ -54,7 +55,8 @@ internal fun FeedScreen(
             onReset = { offset = 0f; save(0f) },
             onDelta = { delta -> offset = (offset.coerceIn(0f, maxOffset) + delta).coerceIn(0f, maxOffset) },
             onFinished = { save(offset) },
-            modifier = Modifier.padding(horizontal = 16.dp).offset(y = topInset + visibleOffset),
+            modifier = Modifier.padding(start = startMargin + 16.dp, end = endMargin + 16.dp)
+                .offset(y = topInset + visibleOffset),
         )
     }
 }

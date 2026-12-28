@@ -194,6 +194,19 @@ class ScreenHeightNavigationTest {
         compose.onNodeWithTag("home_content").assertIsDisplayed()
     }
 
+    @Test fun compactPagesStillMoveOneFullViewportApart() {
+        show()
+        val pages = compose.onNodeWithTag("home_pages")
+        pages.performTouchInput {
+            down(Offset(width * .8f, height * .09f))
+            moveTo(Offset(width * .5f, height * .09f), delayMillis = 180)
+        }
+        val home = compose.onNodeWithTag("home_content").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val widgets = compose.onNodeWithTag("widget_screen").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        pages.performTouchInput { up() }
+        assertEquals(home.right, widgets.left, 1f)
+    }
+
     @Test fun enablingFeedKeepsHomeInPlaceAndSeparatesBothPageDirections() {
         show()
         compose.onNodeWithTag("feed_screen").assertDoesNotExist()
@@ -403,7 +416,10 @@ class ScreenHeightNavigationTest {
                 listAppearance = state.settings.listAppearance.copy(rightScreen = RightScreen.AppList)))
         }
         val drawer = bounds("app_drawer")
-        compose.onNodeWithTag("home_content").performTouchInput { swipeRight() }
+        // The viewport now starts at the physical edge, underneath the alphabet touch strip.
+        compose.onNodeWithTag("home_content").performTouchInput {
+            swipe(Offset(52.dp.toPx(), height * .09f), Offset(width * .9f, height * .09f), 300)
+        }
         assertEquals(drawer.left, bounds("feed_screen").right, 1f)
         assertEquals(drawer, bounds("app_drawer"))
         compose.onNodeWithTag("feed_screen").performTouchInput { swipeLeft() }

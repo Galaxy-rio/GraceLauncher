@@ -98,6 +98,7 @@ fun AppDrawerScreen(
     dualColumn: Boolean = false,
     editingLayout: Boolean = false,
     onTopOffsetChange: (Float) -> Unit = {},
+    outerMargin: Dp = 0.dp,
 ) {
     val appearance = LocalLauncherAppearance.current
     val listAppearance = LocalListAppearance.current
@@ -166,8 +167,8 @@ fun AppDrawerScreen(
         // the Private row in view and continue below it in this same LazyColumn.
         listState.animateScrollToItem(index, listState.layoutInfo.beforeContentPadding - desiredTop)
     }
-    PositionedDrawerList(listState, topSpace, headerHeight, bottomInset, selectedLetter == null, wideLayout,
-        editingLayout, onTopOffsetChange, modifier) {
+    PositionedDrawerList(listState, topSpace, headerHeight, bottomInset, selectedLetter == null,
+        wideLayout, dualColumn, outerMargin, editingLayout, onTopOffsetChange, modifier) {
         items(
             items = rows,
             key = { it.first.key },
@@ -254,15 +255,17 @@ fun AppDrawerScreen(
 @Composable
 private fun PositionedDrawerList(
     listState: LazyListState, topSpace: Dp, headerHeight: Dp, bottomInset: Dp, scrollEnabled: Boolean,
-    wideLayout: Boolean, editingLayout: Boolean, onTopOffsetChange: (Float) -> Unit, modifier: Modifier,
+    wideLayout: Boolean, dualColumn: Boolean, outerMargin: Dp,
+    editingLayout: Boolean, onTopOffsetChange: (Float) -> Unit, modifier: Modifier,
     content: LazyListScope.() -> Unit,
 ) {
     val appearance = LocalListAppearance.current
     val layout = appearance.appList
     val editing = editingLayout && !layout.alignWithHome
     var offset by remember(layout.topOffsetDp) { mutableFloatStateOf(layout.topOffsetDp) }
-    val start = if (wideLayout) 0.dp else appearance.horizontalPadding
-    val end = if (wideLayout) 0.dp else appearance.appListEndPadding
+    val margin = if (wideLayout) outerMargin else appearance.horizontalPadding
+    val start = if (wideLayout && !dualColumn) 0.dp else margin
+    val end = if (wideLayout) margin else appearance.appListEndPadding
     val minimumTop = stableStatusBarInset() + if (headerHeight == 0.dp) 20.dp else 8.dp
     BoxWithConstraints(modifier.fillMaxSize()) {
         val maximumTop = (maxHeight - bottomInset - headerHeight - LauncherLayout.RowMinHeight).coerceAtLeast(minimumTop)
@@ -292,7 +295,7 @@ private fun PositionedDrawerList(
                     offset = ((current + delta.dp).coerceIn(minimumTop, maximumTop) - topSpace).value
                 },
                 onFinished = { onTopOffsetChange(offset) },
-                modifier = Modifier.padding(horizontal = start).offset(y = top + headerHeight - 20.dp),
+                modifier = Modifier.padding(start = start, end = margin).offset(y = top + headerHeight - 20.dp),
             )
         }
     }

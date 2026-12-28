@@ -171,6 +171,7 @@ fun HomeScreen(
     wideLayout: Boolean = false,
     dualColumn: Boolean = false,
     blankOnRight: Boolean = false,
+    outerMargin: Dp = 0.dp,
 ) {
     val now by rememberHomeTime()
     val headphones by rememberHeadphonesConnected()
@@ -344,12 +345,15 @@ fun HomeScreen(
         }
         val userScrollEnabled = !editingLayout && reorder.draggingKey == null && !resizing
         val paneWidth = if (blankOnRight) .5f else 1f
+        // A single wide-screen column ends at the split. Its outside margin still scrolls.
+        val endMargin = if (dualColumn) outerMargin else 0.dp
         Box(Modifier.fillMaxWidth(paneWidth).fillMaxHeight().statusBarContentFade()) {
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().graphicsLayer { translationY = contentShift.value }
                 .overscroll(overscroll).nestedScroll(scrollConnection).testTag("home_content"),
             contentPadding = PaddingValues(
+                start = outerMargin, end = endMargin,
                 top = (anchoredOrigin ?: if (baselineIndex >= 0) baselineTop else resolvedTop).coerceAtLeast(0.dp),
                 bottom = if (baselineIndex >= 0 && (anchoredOrigin == null || anchoredOrigin < 0.dp))
                     (availableHeight - baselineTop).coerceAtLeast(72.dp + bottomInset) else 72.dp + bottomInset),
@@ -478,6 +482,7 @@ fun HomeScreen(
                 .scrollable(listState, Orientation.Vertical, enabled = userScrollEnabled, reverseDirection = true))
         }
         if (selectedLayout != null) Box(Modifier.fillMaxWidth(paneWidth)
+            .padding(start = outerMargin, end = endMargin)
             .padding(horizontal = 16.dp).offset(y = minimumTop).zIndex(4f)
             .onSizeChanged { measuredToolbarHeight = it.height }) {
             PopupWidgetControls(selectedLayout,
@@ -498,7 +503,8 @@ fun HomeScreen(
                 val current = (topSpace.value + topOffset + anchorOffset).coerceIn(minimumTop.value, maximumTop.value)
                 topOffset = (current + delta).coerceIn(minimumTop.value, maximumTop.value) - topSpace.value - anchorOffset
             }, onFinished = { onTopOffsetChange(topOffset) },
-            modifier = Modifier.fillMaxWidth(paneWidth).padding(horizontal = horizontalPadding)
+            modifier = Modifier.fillMaxWidth(paneWidth)
+                .padding(start = outerMargin + horizontalPadding, end = endMargin + horizontalPadding)
                 .offset(y = (if (baselineIndex >= 0) baselineTop else resolvedTop) - 20.dp))
     }
 }

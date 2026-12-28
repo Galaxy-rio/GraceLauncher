@@ -81,6 +81,7 @@ internal fun WidgetScreen(
     stackGestures: AppRowGestures? = null,
     editingLayout: Boolean = false,
     homeContentTop: Dp = topInset + 8.dp,
+    contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
     val title = stringResource(R.string.widget_screen_title)
     val owner = remember(title) { widgetScreenOwner(title) }
@@ -196,7 +197,10 @@ internal fun WidgetScreen(
     val editLabel = stringResource(R.string.widget_screen_edit)
 
     var screenCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    BoxWithConstraints(modifier.fillMaxSize().clipToBounds().testTag("widget_screen")
+    BoxWithConstraints(modifier.fillMaxSize().testTag("widget_screen")
+        // Scroll across the whole pane. Grid coordinates and widget sizes exclude the margins.
+        .scrollable(grid.scrolling, Orientation.Vertical, enabled = scrollEnabled)
+        .padding(contentPadding).clipToBounds()
         .onGloballyPositioned { screenCoordinates = it }) {
         val density = LocalDensity.current
         val context = LocalContext.current
@@ -318,9 +322,6 @@ internal fun WidgetScreen(
         Box(Modifier.fillMaxSize().statusBarContentFade()) {
         Box(Modifier.fillMaxSize().graphicsLayer { translationY = contentReveal }
             .onGloballyPositioned { gridCoordinates = it }.testTag("widget_screen_grid")
-            // Keep this node enabled during a held drag. Consumed pointer changes stop scrolling;
-            // toggling/removing gesture modifiers here would cancel the same pointer stream.
-            .scrollable(grid.scrolling, Orientation.Vertical, enabled = scrollEnabled)
             .widgetGridInput(grid, { hitCell(it) }, { currentInputEnabled }, { currentEditable }, { currentWidgetKeys }, { interactiveStackKeys }, { launch(it) },
                 { key, point -> currentStart(key, point) }, { currentEdit() })
             .semantics {

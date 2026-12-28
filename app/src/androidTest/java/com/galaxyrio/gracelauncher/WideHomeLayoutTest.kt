@@ -83,19 +83,21 @@ class WideHomeLayoutTest {
         val clock = bounds("home_item:${GraceWidget.ClockCalendar.key}")
         val margin = maxOf(with(compose.density) { 72.dp.toPx() }, screen.width / 2 - with(compose.density) { 380.dp.toPx() })
         val inset = with(compose.density) { 8.dp.toPx() }
-        assertEquals(margin, home.left - screen.left, 1f)
-        assertEquals(margin, screen.right - home.right, 1f)
-        assertEquals(home.left, clock.left, 1f)
-        assertEquals(home.width / 2, clock.width, 1f)
+        assertEquals(screen.left, home.left, 1f)
+        assertEquals(screen.right, home.right, 1f)
+        assertEquals(screen.left + margin, clock.left, 1f)
+        assertEquals(home.width / 2 - margin, clock.width, 1f)
+        val rightCell = bounds("home_item:${apps[1].key}")
+        assertEquals(screen.right - margin, rightCell.right, 1f)
         val (a, b, c, d) = (0..3).map { icon(it) }
-        assertEquals(home.left + inset, a.left, 1f)
+        assertEquals(clock.left + inset, a.left, 1f)
         assertEquals(home.center.x + inset, b.left, 1f)
         assertEquals(a.left, c.left, 1f)
         assertEquals(b.left, d.left, 1f)
         assertEquals(a.top, b.top, 1f)
         assertEquals(c.top, d.top, 1f)
         assertTrue(a.top >= clock.bottom && c.top > a.top)
-        assertTrue(bounds("alphabet_rail").left >= home.right)
+        assertTrue(bounds("alphabet_rail").left >= rightCell.right)
     }
 
     @Test fun widgetsSitBesideSingleColumnFavoritesAndTheDrawerUsesBothColumns() {
@@ -104,17 +106,21 @@ class WideHomeLayoutTest {
         val widgets = bounds("widget_screen")
         assertEquals(home.right, widgets.left, 1f)
         assertEquals(home.width, widgets.width, 1f)
+        val leftColumn = bounds("home_item:${apps[0].key}")
+        val grid = bounds("widget_screen_grid")
+        assertEquals(leftColumn.right, grid.left, 1f)
+        assertEquals(leftColumn.width, grid.width, 1f)
         assertEquals(icon(0).left, icon(1).left, 1f)
         assertTrue(icon(1).top > icon(0).top)
 
         compose.onNodeWithTag("alphabet:A").performClick()
         val header = bounds("section:A")
-        assertEquals(home.left, header.left, 1f)
-        assertEquals(widgets.right, header.right, 1f)
+        assertEquals(leftColumn.left, header.left, 1f)
+        assertEquals(grid.right, header.right, 1f)
         val first = icon(0, "app_drawer")
         val second = icon(1, "app_drawer")
         assertEquals(first.top, second.top, 1f)
-        assertEquals(home.width, second.left - first.left, 1f)
+        assertEquals(leftColumn.width, second.left - first.left, 1f)
     }
 
     @Test fun blankPaneScrollsTheSingleColumnHomeAndLeavesTheDrawerFullWidth() {
@@ -125,6 +131,7 @@ class WideHomeLayoutTest {
         assertEquals(screen.center.x, home.right, 1f)
         assertEquals(home.right, blank.left, 1f)
         assertEquals(home.width, blank.width, 1f)
+        val leftColumn = bounds("home_item:${apps[0].key}")
         assertEquals(icon(0).left, icon(1).left, 1f)
         assertTrue(icon(1).top > icon(0).top)
         compose.onNodeWithTag("app_drawer").assertIsNotDisplayed()
@@ -140,8 +147,8 @@ class WideHomeLayoutTest {
 
         compose.onNodeWithTag("alphabet:A").performClick()
         val header = bounds("section:A")
-        assertEquals(home.left, header.left, 1f)
-        assertEquals(blank.right, header.right, 1f)
+        assertEquals(leftColumn.left, header.left, 1f)
+        assertEquals(blank.left + leftColumn.width, header.right, 1f)
         assertEquals(icon(0, "app_drawer").top, icon(1, "app_drawer").top, 1f)
     }
 
@@ -182,8 +189,14 @@ class WideHomeLayoutTest {
         assertTrue("The widget grid must overflow this viewport", range.maxValue() > 0f)
         widgets.performTouchInput { swipeUp() }
         compose.waitForIdle()
+        val beforeMarginDrag = widgetOffset()
+        assertTrue("Swiping the right pane should scroll its widget grid", beforeMarginDrag > 0f)
+        compose.onNodeWithTag("widget_screen").performTouchInput {
+            val x = width - 52.dp.toPx()
+            swipe(Offset(x, height * .4f), Offset(x, height * .6f), 450)
+        }
         val offset = widgetOffset()
-        assertTrue("Swiping the right pane should scroll its widget grid", offset > 0f)
+        assertTrue("The widget margin should scroll the same grid", offset < beforeMarginDrag)
         assertEquals(start, icon(0))
         home.performScrollToIndex(12)
         compose.waitForIdle()

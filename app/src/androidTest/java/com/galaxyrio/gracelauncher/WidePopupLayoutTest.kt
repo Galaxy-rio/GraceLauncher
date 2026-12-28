@@ -76,9 +76,9 @@ class WidePopupLayoutTest {
     @Test fun sameAppOpensInThePaneThatReceivedTheSwipe() {
         show(ListAppearance(dualColumnHome = false, rightScreen = RightScreen.AppList))
         for (pane in listOf("home_content", "app_drawer")) {
-            val column = bounds(pane)
-            compose.onNode(hasTestTag("app:${app.key}") and hasAnyAncestor(hasTestTag(pane)), useUnmergedTree = true)
-                .performTouchInput { swipeRight() }
+            val row = compose.onNode(hasTestTag("app:${app.key}") and hasAnyAncestor(hasTestTag(pane)), useUnmergedTree = true)
+            val column = row.fetchSemanticsNode().boundsInRoot
+            row.performTouchInput { swipeRight() }
             checkAndDismiss("shortcut_popup", column)
         }
     }
@@ -86,7 +86,7 @@ class WidePopupLayoutTest {
     @Test fun fullDrawerUsesTheTappedColumnWithCustomMargins() {
         show(ListAppearance(sidePadding = 24), maxWidth = 720.dp)
         compose.onNodeWithTag("alphabet:A").performClick()
-        val drawer = bounds("app_drawer")
+        val drawer = bounds("section:A")
         compose.onNodeWithTag("app:${second.key}").performTouchInput { swipeRight() }
         checkAndDismiss("shortcut_popup", drawer.copy(left = drawer.center.x))
     }

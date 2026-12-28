@@ -25,9 +25,14 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.absoluteOffset
@@ -37,8 +42,10 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.MaterialTheme
@@ -1408,6 +1415,8 @@ internal fun LauncherScreen(
         val railLayout = alphabet.layout(maxHeight.value, model.letters.size + if (homeEnabled) 1 else 0)
         val outerMargin = desktop.outerMargin(maxWidth, uiState.settings.listAppearance)
         val halfWidth = maxWidth / 2
+        // Margins belong to the moving page. Only a pinned drawer takes space from the pager.
+        val pageEndMargin = if (appsOnRight) 0.dp else outerMargin
 
         val openAgenda: () -> Unit = {
             actions.refreshWeatherIfNeeded()
@@ -1423,16 +1432,20 @@ internal fun LauncherScreen(
                 DateAction.NewTask -> actions.newTask()
             }
         }
+        val pagingEnabled = homeEnabled && pages.size > 1 &&
+            !drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && !editingHomeContent &&
+            buttonTransition == null && !systemActionAccess
+        val pageFling = PagerDefaults.flingBehavior(homePager)
         CompositionLocalProvider(LocalHomeAnimationTarget provides true, LocalNotificationShadeBlur provides shadeBlur.takeUnless { drawerOpen }) {
           HorizontalPager(
             // At most three pages. Keep the feed's loaded cards and scroll
             // position across a visit to Widgets, two pages away.
             state = homePager, beyondViewportPageCount = pages.lastIndex, key = { pages[it] },
+            // Adjacent pages share one outer margin. Compact and pinned-drawer pages have no end margin.
+            pageSpacing = -pageEndMargin,
             // Feed stays physically to the left even when the text and row layout are RTL.
             reverseLayout = LocalLayoutDirection.current == LayoutDirection.Rtl,
-            userScrollEnabled = homeEnabled && pages.size > 1 &&
-                !drawerOpen && overlay == null && !editingHeight && !editingWidgetScreen && !editingHomeContent &&
-                buttonTransition == null && !systemActionAccess,
+            userScrollEnabled = pagingEnabled, flingBehavior = pageFling,
             modifier = Modifier.fillMaxSize().testTag("home_pages")
                 .retainedPage(visible = !drawerOpen || homeVisibility > 0f || drawerTransition != null)
                 .then(if (drawerOpen) Modifier.clearAndSetSemantics {} else Modifier)
@@ -1442,13 +1455,16 @@ internal fun LauncherScreen(
                 }
                 .graceReveal(drawerTransition, reveal = false)
                 .then(if (drawerTransition != null) Modifier.background(homeScrim) else Modifier)
-                .padding(start = outerMargin, end = if (appsOnRight) halfWidth else outerMargin),
+                .padding(end = if (appsOnRight) halfWidth else 0.dp),
           ) { index ->
            val page = pages[index]
-           Row(Modifier.fillMaxSize()) {
+           // Keep an idle neighbour's overlapping margin from intercepting vertical gestures.
+           val showPage = pageEndMargin == 0.dp || homePager.isScrollInProgress || index == homePager.currentPage
+           Row(Modifier.fillMaxSize().retainedPage(visible = showPage)) {
            if (page == DesktopPage.Feed) {
             CompositionLocalProvider(LocalHomeAnimationTarget provides false) {
                 FeedScreen(uiState, actions, statusBarHeight, bottomInset, linkedTop,
+                    startMargin = outerMargin, endMargin = pageEndMargin,
                     editingLayout = editingFeedHeight,
                     enabled = settledPage == DesktopPage.Feed && !drawerOpen && !editingHeight && overlay == null && !systemActionAccess &&
                         buttonTransition == null && homePager.settledPage == index && !homePager.isScrollInProgress,
@@ -1494,20 +1510,23 @@ internal fun LauncherScreen(
                 onDismissMedia = actions.dismissMedia,
                 modifier = Modifier.weight(1f),
                 wideLayout = desktop.wide,
+                outerMargin = outerMargin,
                 dualColumn = desktop == DesktopLayout.DualColumn,
                 blankOnRight = desktop == DesktopLayout.HomeAndBlank,
             )
            }
            if (page == DesktopPage.Widgets || (page == DesktopPage.Home && widgetsOnRight)) {
             CompositionLocalProvider(LocalHomeAnimationTarget provides false) {
+                val widgetMargins = PaddingValues(start = if (widgetsOnRight) 0.dp else outerMargin, end = pageEndMargin)
                 if (!uiState.settings.widgetScreen.enabled && !editingWidgetHeight) {
-                    Box(Modifier.weight(1f).fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.weight(1f).fillMaxSize().padding(widgetMargins), contentAlignment = Alignment.Center) {
                         androidx.compose.material3.FilledTonalButton(
                             onClick = { overlay = LauncherOverlay.SettingsDestination("WidgetScreen") },
                         ) { androidx.compose.material3.Text(stringResource(R.string.widget_screen_enable)) }
                     }
                 } else {
                     WidgetScreen(uiState, actions, statusBarHeight, bottomInset, editingWidgetScreen,
+                        contentPadding = widgetMargins,
                         homeContentTop = linkedTop,
                         editingLayout = editingWidgetHeight,
                         enabled = !drawerOpen && !editingHeight && !editingHomeContent && overlay == null && !systemActionAccess &&
@@ -1541,6 +1560,7 @@ internal fun LauncherScreen(
                 modifier = Modifier.padding(horizontal = (8f - com.galaxyrio.gracelauncher.data.AppStackInset).dp, vertical = 4.dp)) },
             listState = drawerState,
             wideLayout = desktop.wide,
+            outerMargin = outerMargin,
             dualColumn = desktop.dualColumnDrawer,
             selectedLetter = selectedLetter,
             topSpace = drawerTop,
@@ -1573,9 +1593,18 @@ internal fun LauncherScreen(
                     translationY = if (appsOnRight || drawerTransition != null) 0f else drawerLift * pageLiftDistance
                 }
                 .graceReveal(drawerTransition, reveal = true)
-                .padding(start = if (appsOnRight) halfWidth else outerMargin, end = outerMargin)
+                .padding(start = if (appsOnRight) halfWidth else 0.dp)
                 .statusBarContentFade(),
         )
+
+        if (appsOnRight && pagingEnabled && outerMargin > 0.dp) {
+            // The pinned drawer is outside the pager. Share both native scroll states only
+            // in its empty margin so the drawer's own rows retain their shortcut gestures.
+            Spacer(Modifier.align(Alignment.CenterEnd).width(outerMargin).fillMaxHeight()
+                .clearAndSetSemantics {}
+                .scrollable(homePager, Orientation.Horizontal, reverseDirection = true, flingBehavior = pageFling)
+                .scrollable(drawerState, Orientation.Vertical, reverseDirection = true, enabled = selectedLetter == null))
+        }
 
         // Outgoing pages remain drawn until their exit finishes, but cannot launch
         // apps accidentally. The persistent alphabet rail stays above this shield,

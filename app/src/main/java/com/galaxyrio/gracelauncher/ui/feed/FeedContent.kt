@@ -25,6 +25,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -86,9 +87,13 @@ internal fun FeedContent(
             article.published.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
         }
     }
-    Box(modifier, contentAlignment = Alignment.TopCenter) {
-        LazyColumn(Modifier.widthIn(max = 760.dp).fillMaxSize().testTag("feed_list"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = contentPadding.calculateTopPadding(),
+    val direction = LocalLayoutDirection.current
+    Box(modifier) {
+        LazyColumn(Modifier.fillMaxSize().testTag("feed_list"),
+            contentPadding = PaddingValues(
+                start = contentPadding.calculateStartPadding(direction) + 16.dp,
+                end = contentPadding.calculateEndPadding(direction) + 16.dp,
+                top = contentPadding.calculateTopPadding(),
                 bottom = contentPadding.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap), userScrollEnabled = enabled) {
             when {
