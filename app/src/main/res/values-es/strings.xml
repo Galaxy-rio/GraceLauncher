@@ -1196,7 +1196,7 @@
     <string name="font_shadow_override">Anular la sombra predeterminada</string>
     <string name="font_shadow_unsaved_message">¿Guardar los cambios en la sombra de la fuente antes de salir?</string>
     <string name="settings_remember_screen_position">Recordar la posición de la pantalla</string>
-    <string name="settings_remember_screen_position_summary">Conserva la última pantalla tras desbloquear el dispositivo o salir de una aplicación. Desactiva para volver a la pantalla de inicio.</string>
+    <string name="settings_remember_screen_position_summary">Mantén la última pantalla tras desbloquear el dispositivo o al volver desde una aplicación. La opción «Atrás» siempre restaura tu posición de lectura en el feed.</string>
     <string name="tasks_show_overdue">Mostrar tareas vencidas</string>
     <string name="calendar_no_events_today">Hoy no hay eventos</string>
     <string name="clock_use_relative_dates">Usar fechas relativas</string>
@@ -1454,7 +1454,7 @@
     <string name="feed_error">No se pudieron cargar los artículos de Grace Feed.</string>
     <string name="feed_manage">Abrir la configuración de Grace Feed</string>
     <string name="feed_retry">Reintentar</string>
-    <string name="feed_original">Abrir original</string>
+    <string name="feed_original">Leer el artículo completo</string>
     <string name="feed_link_error">No se pudo abrir este enlace.</string>
     <string name="feed_no_body">Este feed solo incluye un titular. Abre el original para leer más.</string>
     <string name="feed_body_error">Este artículo ya no está disponible en Grace Feed.</string>
@@ -1462,4 +1462,26 @@
     <string name="feed_sample_title">Primeras luces sobre el lago</string>
     <string name="feed_sample_summary">Al primer sonido de los remos, la niebla se abrió. Una hilera de gansos salvajes volaba a baja altura sobre el agua.</string>
     <string name="feed_sample_more">Salimos del pueblo antes del amanecer. Cuando llegamos al antiguo muelle, las montañas habían pasado del azul al violeta.\n\nAl otro lado del lago, alguien encendía una estufa. Por un momento, la espiral de humo fue lo único que se movió.</string>
+    <string name="extensions_unofficial">Versión no oficial</string>
+    <string name="feed_direct_original">Abrir el original directamente</string>
+    <string name="feed_direct_original_hint">Omite la vista de lectura cuando un artículo incluya un enlace al original.</string>
+    <string name="feed_original_method">Abrir originales con</string>
+    <string name="feed_original_method_feed">Grace Feed</string>
+    <string name="feed_original_method_browser">Navegador</string>
+    <string name="feed_sync_frequency">Frecuencia de sincronización</string>
+    <string name="feed_sync_summary">%1$s\nEl lanzador lee los artículos guardados localmente por Grace Feed. Grace Feed comprueba las suscripciones según su propia programación.</string>
+    <string name="feed_sync_live">La medida en que Grace Feed se actualiza</string>
+    <plurals name="feed_sync_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d minutos</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="feed_sync_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="many">%1$d horas</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <string name="feed_undated">Sin fecha</string>
+    <string name="feed_original_error">No se pudo abrir el original. Comprueba que Grace Feed esté actualizado.</string>
+    <string name="feed_share">Compartir artículo</string>
 </resources>
