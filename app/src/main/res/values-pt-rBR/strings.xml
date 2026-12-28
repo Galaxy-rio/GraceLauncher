@@ -942,7 +942,7 @@
     <string name="settings_allow_screen_rotation">Permitir rotação da tela</string>
     <string name="settings_allow_screen_rotation_summary">Segue as configurações de rotação do sistema. Desative para manter a tela inicial na vertical.</string>
     <string name="settings_remember_screen_position">Lembrar posição da tela</string>
-    <string name="settings_remember_screen_position_summary">Mantém a última tela depois de desbloquear ou voltar de um aplicativo. Desative para voltar à tela inicial.</string>
+    <string name="settings_remember_screen_position_summary">Manter a última tela depois de desbloquear ou voltar de um aplicativo. Voltar sempre restaura sua posição de leitura no feed.</string>
     <string name="settings_tablets_foldables">Tablets e dobráveis</string>
     <string name="settings_dual_column_home">Mostrar aplicativos em duas colunas na tela inicial</string>
     <string name="settings_right_screen">Lado direito da tela</string>
@@ -1058,7 +1058,7 @@
     <string name="feed_error">Não foi possível carregar os artigos do Grace Feed.</string>
     <string name="feed_manage">Abrir configurações do Grace Feed</string>
     <string name="feed_retry">Tentar novamente</string>
-    <string name="feed_original">Abrir original</string>
+    <string name="feed_original">Ler artigo completo</string>
     <string name="feed_link_error">Não foi possível abrir este link.</string>
     <string name="feed_no_body">Este feed só inclui o título. Abra o original para ler mais.</string>
     <string name="feed_body_error">Este artigo não está mais disponível no Grace Feed.</string>
@@ -1462,4 +1462,26 @@
     <string name="settings_grace_animation">Animações do botão Grace</string>
     <string name="settings_gesture_tuning">Sensibilidade de gestos e proteção contra toque acidental</string>
     <string name="settings_popup_tuning">Distância e ângulo do deslize em pop-ups</string>
+    <string name="extensions_unofficial">Build não oficial</string>
+    <string name="feed_direct_original">Abrir o original direto</string>
+    <string name="feed_direct_original_hint">Pular o leitor quando um artigo tiver um link para o original.</string>
+    <string name="feed_original_method">Abrir originais com</string>
+    <string name="feed_original_method_feed">Feed do Grace</string>
+    <string name="feed_original_method_browser">Navegador</string>
+    <string name="feed_sync_frequency">Frequência de sincronização</string>
+    <string name="feed_sync_summary">%1$s\nO launcher lê os artigos salvos localmente pelo Grace Feed. O Grace Feed verifica as assinaturas no seu próprio ritmo.</string>
+    <string name="feed_sync_live">Conforme o Grace Feed atualizar</string>
+    <plurals name="feed_sync_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d de minutos</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="feed_sync_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="many">%1$d de horas</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <string name="feed_undated">Sem data</string>
+    <string name="feed_original_error">Não foi possível abrir o original. Verifique se o Grace Feed está atualizado.</string>
+    <string name="feed_share">Compartilhar artigo</string>
 </resources>
