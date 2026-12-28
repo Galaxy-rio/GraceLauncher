@@ -18,16 +18,18 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 
-internal data class LauncherExtension(val settings: ComponentName, val label: String, val icon: ImageBitmap) {
+internal data class LauncherExtension(
+    val settings: ComponentName,
+    val label: String,
+    val icon: ImageBitmap,
+    val official: Boolean = false,
+) {
     val packageName: String get() = settings.packageName
 }
 
 /** Each official APK exports one settings activity with this action and CATEGORY_DEFAULT.
  * Discovery reads only package metadata, including for extensions without a launcher icon. */
 private const val SettingsAction = "com.galaxyrio.gracelauncher.action.EXTENSION_SETTINGS"
-
-internal fun Context.trustsExtension(pkg: String): Boolean =
-    pkg != packageName && packageManager.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH
 
 private fun Context.queryExtensions(): List<LauncherExtension> {
     val pm = packageManager
@@ -36,14 +38,16 @@ private fun Context.queryExtensions(): List<LauncherExtension> {
     return candidates.mapNotNull { match ->
         val activity = match.activityInfo ?: return@mapNotNull null
         val pkg = activity.packageName
-        if (!activity.exported || !trustsExtension(pkg)) return@mapNotNull null
+        if (!activity.exported || pkg == packageName) return@mapNotNull null
         if (activity.permission != null && checkSelfPermission(activity.permission) != PackageManager.PERMISSION_GRANTED)
             return@mapNotNull null
         val app = activity.applicationInfo
-        runCatching {
-            LauncherExtension(ComponentName(pkg, activity.name), app.loadLabel(pm).toString(),
-                renderIcon(app.loadIcon(pm)).asImageBitmap())
-        }.getOrNull() // A package may disappear between resolution and loading its resources.
+        LauncherExtension(
+            settings = ComponentName(pkg, activity.name),
+            label = runCatching { app.loadLabel(pm).toString().trim() }.getOrNull().orEmpty().ifEmpty { pkg },
+            icon = runCatching { renderIcon(app.loadIcon(pm)) }.getOrElse { renderIcon(pm.defaultActivityIcon) }.asImageBitmap(),
+            official = pkg == FeedPackage && pm.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH,
+        )
     }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
 }
 
@@ -64,7 +68,6 @@ internal fun Context.installedExtensions(): Flow<List<LauncherExtension>> = call
 }.conflate().map { queryExtensions() }.flowOn(Dispatchers.IO)
 
 internal fun Context.openExtensionSettings(extension: LauncherExtension): Boolean = runCatching {
-    if (!trustsExtension(extension.packageName)) return false
     startActivity(Intent(SettingsAction).setComponent(extension.settings))
     true
 }.getOrDefault(false)

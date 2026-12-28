@@ -493,7 +493,7 @@
     <string name="settings_allow_screen_rotation">允许屏幕旋转</string>
     <string name="settings_allow_screen_rotation_summary">遵循系统旋转设置，关闭后桌面固定为竖屏。</string>
     <string name="settings_remember_screen_position">记住上次停留的页面</string>
-    <string name="settings_remember_screen_position_summary">解锁或从应用返回时，显示上次停留的页面。关闭后始终返回主页。</string>
+    <string name="settings_remember_screen_position_summary">解锁或从应用返回时，显示上次停留的页面。按返回键回到信息流时始终保留阅读位置。</string>
     <string name="settings_tablets_foldables">平板与折叠屏</string>
     <string name="settings_dual_column_home">在主屏幕上使用双栏应用列表</string>
     <string name="settings_right_screen">屏幕右侧内容</string>
@@ -600,6 +600,7 @@
     <string name="extensions_empty">尚未安装扩展</string>
     <string name="extensions_empty_hint">安装 Grace Launcher 扩展后，即可在这里管理。</string>
     <string name="extensions_enable">启用%1$s</string>
+    <string name="extensions_unofficial">非官方插件</string>
     <string name="extensions_open_error">无法打开扩展设置。</string>
     <string name="settings_hide_status_bar">隐藏状态栏</string>
     <string name="settings_hide_status_bar_summary">在主页和应用列表中隐藏状态栏</string>
@@ -1011,6 +1012,21 @@
     <string name="feed_appearance">外观</string>
     <string name="feed_swipe">在主屏幕向右滑动</string>
     <string name="feed_swipe_hint">仍可通过手势或 Grace 按钮打开信息流。</string>
+    <string name="feed_direct_original">直接打开原文</string>
+    <string name="feed_direct_original_hint">点按带有原文链接的文章时，跳过内置阅读器。</string>
+    <string name="feed_original_method">打开原文方式</string>
+    <string name="feed_original_method_feed">Grace Feed</string>
+    <string name="feed_original_method_browser">浏览器</string>
+    <string name="feed_sync_frequency">同步频率</string>
+    <string name="feed_sync_summary">%1$s\n只控制桌面读取 Grace Feed 本地数据的频率，不影响 Grace Feed 更新订阅的频率。</string>
+    <string name="feed_sync_live">实时跟随 Grace Feed</string>
+    <plurals name="feed_sync_minutes">
+        <item quantity="other">%1$d 分钟</item>
+    </plurals>
+    <plurals name="feed_sync_hours">
+        <item quantity="other">%1$d 小时</item>
+    </plurals>
+    <string name="feed_undated">日期未知</string>
     <string name="feed_tab">信息流</string>
     <string name="feed_reader">正文</string>
     <string name="feed_title">标题</string>
@@ -1030,7 +1046,6 @@
     <string name="feed_text_size">字号</string>
     <string name="feed_body">文本</string>
     <string name="feed_images">正文图片</string>
-    <string name="feed_image_width">图片宽度</string>
     <string name="feed_spacing">行高</string>
     <string name="feed_bold">加粗词首</string>
     <string name="feed_bold_count">每个词加粗的字符数</string>
@@ -1040,7 +1055,9 @@
     <string name="feed_error">无法从 Grace Feed 读取文章。</string>
     <string name="feed_manage">打开 Grace Feed 设置</string>
     <string name="feed_retry">重试</string>
-    <string name="feed_original">查看原文</string>
+    <string name="feed_original">阅读全文</string>
+    <string name="feed_original_error">无法打开原文，请确认 Grace Feed 已更新到最新版本。</string>
+    <string name="feed_share">分享文章</string>
     <string name="feed_link_error">无法打开此链接。</string>
     <string name="feed_no_body">该订阅只提供了标题，可打开原文继续阅读。</string>
     <string name="feed_body_error">Grace Feed 中已找不到这篇文章。</string>

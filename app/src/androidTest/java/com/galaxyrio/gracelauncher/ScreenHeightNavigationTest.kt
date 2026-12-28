@@ -10,10 +10,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.test.espresso.Espresso.pressBack
 import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.gracelauncher.data.*
@@ -32,6 +38,10 @@ import org.junit.Test
 class ScreenHeightNavigationTest {
     @get:Rule val compose = createComposeRule()
     private val requests = Channel<HeightTarget>(Channel.CONFLATED)
+    private val homeRequests = Channel<Unit>(Channel.CONFLATED)
+    private val feedCard = SemanticsMatcher("feed article") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith("feed_card:") == true
+    }
     private val app = LauncherApp(ComponentName("test.alpha", "Main"), "Alpha", null)
     private var state by mutableStateOf(LauncherUiState(
         apps = listOf(app), isLoadingApps = false,
@@ -39,14 +49,15 @@ class ScreenHeightNavigationTest {
         settings = LauncherSettings(graceButton = GraceButtonSettings(tap = GraceButtonTarget(GraceButtonAction.Settings))),
     ))
 
-    private fun show(compact: Boolean = true, direction: LayoutDirection = LayoutDirection.Ltr) {
+    private fun show(compact: Boolean = true, direction: LayoutDirection = LayoutDirection.Ltr, owner: LifecycleOwner? = null) {
         val edits = requests.receiveAsFlow()
+        val homes = homeRequests.receiveAsFlow()
         val actions = LauncherActions(updateSettings = { state = state.copy(settings = it(state.settings)) })
         compose.setContent {
             GraceLauncherTheme(dynamicColor = false) {
-                CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                CompositionLocalProvider(LocalLayoutDirection provides direction, LocalLifecycleOwner provides (owner ?: LocalLifecycleOwner.current)) {
                     Box(if (compact) Modifier.widthIn(max = 412.dp) else Modifier) {
-                        LauncherScreen(state, heightEditRequests = edits, actions = actions, onDateClick = {},
+                        LauncherScreen(state, heightEditRequests = edits, returnHomeRequests = homes, actions = actions, onDateClick = {},
                             onClockClick = {}, onLaunchApp = { fail("Tap escaped the height editor") }, onToggleFavorite = {})
                     }
                 }
@@ -64,6 +75,27 @@ class ScreenHeightNavigationTest {
             val start = Offset(width * .2f, height * .09f)
             val end = Offset(width * .8f, height * .09f)
             if (right) swipe(start, end, 300) else swipe(end, start, 300)
+        }
+    }
+
+    private class DesktopOwner : LifecycleOwner {
+        override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
+    }
+
+    private fun showFeed(): DesktopOwner {
+        val owner = compose.runOnUiThread { DesktopOwner() }
+        state = state.copy(settings = state.settings.copy(feedScreen = FeedScreenSettings(enabled = true)))
+        show(owner = owner)
+        swipePage(right = true)
+        compose.onNodeWithTag("feed_screen").assertIsDisplayed()
+        return owner
+    }
+
+    private fun DesktopOwner.returnFromApp(home: Boolean) {
+        compose.runOnIdle { lifecycle.currentState = Lifecycle.State.CREATED }
+        compose.runOnIdle {
+            if (home) homeRequests.trySend(Unit)
+            lifecycle.currentState = Lifecycle.State.RESUMED
         }
     }
 
@@ -181,6 +213,51 @@ class ScreenHeightNavigationTest {
         compose.onNodeWithTag("widget_screen").assertIsDisplayed()
         pressBack()
         compose.onNodeWithTag("home_content").assertIsDisplayed()
+    }
+
+    @Test fun backFromAnAppKeepsFeedWhileHomeAlwaysReturnsToTheDesktop() {
+        val owner = showFeed()
+        owner.returnFromApp(home = false)
+        compose.onNodeWithTag("feed_screen").assertIsDisplayed()
+        compose.runOnIdle { state = state.copy(settings = state.settings.copy(rememberScreenPosition = true)) }
+        owner.returnFromApp(home = true)
+        compose.onNodeWithTag("home_content").assertIsDisplayed()
+        swipePage(right = true)
+        compose.runOnIdle { homeRequests.trySend(Unit) }
+        compose.onNodeWithTag("home_content").assertIsDisplayed()
+    }
+
+    @Test fun backFromAnArticleLinkPreservesTheReaderAndHomeDismissesIt() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("seedFeed") == "true")
+        val owner = showFeed()
+        val cards = compose.onAllNodes(feedCard)
+        compose.waitUntil(10_000) { cards.fetchSemanticsNodes().isNotEmpty() }
+        cards[0].performClick()
+        val reader = compose.onNodeWithTag("feed_reader")
+        reader.assertIsDisplayed()
+        owner.returnFromApp(home = false)
+        reader.assertIsDisplayed()
+        owner.returnFromApp(home = true)
+        reader.assertDoesNotExist()
+        compose.onNodeWithTag("home_content").assertIsDisplayed()
+        swipePage(right = true)
+        reader.assertDoesNotExist()
+        cards[0].assertIsDisplayed()
+    }
+
+    @Test fun visitingWidgetsKeepsTheLoadedFeedBeforeItBecomesActiveAgain() {
+        showFeed()
+        val content = compose.onAllNodes(feedCard or hasTestTag("feed_empty"))
+        compose.waitUntil(10_000) { content.fetchSemanticsNodes().isNotEmpty() }
+        swipePage(right = false)
+        swipePage(right = false)
+        compose.onNodeWithTag("widget_screen").assertIsDisplayed()
+        swipePage(right = true)
+        compose.onNodeWithTag("home_content").assertIsDisplayed()
+        // The offscreen Feed is idle. A fresh composition would still be blank.
+        content[0].assertExists().assertIsNotDisplayed()
+        swipePage(right = true)
+        content[0].assertIsDisplayed()
     }
 
     @Test fun disabledFeedHeightPreviewReturnsHomeAndDoesNotEnableFeed() {

@@ -28,15 +28,19 @@ internal object SearchLauncher {
 
     fun internet(context: Context, query: String, settings: SearchSettings): Boolean {
         val uri = internetUri(query, settings) ?: return false
+        return open(context, browserIntent(context, uri))
+    }
+
+    fun browserIntent(context: Context, uri: Uri): Intent {
         val intent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
-        // Resolve a generic HTTPS link first so a search engine's app link cannot
+        // Resolve a generic HTTPS link first so a site's app link cannot
         // replace the default browser. Resolution is local; this URL is never opened.
         val browserIntent = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
         val browser = context.packageManager.resolveActivity(browserIntent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
         if (browser != null && browser.exported && browser.packageName != "android" && !browser.name.contains("ResolverActivity")) {
             intent.setPackage(browser.packageName)
         }
-        return open(context, intent)
+        return intent
     }
 
     private fun open(context: Context, intent: Intent): Boolean = runCatching {

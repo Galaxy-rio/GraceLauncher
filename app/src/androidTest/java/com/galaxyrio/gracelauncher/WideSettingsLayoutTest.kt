@@ -24,6 +24,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
+import com.galaxyrio.gracelauncher.data.FeedScreenSettings
 import com.galaxyrio.gracelauncher.data.MediaCoverLayout
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -43,12 +44,12 @@ class WideSettingsLayoutTest {
     private lateinit var colors: ColorScheme
     private var exits = 0
     private var windowWidth by mutableStateOf(Dp.Infinity)
+    private var state by mutableStateOf(LauncherUiState(isDefaultHome = true, isLoadingApps = false, itemRevision = 1))
 
     private fun show(maxWidth: Dp = Dp.Infinity, initialPage: String? = null, actions: LauncherActions = LauncherActions(),
         light: Boolean = false) {
         if (maxWidth >= 600.dp) assumeTrue(context.resources.configuration.screenWidthDp >= 600)
         windowWidth = maxWidth
-        val state = LauncherUiState(isDefaultHome = true, isLoadingApps = false, itemRevision = 1)
         compose.setContent {
             val owner = requireNotNull(LocalOnBackPressedDispatcherOwner.current)
             SideEffect { backDispatcher = owner.onBackPressedDispatcher }
@@ -102,13 +103,33 @@ class WideSettingsLayoutTest {
 
     @Test fun feedFitsWideSettings() = openFeed(Dp.Infinity, "wide")
 
+    @Test fun feedSyncIntervalsRoundTripAndOlderSettingsUseLiveUpdates() {
+        val live = FeedScreenSettings(enabled = true, directOpenOriginal = true)
+        assertEquals(live, FeedScreenSettings.decode("""{"enabled":true,"directOpenOriginal":true}"""))
+        assertEquals(0, FeedScreenSettings.decode("""{"syncIntervalMinutes":-1}""").syncIntervalMinutes)
+        assertEquals(0, FeedScreenSettings.decode("""{"syncIntervalMinutes":61}""").syncIntervalMinutes)
+        for (minutes in listOf(0, 15, 30, 60, 180, 360, 720, 1440)) {
+            val settings = live.copy(syncIntervalMinutes = minutes)
+            assertEquals(settings, FeedScreenSettings.decode(settings.encode()))
+        }
+    }
+
     private fun openFeed(width: Dp, label: String) {
-        show(maxWidth = width)
+        show(maxWidth = width, actions = LauncherActions(updateSettings = { state = state.copy(settings = it(state.settings)) }))
         list("settings_root").performScrollToKey("FeedScreen")
         compose.onNodeWithTag("settings_category_feedscreen").performClick()
         if (width >= 600.dp) checkPanes("feed_screen_settings")
         compose.onNodeWithTag("feed_screen_enabled").assertIsOff()
         compose.onNodeWithTag("feed_screen_swipe").assertIsOn()
+        val feed = list("feed_screen_settings")
+        feed.performScrollToNode(hasTestTag("feed_sync_frequency"))
+        compose.onNodeWithTag("feed_sync_frequency").assertIsDisplayed()
+            .assertTextContains(context.getString(R.string.feed_sync_live), substring = true).performClick()
+        compose.onNodeWithTag("feed_sync_interval:0").assertIsSelected()
+        compose.onNodeWithTag("feed_sync_interval:1440").performScrollTo().assertIsDisplayed().performClick()
+        compose.runOnIdle { assertEquals(FeedScreenSettings(syncIntervalMinutes = 1440), state.settings.feedScreen) }
+        checkOriginalMethod(feed)
+        feed.performScrollToIndex(0)
         compose.onNodeWithTag("feed_screen_edit").performClick()
         compose.onNodeWithTag("feed_align").assertIsOff()
         compose.onNodeWithTag("feed_screen_adjust_height").assertExists()
@@ -120,6 +141,32 @@ class WideSettingsLayoutTest {
         compose.onNodeWithTag("feed_reader_tab").performClick()
         compose.onNodeWithTag("feed_reader_preview").assertIsDisplayed()
         screenshot("reader-$label")
+    }
+
+    private fun checkOriginalMethod(feed: SemanticsNodeInteraction) {
+        fun row(tag: String): SemanticsNodeInteraction {
+            feed.performScrollToNode(hasTestTag(tag))
+            return compose.onNodeWithTag(tag).assertIsDisplayed()
+        }
+        val method = "feed_original_method"
+        compose.onNodeWithTag(method).assertDoesNotExist()
+        row("feed_direct_original").assertIsOff().performClick()
+        row(method).assertTextContains(context.getString(R.string.feed_original_method_feed)).performClick()
+        compose.onNodeWithTag("$method:feed").assertIsSelected()
+        compose.onNodeWithTag("$method:browser").assertIsNotSelected().performClick()
+        row(method).assertTextContains(context.getString(R.string.feed_original_method_browser))
+        row("feed_direct_original").assertIsOn().performClick()
+        compose.onNodeWithTag(method).assertDoesNotExist()
+        compose.runOnIdle {
+            val hidden = FeedScreenSettings(useBrowserForOriginal = true, syncIntervalMinutes = 1440)
+            assertEquals(hidden, state.settings.feedScreen)
+            assertEquals(hidden, FeedScreenSettings.decode(hidden.encode()))
+        }
+        row("feed_direct_original").performClick()
+        row(method).assertTextContains(context.getString(R.string.feed_original_method_browser)).performClick()
+        compose.onNodeWithTag("$method:browser").assertIsSelected()
+        compose.onNodeWithTag("$method:feed").performClick()
+        row(method).assertTextContains(context.getString(R.string.feed_original_method_feed))
     }
 
     @Test fun compactExtensionsReturnsToTheDirectoryOnBack() {

@@ -29,6 +29,7 @@ class ScreenPositionEffectTest {
     private lateinit var context: ScreenContext
     private var rememberPosition by mutableStateOf<Boolean?>(false)
     private var preserve = false
+    private var preserveAfterApp = false
     private var returns = 0
 
     private class TestOwner : LifecycleOwner {
@@ -56,7 +57,7 @@ class ScreenPositionEffectTest {
         }
         compose.setContent {
             CompositionLocalProvider(LocalContext provides context, LocalLifecycleOwner provides owner) {
-                ScreenPositionEffect(rememberPosition, { preserve }) {
+                ScreenPositionEffect(rememberPosition, { preserve }, preserveOnAppReturn = { preserveAfterApp }) {
                     // Returning a pager can suspend; consuming the request must not cancel it.
                     delay(20)
                     returns++
@@ -84,6 +85,19 @@ class ScreenPositionEffectTest {
         show()
         moveTo(Lifecycle.State.STARTED)
         compose.runOnIdle { context.screenOff() }
+        moveTo(Lifecycle.State.RESUMED)
+        compose.waitUntil { returns == 1 }
+    }
+
+    @Test fun preservingAnAppReturnStillHonorsTheScreenOffSetting() {
+        preserveAfterApp = true
+        show()
+        moveTo(Lifecycle.State.CREATED)
+        moveTo(Lifecycle.State.RESUMED)
+        compose.runOnIdle { assertEquals(0, returns) }
+        moveTo(Lifecycle.State.STARTED)
+        compose.runOnIdle { context.screenOff() }
+        moveTo(Lifecycle.State.CREATED)
         moveTo(Lifecycle.State.RESUMED)
         compose.waitUntil { returns == 1 }
     }

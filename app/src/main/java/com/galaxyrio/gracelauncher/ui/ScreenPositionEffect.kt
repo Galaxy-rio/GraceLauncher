@@ -25,11 +25,13 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 internal fun ScreenPositionEffect(
     rememberPosition: Boolean?,
     preservePosition: () -> Boolean,
+    preserveOnAppReturn: () -> Boolean = { false },
     onReturnHome: suspend () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val preserve by rememberUpdatedState(preservePosition)
+    val preserveAfterApp by rememberUpdatedState(preserveOnAppReturn)
     val returnHome by rememberUpdatedState(onReturnHome)
     var pendingReturn by rememberSaveable { mutableStateOf(false) }
     var resumed by remember(lifecycle) { mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
@@ -40,7 +42,9 @@ internal fun ScreenPositionEffect(
                 Lifecycle.Event.ON_RESUME -> resumed = true
                 Lifecycle.Event.ON_PAUSE -> resumed = false
                 Lifecycle.Event.ON_STOP -> {
-                    if ((context as? Activity)?.isChangingConfigurations != true && !preserve()) pendingReturn = true
+                    if ((context as? Activity)?.isChangingConfigurations != true && !preserve() && !preserveAfterApp()) {
+                        pendingReturn = true
+                    }
                 }
                 else -> Unit
             }

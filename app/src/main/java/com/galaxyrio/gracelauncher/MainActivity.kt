@@ -71,8 +71,10 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleHeightRequest(intent)
-        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        if (handleHeightRequest(intent)) return
+        // This activity is the dedicated HOME entry. A gesture may target it
+        // explicitly with MAIN and omit the category used for intent resolution.
+        if (intent.action == Intent.ACTION_MAIN) {
             launcherViewModel.requestReturnHome()
             appTransitions.onHomeIntent(intent)
         }
@@ -93,14 +95,15 @@ class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
-    private fun handleHeightRequest(intent: Intent) {
+    private fun handleHeightRequest(intent: Intent): Boolean {
         val name = intent.getStringExtra(EXTRA_ADJUST_HEIGHT)
         val target = HeightTarget.entries.firstOrNull { it.name == name }
             ?: HeightTarget.Home.takeIf { intent.getBooleanExtra(EXTRA_EDIT_WIDGET, false) }
-            ?: return
+            ?: return false
         intent.removeExtra(EXTRA_ADJUST_HEIGHT)
         intent.removeExtra(EXTRA_EDIT_WIDGET)
         heightEdits.trySend(target)
+        return true
     }
 
     companion object {

@@ -104,16 +104,16 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
@@ -423,8 +423,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val searchShortcutApps: StateFlow<Map<String, List<IndexedSearchShortcut>>> = searchIndex.items
     private var searchStyle: List<Any?>? = null
 
-    private val _returnHomeRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val returnHomeRequests = _returnHomeRequests.asSharedFlow()
+    // Keep HOME until the desktop can consume it, including between compositions.
+    private val homeRequests = Channel<Unit>(Channel.CONFLATED)
+    val returnHomeRequests = homeRequests.receiveAsFlow()
 
     private var appLoadJob: Job? = null
     private var profileRefreshJob: Job? = null
@@ -1991,6 +1992,6 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun requestReturnHome() {
-        _returnHomeRequests.tryEmit(Unit)
+        homeRequests.trySend(Unit)
     }
 }

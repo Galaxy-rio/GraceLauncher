@@ -6,10 +6,13 @@ enum class FeedText(val defaultSize: Int) {
     Title(17), Summary(14), Source(13), Time(12), ReaderTitle(26), Body(18)
 }
 
-/** Only display preferences live in the launcher. Accounts and articles stay in Grace Feed. */
+/** Feed display and local sync preferences. Grace Feed manages accounts and fetches subscriptions. */
 data class FeedScreenSettings(
     val enabled: Boolean = false,
     val swipeToOpen: Boolean = true,
+    val directOpenOriginal: Boolean = false,
+    val useBrowserForOriginal: Boolean = false,
+    val syncIntervalMinutes: Int = 0,
     val alignWithHome: Boolean = false,
     val topOffsetDp: Float = 0f,
     val hidden: Set<FeedText> = emptySet(),
@@ -18,7 +21,6 @@ data class FeedScreenSettings(
     val showCover: Boolean = true,
     val coverSize: Int = 76,
     val readerImages: Boolean = true,
-    val readerImageWidth: Int = 100,
     val lineHeight: Int = 160,
     val emphasizeWords: Boolean = false,
     val prefixLength: Int = 2,
@@ -30,6 +32,9 @@ data class FeedScreenSettings(
     fun encode(): String = JSONObject().apply {
         put("enabled", enabled)
         put("swipeToOpen", swipeToOpen)
+        put("directOpenOriginal", directOpenOriginal)
+        put("useBrowserForOriginal", useBrowserForOriginal)
+        put("syncIntervalMinutes", normalizedInterval(syncIntervalMinutes))
         put("alignWithHome", alignWithHome)
         put("topOffsetDp", normalizedOffset(topOffsetDp))
         put("hidden", JSONObject().apply { hidden.forEach { put(it.name, true) } })
@@ -38,13 +43,16 @@ data class FeedScreenSettings(
         put("showCover", showCover)
         put("coverSize", coverSize)
         put("readerImages", readerImages)
-        put("readerImageWidth", readerImageWidth)
         put("lineHeight", lineHeight)
         put("emphasizeWords", emphasizeWords)
         put("prefixLength", prefixLength)
     }.toString()
 
     companion object {
+        // Zero follows Grace Feed's local change notifications.
+        internal val SyncIntervalOptions = listOf(0, 15, 30, 60, 180, 360, 720, 1440)
+        private fun normalizedInterval(minutes: Int) = if (minutes in SyncIntervalOptions) minutes else 0
+
         internal const val MaxTopOffsetDp = 1200f
         private fun normalizedOffset(value: Float) = if (value.isFinite()) value.coerceIn(0f, MaxTopOffsetDp) else 0f
 
@@ -55,6 +63,9 @@ data class FeedScreenSettings(
             FeedScreenSettings(
                 enabled = data.optBoolean("enabled", false),
                 swipeToOpen = data.optBoolean("swipeToOpen", true),
+                directOpenOriginal = data.optBoolean("directOpenOriginal", false),
+                useBrowserForOriginal = data.optBoolean("useBrowserForOriginal", false),
+                syncIntervalMinutes = normalizedInterval(data.optInt("syncIntervalMinutes", 0)),
                 alignWithHome = data.optBoolean("alignWithHome", false),
                 topOffsetDp = normalizedOffset(data.optDouble("topOffsetDp", 0.0).toFloat()),
                 hidden = FeedText.entries.filterTo(mutableSetOf()) { hidden?.optBoolean(it.name) == true },
@@ -67,7 +78,6 @@ data class FeedScreenSettings(
                 showCover = data.optBoolean("showCover", true),
                 coverSize = data.optInt("coverSize", 76).coerceIn(40, 128),
                 readerImages = data.optBoolean("readerImages", true),
-                readerImageWidth = data.optInt("readerImageWidth", 100).coerceIn(40, 100),
                 lineHeight = data.optInt("lineHeight", 160).coerceIn(110, 220),
                 emphasizeWords = data.optBoolean("emphasizeWords"),
                 prefixLength = data.optInt("prefixLength", 2).coerceIn(1, 5),

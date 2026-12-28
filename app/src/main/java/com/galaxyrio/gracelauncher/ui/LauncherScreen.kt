@@ -1010,14 +1010,15 @@ internal fun LauncherScreen(
         },
     )
 
-    suspend fun returnHome() {
+    fun returnHome() {
         stackExpansion.collapse()
         popupGestureJob?.cancel()
         drawerOpen = !latestUiState.settings.homeLayout.enabled; selectedLetter = null; overlay = null; heightTarget = null
         editingWidgetScreen = false
         privateListOpen = false; workListOpen = false
         requestedPage = null
-        homePager.scrollToPage(homeIndex)
+        // Cancel any page motion without suspending the HOME event collector.
+        homePager.requestScrollToPage(homeIndex)
         if (buttonTransition?.lockCommitted != true) buttonTransition = null
     }
     ScreenPositionEffect(
@@ -1027,6 +1028,9 @@ internal fun LauncherScreen(
                 overlay is LauncherOverlay.Homepage || overlay is LauncherOverlay.EditPopup ||
                 overlay is LauncherOverlay.AppDetails || overlay is LauncherOverlay.Categories
         },
+        // Back from the original article or another app resumes reading. An
+        // explicit HOME request below still dismisses the reader and the feed.
+        preserveOnAppReturn = { settledPage == DesktopPage.Feed && !drawerOpen && overlay == null },
         onReturnHome = { returnHome() },
     )
     LaunchedEffect(returnHomeRequests) {
@@ -1421,7 +1425,9 @@ internal fun LauncherScreen(
         }
         CompositionLocalProvider(LocalHomeAnimationTarget provides true, LocalNotificationShadeBlur provides shadeBlur.takeUnless { drawerOpen }) {
           HorizontalPager(
-            state = homePager, beyondViewportPageCount = 1, key = { pages[it] },
+            // At most three pages. Keep the feed's loaded cards and scroll
+            // position across a visit to Widgets, two pages away.
+            state = homePager, beyondViewportPageCount = pages.lastIndex, key = { pages[it] },
             // Feed stays physically to the left even when the text and row layout are RTL.
             reverseLayout = LocalLayoutDirection.current == LayoutDirection.Rtl,
             userScrollEnabled = homeEnabled && pages.size > 1 &&

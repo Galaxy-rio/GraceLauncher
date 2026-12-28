@@ -94,7 +94,8 @@ internal fun ExtensionItem(
     onToggle: (Boolean) -> Unit, onOpen: () -> Unit,
 ) {
     val tag = "extension:${extension.packageName}"
-    SettingsActionItem(extension.label, null, index, count, tag,
+    val summary = if (extension.official) null else stringResource(R.string.extensions_unofficial)
+    SettingsActionItem(extension.label, summary, index, count, tag,
         leading = { Image(extension.icon, null, Modifier.size(40.dp)) },
         trailing = {
             val label = stringResource(R.string.extensions_enable, extension.label)

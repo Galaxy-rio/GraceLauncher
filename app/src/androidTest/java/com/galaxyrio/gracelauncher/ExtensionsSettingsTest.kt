@@ -38,6 +38,7 @@ class ExtensionsSettingsTest {
         }
         val row = compose.onNodeWithTag("extension:test.feed")
         val toggle = compose.onNodeWithTag("extension:test.feed_switch")
+        row.assertTextContains(InstrumentationRegistry.getInstrumentation().targetContext.getString(R.string.extensions_unofficial))
         row.assertTextContains("Feed").performTouchInput { click() }
         toggle.assertIsOff().performTouchInput { click() }
         toggle.assertIsOn()

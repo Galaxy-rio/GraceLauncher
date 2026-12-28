@@ -78,7 +78,8 @@ internal fun FeedAppearance(uiState: LauncherUiState, actions: LauncherActions, 
                         Box(Modifier.widthIn(max = 760.dp).fillMaxWidth().heightIn(max = height * .42f)
                             .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
                             val sample = sampleFeedArticle()
-                            if (reading) ReaderPreview(sample, draft) else FeedCard(sample, draft, interactive = active)
+                            if (reading) ReaderPreview(sample, draft)
+                            else FeedCard(sample, draft, interactive = active)
                         }
                         Box(Modifier.weight(1f).fillMaxWidth().settingsPreviewScrim().padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
                             FeedControls(reading, draft, if (reading) readerList else feedList,
@@ -165,11 +166,9 @@ private fun FeedControls(
             if (settings.emphasizeWords) slider(R.string.feed_bold_count, "feed_bold_count", settings.prefixLength,
                 2, 1f..5f, "", 1, 2) { copy(prefixLength = it) }
             heading(R.string.feed_images)
-            toggle(R.string.feed_show_images, "feed_images", settings.readerImages, 0, if (settings.readerImages) 2 else 1) {
+            toggle(R.string.feed_show_images, "feed_images", settings.readerImages, 0, 1) {
                 copy(readerImages = it)
             }
-            if (settings.readerImages) slider(R.string.feed_image_width, "feed_image_width", settings.readerImageWidth,
-                100, 40f..100f, "%", 1, 2) { copy(readerImageWidth = it) }
         } else {
             textGroup(FeedText.Title, R.string.feed_title, R.string.feed_show_title)
             textGroup(FeedText.Summary, R.string.feed_summary, R.string.feed_show_summary)
