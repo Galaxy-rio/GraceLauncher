@@ -39,6 +39,13 @@
 
 天气数据由 [Breezy Weather](https://github.com/breezy-weather/breezy-weather) 提供，需要另行安装并配置该应用。
 
+## 可选插件
+
+[Grace Launcher Extensions](https://github.com/Galaxy-rio/GraceLauncherExtensions) 提供两款插件，可单独安装，也可同时使用。
+
+- **Grace Feed** 支持订阅 RSS 和 Atom 信息源，离线阅读文章。
+- **Grace Search** 支持搜索本机和云盘文件，并提供网络搜索建议和汇率换算。
+
 ## 截图
 
 | 主屏幕 | 日程与天气 | 音乐控制 | 应用列表 | 应用快捷方式 |

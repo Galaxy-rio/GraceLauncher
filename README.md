@@ -39,6 +39,13 @@ Built with Kotlin, Jetpack Compose, and Material You. The list-based layout take
 
 Weather data is provided through [Breezy Weather](https://github.com/breezy-weather/breezy-weather), which must be installed and configured separately.
 
+## Optional extensions
+
+You can install either or both apps from [Grace Launcher Extensions](https://github.com/Galaxy-rio/GraceLauncherExtensions).
+
+- **Grace Feed** lets you follow RSS and Atom feeds and read articles offline.
+- **Grace Search** adds local and cloud file search, web search suggestions, and currency conversion.
+
 ## Screenshots
 
 | Home | Agenda & weather | Music controls | App list | App shortcuts |
