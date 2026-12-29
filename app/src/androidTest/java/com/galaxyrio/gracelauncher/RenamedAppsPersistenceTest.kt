@@ -52,6 +52,10 @@ class RenamedAppsPersistenceTest {
         val renamed = JSONObject(renameValue(json, renames))
         assertEquals("old/old.Renamed", renamed.getString("app"))
         assertEquals(listOf("old/old.Renamed", "old/old.Mainx"), renamed.getJSONArray("list").let { a -> List(a.length()) { a.getString(it) } })
+        // Custom search shortcuts store the key behind "app:".
+        val target = JSONObject(renameValue("""{"target":"app:old/old.Main","other":"app:old/old.Main2"}""", renames))
+        assertEquals("app:old/old.Renamed", target.getString("target"))
+        assertEquals("app:old/old.Main2", target.getString("other"))
         // Unrelated JSON keeps its exact text.
         val other = """{"app":"other/other.Main"}"""
         assertEquals(other, renameValue(other, renames))

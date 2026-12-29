@@ -70,6 +70,7 @@ import com.galaxyrio.gracelauncher.data.LauncherItemsSnapshot
 import com.galaxyrio.gracelauncher.data.PrivateSpaceFolderId
 import com.galaxyrio.gracelauncher.data.RecentlyInstalledFolderId
 import com.galaxyrio.gracelauncher.data.renamedAppKeys
+import com.galaxyrio.gracelauncher.data.savedAppKeys
 import com.galaxyrio.gracelauncher.data.PrivateSpaceFolderKey
 import com.galaxyrio.gracelauncher.data.PrivateSpaceDefaultName
 import com.galaxyrio.gracelauncher.data.PrivateSpaceDisplay
@@ -668,8 +669,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (renamingApps?.isActive == true) return
         val state = _uiState.value
         val saved = favorites + state.hiddenAppKeys + state.popups.flatMap { (owner, items) -> items.map { it.key } + owner } +
-            state.settings.appCategories.orEmpty().flatMap { it.itemKeys } +
-            listOfNotNull(state.settings.mediaAppKey, state.settings.clockAppKey, state.settings.weatherConnection.appKey)
+            state.settings.savedAppKeys() + itemsSnapshot.icons.keys +
+            preferences.renames().keys + preferences.categories().keys
         val renames = renamedAppKeys(saved, installed)
         if (renames.isEmpty()) return
         renamingApps = viewModelScope.launch {

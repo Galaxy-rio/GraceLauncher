@@ -1,9 +1,19 @@
 package com.galaxyrio.gracelauncher
 
+import com.galaxyrio.gracelauncher.data.AppCategory
+import com.galaxyrio.gracelauncher.data.CustomShortcut
+import com.galaxyrio.gracelauncher.data.FavoritesCategoryId
+import com.galaxyrio.gracelauncher.data.GraceButtonAction
+import com.galaxyrio.gracelauncher.data.GraceButtonSettings
+import com.galaxyrio.gracelauncher.data.GraceButtonTarget
 import com.galaxyrio.gracelauncher.data.HomeContentKey
+import com.galaxyrio.gracelauncher.data.LauncherSettings
+import com.galaxyrio.gracelauncher.data.ProfileSettings
+import com.galaxyrio.gracelauncher.data.SearchSettings
 import com.galaxyrio.gracelauncher.data.WidgetScreenKey
 import com.galaxyrio.gracelauncher.data.isAppKey
 import com.galaxyrio.gracelauncher.data.renamedAppKeys
+import com.galaxyrio.gracelauncher.data.savedAppKeys
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -25,5 +35,23 @@ class RenamedAppsTest {
             "kept/kept.Main", "folder:x", "d/d.Old")
         // Several activities, another profile, or an uninstalled package stay as they were rather than guessing.
         assertEquals(mapOf("d/d.Old" to "d/d.New", "profile:10:d/d.Old" to "profile:10:d/d.Work"), renamedAppKeys(saved, installed))
+    }
+
+    @Test fun appsSavedInOnlyOneSettingAreFollowed() {
+        fun key(place: String) = "$place/$place.Old"
+        val settings = LauncherSettings(
+            mediaAppKey = key("media"),
+            clockAppKey = key("clock"),
+            appCategories = listOf(AppCategory(FavoritesCategoryId, itemKeys = listOf(key("category")))),
+            graceButton = GraceButtonSettings(swipeLeft = GraceButtonTarget(GraceButtonAction.App, key("button"))),
+            homeGestures = GraceButtonSettings.homeDefaults().copy(doubleTap = GraceButtonTarget(GraceButtonAction.App, key("gesture"))),
+            workProfile = ProfileSettings.workDefaults().copy(appOrder = listOf("profile:10:${key("work")}")),
+            search = SearchSettings(recentAppKeys = listOf(key("recent")), appUseCounts = mapOf(key("used") to 3),
+                customShortcuts = listOf(CustomShortcut.forApp("Name", key("custom")), CustomShortcut.forUrl("Site", "https://example.com/a"))),
+        )
+        val saved = settings.savedAppKeys()
+        val places = listOf("media", "clock", "category", "button", "gesture", "recent", "used", "custom").map(::key) + "profile:10:${key("work")}"
+        assertEquals(places.toSet(), saved.toSet())
+        assertEquals(places.associateWith { it.replace(".Old", ".New") }, renamedAppKeys(saved, places.map { it.replace(".Old", ".New") }))
     }
 }
