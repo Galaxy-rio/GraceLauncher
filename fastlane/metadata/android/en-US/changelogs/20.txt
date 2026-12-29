@@ -1,0 +1,13 @@
+Grace Launcher 1.4.0
+
+Optional extensions
+• Grace Feed supports RSS links, FreshRSS and the Google Reader API.
+• Grace Search adds local and cloud file search (WebDAV, Nextcloud, ownCloud), web suggestions and currency conversion.
+
+Built-in search
+• Filter by category, find events, convert units, open sites and call or text contacts.
+
+Improvements
+• Better layouts and settings for tablets and foldables.
+• Fixed background blur on Samsung devices (Android 17+).
+• Improved performance.

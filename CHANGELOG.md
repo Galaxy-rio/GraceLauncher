@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.4.0
+
+### Extension support
+
+Grace Launcher now supports [extensions](https://github.com/Galaxy-rio/GraceLauncherExtensions). You can install Grace Feed and Grace Search separately or use them together.
+
+- **Grace Feed** lets you browse and read articles on your home screen. Add RSS feed URLs directly or connect to FreshRSS and other services that support the Google Reader API.
+- **Grace Search** lets you search for files on your device and on WebDAV, Nextcloud and ownCloud servers. It also provides web search suggestions and currency conversion.
+
+### Built-in search
+
+These features work without installing any extensions.
+
+- Filter search results by category.
+- Find events in your calendar.
+- Convert units directly in the search box.
+- Enter a web address to open the site.
+- Call or text a contact directly from the search results.
+
+### Improvements and fixes
+
+- Refined layouts and settings screens, especially on tablets and foldable devices.
+- Fixed an issue that prevented background blur from working on Samsung devices. This feature still requires Android 17 or later.
+- Improved overall performance.
+
 ## 1.3.2
 
 - Reworked the Settings pages.
