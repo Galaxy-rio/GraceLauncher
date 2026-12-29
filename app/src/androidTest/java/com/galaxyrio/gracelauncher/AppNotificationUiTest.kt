@@ -2,6 +2,7 @@ package com.galaxyrio.gracelauncher
 
 import android.content.ComponentName
 import android.graphics.Bitmap
+import android.view.SurfaceView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
@@ -40,7 +42,9 @@ import com.galaxyrio.gracelauncher.ui.components.LauncherAppRow
 import com.galaxyrio.gracelauncher.ui.components.FolderRow
 import com.galaxyrio.gracelauncher.ui.components.LocalPopupGestureSettings
 import com.galaxyrio.gracelauncher.ui.components.LocalNotificationShadeBlur
+import com.galaxyrio.gracelauncher.ui.components.NotificationShadeBlur
 import com.galaxyrio.gracelauncher.ui.components.NotificationShadeBlurSurface
+import com.galaxyrio.gracelauncher.ui.components.notificationShadeBlur
 import com.galaxyrio.gracelauncher.ui.components.rememberNotificationShadeBlur
 import com.galaxyrio.gracelauncher.ui.theme.GraceLauncherTheme
 import java.io.File
@@ -195,6 +199,37 @@ class AppNotificationUiTest {
         assertCount(102)
         compose.runOnIdle { notifications = emptyList() }
         compose.onNode(hasTestTag("notification_dot:${app.key}") and inDrawer, true).assertDoesNotExist()
+    }
+
+    @SdkSuppress(minSdkVersion = 37)
+    @Test fun shadeSubmitsAndClearsRegionsRegardlessOfWindowBlurSupport() {
+        var scene: NotificationShadeBlur? = null
+        popupSettings = popupSettings.copy(notificationIndicators = setOf(NotificationIndicator.Shade),
+            indicatorStyle = NotificationIndicatorStyle(blurShadeBackground = true, shadeBlurRadius = 16))
+        compose.setContent {
+            val current = rememberNotificationShadeBlur(popupSettings, visible = true)
+            SideEffect { scene = current }
+            Box(Modifier.fillMaxSize()) {
+                NotificationShadeBlurSurface(current, Modifier.matchParentSize())
+                CompositionLocalProvider(LocalNotificationShadeBlur provides current, LocalPopupGestureSettings provides popupSettings) {
+                    Box(Modifier.fillMaxSize().notificationShadeBlur(RectangleShape))
+                }
+            }
+        }
+        // Inspect submitted regions even on devices whose compositor may skip the visual effect.
+        compose.waitUntil(5_000) {
+            compose.runOnUiThread { (scene?.host as? SurfaceView)?.blurRegions?.size == 1 }
+        }
+        val surface = compose.runOnIdle {
+            val host = requireNotNull(scene?.host as? SurfaceView)
+            popupSettings = popupSettings.copy(indicatorStyle = popupSettings.indicatorStyle.copy(shadeBlurRadius = 0))
+            host
+        }
+        compose.runOnIdle {
+            assertNull(scene)
+            assertFalse(surface.isAttachedToWindow)
+            assertTrue(surface.blurRegions.isEmpty())
+        }
     }
 
     @SdkSuppress(minSdkVersion = 37)

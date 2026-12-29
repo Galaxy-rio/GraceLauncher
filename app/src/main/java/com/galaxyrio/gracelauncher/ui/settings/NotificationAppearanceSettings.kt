@@ -38,7 +38,6 @@ import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.displayColor
 import com.galaxyrio.gracelauncher.ui.components.LauncherRowIconSize
 import com.galaxyrio.gracelauncher.ui.components.appStackCornerRadius
-import com.galaxyrio.gracelauncher.ui.theme.rememberWallpaperBlurAvailable
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -141,12 +140,10 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
                 val active = displayed == tab
                 when (displayed) {
                     NotificationAppearanceTab.Style -> {
-                        val blurAvailable = shadeSelected && Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN &&
-                            rememberWallpaperBlurAvailable()
                         NotificationControls("list_notification_controls", styleList, active) {
                             notificationAppearanceControls(settings.shortcutsFolders, actions, indicatorPreview,
                                 appStackCornerRadius(LauncherRowIconSize * (iconSize / 100f)).value.roundToInt(),
-                                blurAvailable, onPreviewRadius = { if (displayed == tab) radiusDraft = it },
+                                onPreviewRadius = { if (displayed == tab) radiusDraft = it },
                                 onPreviewOpacity = { if (displayed == tab) opacityDraft = it },
                                 onPreviewBlur = { if (displayed == tab) blurDraft = it })
                         }
@@ -187,7 +184,7 @@ internal fun NotificationAppearanceSettings(uiState: LauncherUiState, actions: L
 }
 
 private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFoldersSettings, actions: LauncherActions,
-    preview: NotificationIndicatorStyle, automaticRadius: Int, blurAvailable: Boolean,
+    preview: NotificationIndicatorStyle, automaticRadius: Int,
     onPreviewRadius: (Int?) -> Unit, onPreviewOpacity: (Int?) -> Unit, onPreviewBlur: (Int?) -> Unit) {
     val interactive = settings.enabled
     val selected = settings.notificationIndicators
@@ -252,11 +249,7 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
                 onPreviewOpacity(null)
             }
         }
-        val blurSummary = when {
-            !supportsRegionBlur -> R.string.notification_shade_blur_requires_android_17
-            !blurAvailable -> R.string.settings_blur_unavailable
-            else -> null
-        }
+        val blurSummary = if (supportsRegionBlur) null else R.string.notification_shade_blur_requires_android_17
         toggle("notification_shade_blur", R.string.notification_shade_blur, blurChecked,
             summary = blurSummary, enabled = supportsRegionBlur, defaultChecked = false) {
             copy(indicatorStyle = indicatorStyle.copy(blurShadeBackground = it))
@@ -267,7 +260,7 @@ private fun LazyListScope.notificationAppearanceControls(settings: ShortcutsFold
                 ListSpacingSlider(stringResource(R.string.settings_wallpaper_blur_amount), preview.shadeBlurRadius,
                     NotificationIndicatorStyle.DefaultShadeBlurRadius, NotificationIndicatorStyle.ShadeBlurRange,
                     blurIndex, groupSize, "notification_shade_blur_radius", onPreview = onPreviewBlur,
-                    enabled = interactive && blurAvailable) { value ->
+                    enabled = interactive) { value ->
                     actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(
                         indicatorStyle = it.shortcutsFolders.indicatorStyle.copy(shadeBlurRadius = value))) }
                     onPreviewBlur(null)

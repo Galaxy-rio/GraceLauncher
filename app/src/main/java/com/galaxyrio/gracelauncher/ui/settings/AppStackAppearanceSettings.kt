@@ -39,7 +39,6 @@ import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.*
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
-import com.galaxyrio.gracelauncher.ui.theme.rememberWallpaperBlurAvailable
 import org.json.JSONObject
 
 private val StackDraftSaver = Saver<AppStackAppearance, String>(
@@ -120,7 +119,6 @@ private fun AppStackControls(draft: AppStackAppearance, controls: LazyListState,
     save: ((AppStackAppearance) -> AppStackAppearance) -> Unit, onColor: () -> Unit) {
     val defaults = remember { AppStackAppearance() }
     val supportsBlur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN
-    val blurAvailable = supportsBlur && rememberWallpaperBlurAvailable()
     LazyColumn(Modifier.fillMaxSize().clip(settingsPreviewControlsShape()).testTag("app_stack_appearance_controls"),
         state = controls, contentPadding = PaddingValues(bottom = 24.dp + LocalSettingsBottomInset.current),
         verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap)) {
@@ -162,11 +160,7 @@ private fun AppStackControls(draft: AppStackAppearance, controls: LazyListState,
                 onPreview = { onPreview(draft.copy(shadeOpacity = it)) }) { value -> save { it.copy(shadeOpacity = value) } }
         }
         item("blur") {
-            val summary = when {
-                !supportsBlur -> stringResource(R.string.notification_shade_blur_requires_android_17)
-                !blurAvailable -> stringResource(R.string.settings_blur_unavailable)
-                else -> null
-            }
+            val summary = if (supportsBlur) null else stringResource(R.string.notification_shade_blur_requires_android_17)
             SettingsToggleItem(stringResource(R.string.notification_shade_blur), summary, showBlurRadius, 2, shadeCount,
                 "app_stack_blur", enabled = enabled && supportsBlur, defaultChecked = defaults.blurBackground) { value ->
                 save { it.copy(blurBackground = value) }
@@ -174,7 +168,7 @@ private fun AppStackControls(draft: AppStackAppearance, controls: LazyListState,
         }
         if (showBlurRadius) animatedSettingsItem("blur_radius") {
             ListSpacingSlider(stringResource(R.string.settings_wallpaper_blur_amount), draft.blurRadius, defaults.blurRadius,
-                NotificationIndicatorStyle.ShadeBlurRange, 3, shadeCount, "app_stack_blur_radius", enabled = enabled && blurAvailable,
+                NotificationIndicatorStyle.ShadeBlurRange, 3, shadeCount, "app_stack_blur_radius", enabled = enabled,
                 onPreview = { onPreview(draft.copy(blurRadius = it)) }) { value -> save { it.copy(blurRadius = value) } }
         }
         item("notifications") { SettingsHeading(stringResource(R.string.popup_notifications_heading)) }

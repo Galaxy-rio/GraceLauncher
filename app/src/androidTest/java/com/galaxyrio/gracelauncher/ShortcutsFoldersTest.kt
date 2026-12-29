@@ -305,19 +305,17 @@ class ShortcutsFoldersTest {
             } finally { compose.mainClock.autoAdvance = true }
             val after = following.fetchSemanticsNode().positionInRoot.y
             assertTrue("The following row should move through intermediate positions", positions.any { it > before && it < after })
-            val slider = option(strength, "${strength}_slider")
-            if (androidx.compose.ui.semantics.SemanticsProperties.Disabled !in slider.fetchSemanticsNode().config) {
-                slider.performSemanticsAction(SemanticsActions.SetProgress) { it(32f) }
-                compose.runOnIdle {
-                    val style = ShortcutsFoldersSettings.decode(state.settings.shortcutsFolders.encode()).indicatorStyle
-                    assertTrue(style.blurShadeBackground)
-                    assertEquals(32, style.shadeBlurRadius)
-                }
-                toggleMode("shade")
-                compose.onNodeWithTag(strength).assertDoesNotExist()
-                toggleMode("shade")
-                option(strength, "${strength}_slider_reset").assertIsEnabled().performClick()
+            option(strength, "${strength}_slider").assertIsEnabled()
+                .performSemanticsAction(SemanticsActions.SetProgress) { it(32f) }
+            compose.runOnIdle {
+                val style = ShortcutsFoldersSettings.decode(state.settings.shortcutsFolders.encode()).indicatorStyle
+                assertTrue(style.blurShadeBackground)
+                assertEquals(32, style.shadeBlurRadius)
             }
+            toggleMode("shade")
+            compose.onNodeWithTag(strength).assertDoesNotExist()
+            toggleMode("shade")
+            option(strength, "${strength}_slider_reset").assertIsEnabled().performClick()
             option(blur, "${blur}_reset").assertIsEnabled().performClick()
             compose.onNodeWithTag(strength).assertDoesNotExist()
         } else {

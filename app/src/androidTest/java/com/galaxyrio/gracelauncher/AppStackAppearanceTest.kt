@@ -122,13 +122,12 @@ class AppStackAppearanceTest {
         control("app_stack_align:Center").performClick()
         control("app_stack_opacity_slider").performSemanticsAction(SemanticsActions.SetProgress) { it(57f) }
         if (android.os.Build.VERSION.SDK_INT >= 37) {
-            control("app_stack_blur").performClick()
-            val radius = control("app_stack_blur_radius_slider").assertIsDisplayed()
-            val context = InstrumentationRegistry.getInstrumentation().targetContext
-            if (context.getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled) {
-                radius.performSemanticsAction(SemanticsActions.SetProgress) { it(23f) }
-                compose.runOnIdle { assertEquals(23, state.settings.listAppearance.appStack.blurRadius) }
-            }
+            control("app_stack_blur").assertIsEnabled().performClick()
+            control("app_stack_blur_radius_slider").assertIsDisplayed().assertIsEnabled()
+                .performSemanticsAction(SemanticsActions.SetProgress) { it(23f) }
+            compose.runOnIdle { assertEquals(23, state.settings.listAppearance.appStack.blurRadius) }
+        } else {
+            control("app_stack_blur").assertIsNotEnabled()
         }
         control("app_stack_show_dot").performClick()
         control("app_stack_show_count").performClick()

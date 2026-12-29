@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.RegionIterator
 import android.os.Build
+import android.util.Log
 import android.view.BlurRegion
 import android.view.RoundedRectBlurRegion
 import android.view.SurfaceHolder
@@ -39,7 +40,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.galaxyrio.gracelauncher.data.NotificationIndicator
 import com.galaxyrio.gracelauncher.data.AppStackAppearance
 import com.galaxyrio.gracelauncher.data.ShortcutsFoldersSettings
-import com.galaxyrio.gracelauncher.ui.theme.rememberWallpaperBlurAvailable
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
@@ -58,8 +58,9 @@ internal fun rememberNotificationShadeBlur(settings: ShortcutsFoldersSettings, v
     val notificationBlur = NotificationIndicator.Shade in settings.notificationIndicators &&
         settings.indicatorStyle.blurShadeBackground && settings.indicatorStyle.shadeBlurRadius > 0
     val stackBlur = stack != null && stack.blurBackground && stack.blurRadius > 0
+    // SurfaceView regions can work even when WindowManager disables window background blur.
     if (!visible || Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN ||
-        !(notificationBlur || stackBlur) || !rememberWallpaperBlurAvailable()) return null
+        !(notificationBlur || stackBlur)) return null
     return remember { NotificationShadeBlur() }
 }
 
@@ -238,6 +239,7 @@ internal data class ShadeBlurGeometry(val target: ShadeBlurTarget, val size: Int
 private class ShadeBlurSurface(context: Context, val scene: NotificationShadeBlur) : SurfaceView(context),
     SurfaceHolder.Callback, ViewTreeObserver.OnPreDrawListener {
     private var lastGeometry: List<ShadeBlurGeometry>? = null
+    private var regionsRejected = false
     private val location = IntArray(2)
 
     init {
@@ -255,11 +257,11 @@ private class ShadeBlurSurface(context: Context, val scene: NotificationShadeBlu
     override fun onDetachedFromWindow() {
         if (scene.host === this) scene.host = null
         viewTreeObserver.removeOnPreDrawListener(this)
-        setBlurRegions(emptyList())
+        submitRegions(emptyList())
         super.onDetachedFromWindow()
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) = Unit
+    override fun surfaceCreated(holder: SurfaceHolder) { regionsRejected = false }
     override fun surfaceDestroyed(holder: SurfaceHolder) { lastGeometry = null }
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
         val canvas = holder.lockCanvas() ?: return
@@ -269,13 +271,23 @@ private class ShadeBlurSurface(context: Context, val scene: NotificationShadeBlu
         invalidate()
     }
 
+    private fun submitRegions(regions: List<BlurRegion>) {
+        try {
+            setBlurRegions(regions)
+        } catch (error: RuntimeException) {
+            // Keep the ordinary shade and avoid retrying a rejected request on every frame.
+            if (!regionsRejected) Log.w("ShadeBlurSurface", "Unable to apply blur regions", error)
+            regionsRejected = true
+        }
+    }
+
     override fun onPreDraw(): Boolean {
-        if (!holder.surface.isValid) return true
+        if (regionsRejected || !holder.surface.isValid) return true
         getLocationInWindow(location)
         val viewport = Rect(0f, 0f, width.toFloat(), height.toFloat())
         val geometry = scene.targets.mapNotNull { it.geometry(location[0].toFloat(), location[1].toFloat(), viewport) }
         if (geometry != lastGeometry) {
-            setBlurRegions(buildList { for (item in geometry) item.target.appendRegions(item, this) })
+            submitRegions(buildList { for (item in geometry) item.target.appendRegions(item, this) })
             lastGeometry = geometry
         }
         return true
