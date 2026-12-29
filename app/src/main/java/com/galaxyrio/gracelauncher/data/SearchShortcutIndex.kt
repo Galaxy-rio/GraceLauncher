@@ -25,6 +25,8 @@ internal class SearchShortcutIndex<Owner, Item>(
     private var catalog: List<Owner>? = null
     private val results = MutableStateFlow<Map<String, List<Item>>>(emptyMap())
     val items = results.asStateFlow()
+    private val busy = MutableStateFlow(false)
+    val loading = busy.asStateFlow()
     private val permits = Semaphore(3)
     private var active = false
 
@@ -41,10 +43,12 @@ internal class SearchShortcutIndex<Owner, Item>(
         }
         catalog = current
         for (key in dirty.toList()) schedule(key, owners.getValue(key))
+        busy.value = owners.values.any { it.job != null }
     }
 
     fun pause() {
         active = false
+        busy.value = false
         for (key in dirty) {
             val entry = owners.getValue(key)
             entry.job?.cancel()
@@ -69,6 +73,7 @@ internal class SearchShortcutIndex<Owner, Item>(
         }
         catalog = null
         results.value -= removed
+        busy.value = owners.values.any { it.job != null }
     }
 
     fun invalidate(matches: (Owner) -> Boolean, presentationOnly: Boolean = false) {
@@ -100,10 +105,14 @@ internal class SearchShortcutIndex<Owner, Item>(
                     if (items.isNotEmpty()) results.value += key to items
                 }
             } finally {
-                if (entry.job === coroutineContext[Job]) entry.job = null
+                if (entry.job === coroutineContext[Job]) {
+                    entry.job = null
+                    if (busy.value) busy.value = active && owners.values.any { it.job != null }
+                }
             }
         }
         entry.job = job
+        busy.value = true
         job.start()
     }
 }

@@ -38,8 +38,15 @@ internal data class SearchContact(
     val numbers: List<String>,
 ) {
     val searchName = SearchName(name)
+    private val digits = numbers.map { it.filter(Char::isDigit) }
     fun score(query: SearchQuery): Int? = searchName.score(query)
-        ?: if (query.isPhone && numbers.any { it.contains(query.phone) }) 10 else null
+        ?: if (query.isPhone && digits.any { it.contains(query.phone) }) 10 else null
+
+    fun displayNumber(query: String): String? {
+        val number = query.filter(Char::isDigit)
+        val index = if (number.isBlank()) 0 else digits.indexOfFirst { it.contains(number) }.coerceAtLeast(0)
+        return numbers.getOrNull(index)
+    }
 }
 
 /** Contacts stay in memory only while the permitted search surface is open. */
@@ -75,11 +82,12 @@ internal class SearchContacts(context: Context) {
             }
         }
         val numbers = mutableMapOf<Long, MutableSet<String>>()
-        resolver.query(Phone.CONTENT_URI, arrayOf(Phone.CONTACT_ID, Phone.NUMBER), null, null, null)?.use { cursor ->
+        resolver.query(Phone.CONTENT_URI, arrayOf(Phone.CONTACT_ID, Phone.NUMBER), null, null,
+            "${Phone.IS_SUPER_PRIMARY} DESC, ${Phone.IS_PRIMARY} DESC")?.use { cursor ->
             while (cursor.moveToNext()) {
                 currentCoroutineContext().ensureActive()
-                val number = cursor.getString(1)?.filter(Char::isDigit).orEmpty()
-                if (number.isNotEmpty()) numbers.getOrPut(cursor.getLong(0)) { linkedSetOf() }.add(number)
+                val number = cursor.getString(1)?.trim().orEmpty()
+                if (number.any(Char::isDigit)) numbers.getOrPut(cursor.getLong(0)) { linkedSetOf() }.add(number)
             }
         }
         contacts.values.map { it.copy(numbers = numbers[it.id]?.toList().orEmpty()) }

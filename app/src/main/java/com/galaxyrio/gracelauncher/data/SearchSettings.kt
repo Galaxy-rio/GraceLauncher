@@ -13,6 +13,22 @@ enum class SearchEngine(val id: String, val urlTemplate: String? = null) {
     Custom("custom"),
 }
 
+enum class SearchCategory {
+    All, Apps, Shortcuts, Contacts, Calendar, Tools, Files, Cloud, Web;
+
+    companion object {
+        fun order(names: List<String>): List<SearchCategory> =
+            (names.mapNotNull { name -> entries.find { it.name == name } } + entries).distinct()
+    }
+}
+
+enum class SuggestionSource(val engine: SearchEngine?) {
+    Follow(null), Google(SearchEngine.Google), Bing(SearchEngine.Bing), DuckDuckGo(SearchEngine.DuckDuckGo);
+
+    fun resolve(default: SearchEngine): SearchEngine? =
+        engine ?: default.takeIf { candidate -> entries.any { it.engine == candidate } }
+}
+
 data class SearchSettings(
     val enabled: Boolean = true,
     val suggestions: Boolean = true,
@@ -30,6 +46,16 @@ data class SearchSettings(
     val engine: SearchEngine = SearchEngine.Google,
     val customEngineName: String = "",
     val customEngineUrl: String = "",
+    val quickActions: Boolean = true,
+    val filters: Boolean = true,
+    val filterOrder: List<SearchCategory> = SearchCategory.entries,
+    val units: Boolean = true,
+    val calendar: Boolean = true,
+    val files: Boolean = true,
+    val cloud: Boolean = false,
+    val currency: Boolean = true,
+    val webSuggestions: Boolean = true,
+    val suggestionSource: SuggestionSource = SuggestionSource.Follow,
 ) {
     fun recordApp(key: String, activityKey: String = key): SearchSettings {
         val keys = (listOf(activityKey) + recentAppKeys).distinct().take(20)
@@ -73,6 +99,11 @@ data class SearchSettings(
         return JSONObject().put("enabled", enabled).put("suggestions", suggestions)
             .put("contacts", contacts).put("fuzzy", fuzzy).put("internet", internet).put("hiddenApps", hiddenApps)
             .put("shortcuts", shortcuts).put("calculator", calculator)
+            .put("quickActions", quickActions).put("filters", filters)
+            .put("filterOrder", JSONArray(filterOrder.map { it.name }))
+            .put("units", units).put("calendar", calendar)
+            .put("files", files).put("cloud", cloud).put("currency", currency)
+            .put("webSuggestions", webSuggestions).put("suggestionSource", suggestionSource.name)
             .put("recentApps", JSONArray(recentAppKeys.distinct().take(20)))
             .put("appUseCounts", counts).put("customShortcuts", custom)
             .put("engine", engine.id).put("customEngineName", customEngineName).put("customEngineUrl", customEngineUrl).toString()
@@ -130,6 +161,16 @@ data class SearchSettings(
                 shortcuts = json.optBoolean("shortcuts", false),
                 // Same for the calculator: no field in older settings means off.
                 calculator = json.optBoolean("calculator", false),
+                quickActions = json.optBoolean("quickActions", true),
+                filters = json.optBoolean("filters", true),
+                filterOrder = json.optJSONArray("filterOrder")?.let { order ->
+                    SearchCategory.order(List(order.length()) { order.optString(it) })
+                } ?: SearchCategory.entries,
+                units = json.optBoolean("units", true), calendar = json.optBoolean("calendar", true),
+                files = json.optBoolean("files", true), cloud = json.optBoolean("cloud", false),
+                currency = json.optBoolean("currency", true), webSuggestions = json.optBoolean("webSuggestions", true),
+                suggestionSource = SuggestionSource.entries.find { it.name == json.optString("suggestionSource") }
+                    ?: SuggestionSource.Follow,
                 recentAppKeys = recent,
                 appUseCounts = counts, customShortcuts = custom,
                 engine = SearchEngine.entries.firstOrNull { it.id == json.optString("engine") } ?: SearchEngine.Google,

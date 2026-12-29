@@ -55,7 +55,7 @@ internal fun initialSettingsSection(route: String): SettingsPage {
         SettingsPage.TaskLists, SettingsPage.Weather, SettingsPage.WeatherApp -> SettingsPage.Glance
         SettingsPage.MediaPlayerAppearance, SettingsPage.MediaPlayerApp, SettingsPage.MediaPlayerColors,
         SettingsPage.MediaPlayerPresets -> SettingsPage.MediaPlayer
-        SettingsPage.SearchScope, SettingsPage.SearchAppearance, SettingsPage.ShortcutSearch -> SettingsPage.Search
+        SettingsPage.SearchScope, SettingsPage.SearchAppearance, SettingsPage.ShortcutSearch, SettingsPage.SearchFilterOrder -> SettingsPage.Search
         SettingsPage.GraceButtonAppearance, SettingsPage.GraceButtonPosition -> SettingsPage.GraceButton
         SettingsPage.PopupNotifications, SettingsPage.NotificationAppearance, SettingsPage.NotificationFonts,
         SettingsPage.NotificationColors, SettingsPage.ListPopupGestures, SettingsPage.InsidePopupGestures -> SettingsPage.ShortcutsFolders

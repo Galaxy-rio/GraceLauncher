@@ -103,6 +103,8 @@ data class LauncherActions(
     val searchShortcutApps: kotlinx.coroutines.flow.StateFlow<Map<String, List<IndexedSearchShortcut>>> =
         kotlinx.coroutines.flow.MutableStateFlow(emptyMap()),
     val ensureSearchShortcuts: (List<LauncherApp>) -> Unit = {},
+    val searchShortcutsLoading: kotlinx.coroutines.flow.StateFlow<Boolean> =
+        kotlinx.coroutines.flow.MutableStateFlow(false),
     val pauseSearchShortcuts: () -> Unit = {},
     val reorderFavorites: (List<String>) -> Unit = {},
     val toggleFavorite: (LauncherApp) -> Unit = {},

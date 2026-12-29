@@ -46,7 +46,8 @@ private fun Context.queryExtensions(): List<LauncherExtension> {
             settings = ComponentName(pkg, activity.name),
             label = runCatching { app.loadLabel(pm).toString().trim() }.getOrNull().orEmpty().ifEmpty { pkg },
             icon = runCatching { renderIcon(app.loadIcon(pm)) }.getOrElse { renderIcon(pm.defaultActivityIcon) }.asImageBitmap(),
-            official = pkg == FeedPackage && pm.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH,
+            official = (pkg == FeedPackage || pkg == SearchPackage) &&
+                pm.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH,
         )
     }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
 }

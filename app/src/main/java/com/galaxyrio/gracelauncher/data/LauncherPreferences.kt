@@ -11,6 +11,7 @@ class LauncherPreferences(context: Context) {
         const val FILE_NAME = "launcher_appearance"
     }
 
+    private val app = context.applicationContext
     private val preferences = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
     val textMode: WallpaperTextMode
@@ -23,9 +24,15 @@ class LauncherPreferences(context: Context) {
     fun themedIcons(enabled: Boolean) = preferences.edit { putBoolean("themed_icons", enabled) }
 
     /** A launcher opt-in per extension. Switching it off must leave its settings activity accessible. */
-    fun isExtensionEnabled(packageName: String): Boolean = preferences.getBoolean("extension:$packageName", false)
+    fun isExtensionEnabled(packageName: String): Boolean =
+        preferences.getBoolean("extension:$packageName", false) && (packageName != SearchPackage ||
+            app.searchInstallation() == preferences.getLong("extension:$packageName:install", -1))
 
     fun setExtensionEnabled(packageName: String, enabled: Boolean) = preferences.edit {
+        if (packageName == SearchPackage) {
+            if (enabled) putLong("extension:$packageName:install", app.searchInstallation() ?: return@edit)
+            else remove("extension:$packageName:install")
+        }
         if (enabled) putBoolean("extension:$packageName", true) else remove("extension:$packageName")
     }
 

@@ -39,6 +39,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.data.CustomShortcut
 import com.galaxyrio.gracelauncher.data.LauncherApp
+import com.galaxyrio.gracelauncher.data.SearchCategory
+import com.galaxyrio.gracelauncher.data.SuggestionSource
+import com.galaxyrio.gracelauncher.ui.search.categoryLabel
+import com.galaxyrio.gracelauncher.ui.search.rememberSearchAccess
 import com.galaxyrio.gracelauncher.data.SearchContacts
 import com.galaxyrio.gracelauncher.data.SearchEngine
 import com.galaxyrio.gracelauncher.data.SearchSettings
@@ -49,13 +53,14 @@ import com.galaxyrio.gracelauncher.ui.components.AppIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherIcon
 import com.galaxyrio.gracelauncher.ui.components.LauncherSymbol
 
-private const val SearchOptionCount = 4
-private const val SearchScopeOptionCount = 5
+private const val SearchOptionCount = 3
+private const val SearchScopeOptionCount = 7
 
 @Composable
 internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit,
     navigate: (SettingsPage) -> Unit) {
     val settings = uiState.settings.search
+    val access = rememberSearchAccess()
     var engineDialog by rememberSaveable { mutableStateOf<String?>(null) }
     fun update(change: (SearchSettings) -> SearchSettings) = actions.updateSettings { it.copy(search = change(it.search)) }
     SettingsScaffold(stringResource(R.string.settings_search), "settings_search", onBack) { padding ->
@@ -79,26 +84,85 @@ internal fun SearchSettingsScreen(uiState: LauncherUiState, actions: LauncherAct
                 }
             }
             item {
-                SettingsActionItem(stringResource(R.string.search_files), stringResource(R.string.settings_coming_soon),
-                    1, SearchOptionCount, "search_files", enabled = false, leading = { SettingsIcon(R.drawable.ms_folder) }, onClick = {})
-            }
-            item {
                 val title = stringResource(R.string.search_internet_setting)
                 val engineLabel = if (settings.engine == SearchEngine.Custom && settings.customEngineName.isNotBlank()) {
                     settings.customEngineName
                 } else settings.engine.label()
-                SearchOptionWithSwitch(title, engineLabel, settings.internet, 2, "search_internet", settings.enabled, R.drawable.ms_travel_explore,
+                SearchOptionWithSwitch(title, engineLabel, settings.internet, 1, "search_internet", settings.enabled, R.drawable.ms_travel_explore,
                     onOpen = { engineDialog = "select" }, onToggle = { value -> update { it.copy(internet = value) } })
             }
             item {
                 SearchOptionWithSwitch(stringResource(R.string.search_shortcuts), stringResource(R.string.search_shortcuts_summary),
-                    settings.shortcuts, 3, "search_shortcuts", settings.enabled, R.drawable.ms_link,
+                    settings.shortcuts, 2, "search_shortcuts", settings.enabled, R.drawable.ms_link,
                     onOpen = { navigate(SettingsPage.ShortcutSearch) }, onToggle = { value -> update { it.copy(shortcuts = value) } })
+            }
+            item { Spacer(Modifier.height(16.dp)) }
+            item {
+                SettingsToggleItem(stringResource(R.string.search_quick_actions), stringResource(R.string.search_quick_summary),
+                    settings.quickActions, 0, 2, "search_quick_actions", enabled = settings.enabled,
+                    leading = { SettingsIcon(R.drawable.ms_bolt) }) { value -> update { it.copy(quickActions = value) } }
+            }
+            item {
+                SettingsToggleItem(stringResource(R.string.search_filters), stringResource(R.string.search_filters_summary),
+                    settings.filters, 1, if (settings.filters) 3 else 2, "search_filters", enabled = settings.enabled,
+                    leading = { SettingsIcon(R.drawable.ms_category) }) { value -> update { it.copy(filters = value) } }
+            }
+            if (settings.filters) animatedSettingsItem("search_filter_order") {
+                SettingsActionItem(stringResource(R.string.search_filter_order), null, 2, 3, "search_filter_order",
+                    enabled = settings.enabled, leading = { SettingsIcon(R.drawable.ms_format_list_bulleted) }) {
+                    navigate(SettingsPage.SearchFilterOrder)
+                }
+            }
+            if (access.files) {
+                item { Spacer(Modifier.height(16.dp)) }
+                item {
+                    SettingsToggleItem(stringResource(R.string.search_files), stringResource(R.string.search_plugin_files_summary),
+                        settings.files, 0, 1, "search_files", enabled = settings.enabled,
+                        leading = { SettingsIcon(R.drawable.ms_folder) }) { value -> update { it.copy(files = value) } }
+                }
+            }
+            if (access.network) {
+                val sourceVisible = settings.internet && settings.webSuggestions
+                val count = 2 + (if (sourceVisible) 1 else 0) + (if (access.cloud) 1 else 0)
+                item { Spacer(Modifier.height(16.dp)) }
+                item {
+                    SettingsToggleItem(stringResource(R.string.search_web_suggestions),
+                        stringResource(if (settings.internet) R.string.search_web_summary else R.string.search_web_disabled),
+                        sourceVisible, 0, count, "search_web_suggestions", enabled = settings.enabled && settings.internet,
+                        leading = { SettingsIcon(R.drawable.ms_search) }) { value -> update { it.copy(webSuggestions = value) } }
+                }
+                if (sourceVisible) animatedSettingsItem("search_web_source") {
+                    val provider = settings.suggestionSource.resolve(settings.engine)
+                    val summary = when {
+                        provider == null -> stringResource(R.string.search_web_unsupported)
+                        settings.suggestionSource == SuggestionSource.Follow -> stringResource(R.string.search_web_follow) + " · " + provider.label()
+                        else -> provider.label()
+                    }
+                    SettingsActionItem(stringResource(R.string.search_web_source), summary, 1, count, "search_web_source",
+                        enabled = settings.enabled, leading = { SettingsIcon(R.drawable.ms_travel_explore) }) { engineDialog = "source" }
+                }
+                animatedSettingsItem("search_currency") {
+                    SettingsToggleItem(stringResource(R.string.search_currency), stringResource(R.string.search_currency_summary),
+                        settings.currency, if (sourceVisible) 2 else 1, count, "search_currency", enabled = settings.enabled,
+                        leading = { SettingsIcon(R.drawable.ms_currency_exchange) }) { value -> update { it.copy(currency = value) } }
+                }
+                if (access.cloud) item {
+                    SettingsToggleItem(stringResource(R.string.search_cloud), stringResource(R.string.search_cloud_summary),
+                        settings.cloud, count - 1, count, "search_cloud", enabled = settings.enabled,
+                        leading = { SettingsIcon(R.drawable.ms_cloud) }) { value -> update { it.copy(cloud = value) } }
+                }
             }
             relatedSettings(navigate, SettingsPage.HiddenApps to R.string.settings_hide_apps)
         }
     }
     when (engineDialog) {
+        "source" -> if (access.network) SettingsSelectionDialog(
+            title = stringResource(R.string.search_web_source), items = SuggestionSource.entries,
+            selectedItem = settings.suggestionSource, tag = "search_provider", itemKey = { it.name },
+            itemLabel = { it.engine?.label() ?: stringResource(R.string.search_web_follow) },
+            onSelect = { source -> update { it.copy(suggestionSource = source) }; engineDialog = null },
+            onDismiss = { engineDialog = null },
+        )
         "select" -> SettingsSelectionDialog(
             title = stringResource(R.string.search_engine), items = SearchEngine.entries,
             selectedItem = settings.engine, tag = "search_engine", itemKey = { it.id }, itemLabel = { it.label() },
@@ -183,6 +247,52 @@ internal fun SearchScopeSettings(uiState: LauncherUiState, actions: LauncherActi
                 SettingsToggleItem(stringResource(R.string.search_calculator), stringResource(R.string.search_calculator_summary),
                     settings.calculator, 4, SearchScopeOptionCount, "search_calculator", enabled = settings.enabled) { value ->
                     update { it.copy(calculator = value) }
+                }
+            }
+            item {
+                SettingsToggleItem(stringResource(R.string.search_units), stringResource(R.string.search_units_summary),
+                    settings.units, 5, SearchScopeOptionCount, "search_units", enabled = settings.enabled) { value ->
+                    update { it.copy(units = value) }
+                }
+            }
+            item {
+                val available = uiState.settings.calendarAgenda
+                SettingsToggleItem(stringResource(R.string.search_events),
+                    stringResource(if (available) R.string.search_events_summary else R.string.search_events_off),
+                    available && settings.calendar, 6, SearchScopeOptionCount, "search_events", enabled = settings.enabled && available) { value ->
+                    update { it.copy(calendar = value) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SearchFilterOrderScreen(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit) {
+    val settings = uiState.settings.search
+    val access = rememberSearchAccess()
+    val shown = settings.filterOrder.filter { category ->
+        when (category) {
+            SearchCategory.Files -> access.files
+            SearchCategory.Cloud -> access.cloud
+            else -> true
+        }
+    }
+    SettingsScaffold(stringResource(R.string.search_filter_order), "settings_filter_order", onBack) { padding ->
+        SettingsList(padding) {
+            item {
+                Text(stringResource(R.string.search_filter_hint), Modifier.padding(16.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            item {
+                SettingsItemOrder(shown, settings.enabled && LocalSettingsStorageState.current.canEdit,
+                    uiState.settings.allowHapticFeedback, "search_filter", { categoryLabel(it) },
+                    containerColor = MaterialTheme.colorScheme.surfaceBright) { reordered ->
+                    if (shown.toSet() == reordered.toSet()) actions.updateSettings { current ->
+                        val visible = reordered.iterator()
+                        val order = current.search.filterOrder.map { if (it in shown) visible.next() else it }
+                        current.copy(search = current.search.copy(filterOrder = order))
+                    }
                 }
             }
         }

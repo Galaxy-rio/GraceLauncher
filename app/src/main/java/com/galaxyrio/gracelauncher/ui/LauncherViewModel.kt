@@ -421,6 +421,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 old.isArchived != new.isArchived || old.user != new.user
         }, load = ::loadSearchShortcuts)
     val searchShortcutApps: StateFlow<Map<String, List<IndexedSearchShortcut>>> = searchIndex.items
+    val searchShortcutsLoading = searchIndex.loading
     private var searchStyle: List<Any?>? = null
 
     // Keep HOME until the desktop can consume it, including between compositions.

@@ -13,7 +13,7 @@ internal enum class SettingsPage {
     Glance, GlancePresets, ClockStyle, GlanceColors, Clock,
     Calendar, CalendarSources, CalendarApp, TasksOrg, TaskLists, Weather, WeatherApp, AgendaAppearance,
     MediaPlayer, MediaPlayerApp, MediaPlayerPresets, MediaPlayerAppearance, MediaPlayerColors,
-    Search, SearchScope, ShortcutSearch, SearchAppearance,
+    Search, SearchScope, ShortcutSearch, SearchAppearance, SearchFilterOrder,
     GraceButton, GraceButtonAppearance, GraceButtonPosition, GraceAction, GraceApp, GraceShortcut, GraceFolder,
     ShortcutsFolders, PopupNotifications, NotificationAppearance, NotificationFonts, NotificationColors,
     ListPopupGestures, InsidePopupGestures,

@@ -1430,7 +1430,6 @@
     <string name="feed_text_size">Tamaño da tipografía</string>
     <string name="feed_body">Texto</string>
     <string name="feed_images">Imaxes do artigo</string>
-    <string name="feed_image_width">Ancho da imaxe</string>
     <string name="feed_spacing">Altura de liña</string>
     <string name="feed_bold">Principios de palabra en negriña</string>
     <string name="feed_bold_count">Caracteres por palabra</string>

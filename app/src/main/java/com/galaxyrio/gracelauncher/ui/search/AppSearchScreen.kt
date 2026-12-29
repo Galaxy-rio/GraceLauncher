@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.*
@@ -71,7 +72,10 @@ import com.galaxyrio.gracelauncher.ui.components.observeListGestures
 import com.galaxyrio.gracelauncher.ui.components.rememberLauncherListGestureConnection
 import com.galaxyrio.gracelauncher.ui.theme.LocalLauncherAppearance
 import com.galaxyrio.gracelauncher.ui.theme.effectiveDisplay
+import com.galaxyrio.gracelauncher.ui.ScheduleStatus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 private sealed interface SearchResult {
     val key: String
@@ -83,6 +87,10 @@ private sealed interface SearchResult {
     data class Custom(val shortcut: CustomShortcut) : SearchResult { override val key = "custom:" + shortcut.id }
     data class Contact(val contact: SearchContact) : SearchResult { override val key = "contact:" + contact.id }
     data class Calculation(val expression: String, val result: String) : SearchResult { override val key = "calc:" + expression }
+    data class Tool(val tool: ToolResult, override val key: String) : SearchResult
+    data class Event(val event: ScheduleEvent) : SearchResult { override val key = "event:${event.id}:${event.startsAt}" }
+    data class File(val file: SearchFile) : SearchResult { override val key = "${file.source}:${file.id}" }
+    data class Suggestion(val text: String) : SearchResult { override val key = "suggestion:$text" }
     data object Internet : SearchResult { override val key = "search_internet_result" }
 }
 
@@ -123,9 +131,30 @@ internal fun AppSearchScreen(
         lifecycle.addObserver(observer)
         onDispose { lifecycle.removeObserver(observer) }
     }
-    val contacts by produceState(emptyList<SearchContact>(), settings.enabled, settings.contacts, hasContactsAccess) {
-        value = emptyList()
-        if (settings.enabled && settings.contacts && hasContactsAccess) contactsSource.observe().collect { value = it }
+    val extension = remember(context) { SearchExtension(context) }
+    val access = rememberSearchAccess()
+    val categories = settings.categories(access, hasContactsAccess, uiState.settings.calendarAgenda &&
+        uiState.scheduleStatus != ScheduleStatus.PermissionRequired)
+    var filter by remember { mutableStateOf(SearchCategory.All) }
+    val category = filter.takeIf { settings.filters && it in categories } ?: SearchCategory.All
+    fun includes(type: SearchCategory) = category == SearchCategory.All || category == type
+    LaunchedEffect(category) {
+        if (filter != category) filter = SearchCategory.All
+    }
+    LaunchedEffect(query.isEmpty()) { if (query.isEmpty()) filter = SearchCategory.All }
+    val useContacts = settings.enabled && settings.contacts && hasContactsAccess && includes(SearchCategory.Contacts)
+    val contacts = if (useContacts) {
+        produceState<List<SearchContact>?>(null, contactsSource) {
+            contactsSource.observe().collect { value = it }
+        }.value
+    } else emptyList()
+    // Reuse the launcher's calendar snapshot. Typing never reads the calendar provider.
+    val searchEvents = SearchCategory.Calendar in categories && includes(SearchCategory.Calendar)
+    val events = if (searchEvents) uiState.events else emptyList()
+    val eventIndex = key(events) {
+        produceState<EventSearchIndex?>(null) {
+            value = withContext(Dispatchers.Default) { EventSearchIndex(events) }
+        }.value
     }
     val allApps = remember(
         uiState.apps, uiState.privateContentVisible, uiState.settings.privateSpace,
@@ -142,7 +171,7 @@ internal fun AppSearchScreen(
     val names = rememberAppSearchNames(apps)
     val allAppsByKey = remember(allApps) { allApps.associateBy { it.key } }
     val appsByKeySet = remember(apps) { apps.map { it.key }.toSet() }
-    val searchShortcuts = shortcutsEnabled && query.isNotEmpty()
+    val searchShortcuts = shortcutsEnabled && query.isNotEmpty() && includes(SearchCategory.Shortcuts)
     val systemShortcuts = if (searchShortcuts && uiState.hasShortcutAccess) {
         val includePrivate = uiState.settings.privateSpace.exposesApps && uiState.privateSpace.accessible &&
             !uiState.privateSpace.locked
@@ -153,15 +182,19 @@ internal fun AppSearchScreen(
     val customNames = remember(customShortcuts) {
         customShortcuts.associate { it.id to SearchNames(it.name) }
     }
-    val results: List<SearchResult> = remember(apps, allAppsByKey, hiddenKeys, names, contacts, query, settings, hasContactsAccess, systemShortcuts) {
+    val indexingShortcuts by actions.searchShortcutsLoading.collectAsState()
+    val local: List<SearchResult> = remember(apps, allAppsByKey, hiddenKeys, names, contacts, query, settings,
+        systemShortcuts, eventIndex, category) {
         if (query.isEmpty()) {
-            if (settings.suggestions) {
+            if (settings.suggestions && includes(SearchCategory.Apps)) {
                 // Hidden apps are discoverable only through an explicit query.
                 settings.recentApps(allAppsByKey, appsByKeySet - hiddenKeys).map { SearchResult.App(it) }
             } else emptyList()
         } else {
             val term = SearchQuery(query, settings.fuzzy)
             val matchedApps = apps.mapNotNull { app ->
+                if (app.shortcut == null && !includes(SearchCategory.Apps) ||
+                    app.shortcut != null && !includes(SearchCategory.Shortcuts)) return@mapNotNull null
                 val score = names?.get(app.key)?.score(term) ?: return@mapNotNull null
                 score to app
             }.sortedWith(compareBy<Pair<Int, LauncherApp>> { it.first }
@@ -184,30 +217,74 @@ internal fun AppSearchScreen(
                 }
                 customNames.getValue(shortcut.id).score(term)?.let { it to shortcut }
             }.sortedBy { it.first }.map { SearchResult.Custom(it.second) }
-            val matchedContacts = if (settings.contacts && hasContactsAccess) contacts.mapNotNull { contact ->
+            val matchedContacts = contacts.orEmpty().mapNotNull { contact ->
                 contact.score(term)?.let { it to contact }
-            }.sortedBy { it.first } else emptyList()
-            // A typed arithmetic expression shows its result first, above
-            // the app matches: typing "2 + 2" is asking for 4, not for an
-            // app named 2. The evaluator returns null for anything that is
-            // not a complete expression, so ordinary queries are untouched.
-            // The calculator is off by default, and when it is off the
-            // expression is never evaluated, so ordinary searches and the
-            // keyboard's Search action keep their current behavior.
-            val calculation = if (settings.calculator) Calculator.evaluate(query)?.let { SearchResult.Calculation(query.trim(), it) } else null
+            }.sortedBy { it.first }
+            val tools = includes(SearchCategory.Tools)
+            val calculation = if (tools && settings.calculator) Calculator.evaluate(query)?.let { SearchResult.Calculation(query.trim(), it) } else null
             buildList {
+                if (tools && settings.quickActions) SearchTools.quickAction(query)?.let { add(SearchResult.Tool(it, "quick")) }
                 calculation?.let { add(it) }
+                if (tools && settings.units) SearchTools.convert(query)?.let { add(SearchResult.Tool(it, "units")) }
                 matchedApps.forEach { add(SearchResult.App(it.second)) }
                 matchedShortcuts.forEach { add(it) }
                 matchedCustom.forEach { add(it) }
                 matchedContacts.forEach { add(SearchResult.Contact(it.second)) }
-                if (settings.internet) add(SearchResult.Internet)
+                eventIndex?.matches(term)?.forEach { add(SearchResult.Event(it)) }
             }
         }
+    }
+    val fileTerm = query.takeIf { it.isNotEmpty() && it.length <= 256 }
+    val files = searchBatch(fileTerm?.takeIf { access.files && settings.files && includes(SearchCategory.Files) }, 100) {
+        extension.files(query, cloud = false)
+    }
+    val cloud = searchBatch(fileTerm?.takeIf {
+        access.cloud && settings.cloud && (category == SearchCategory.Cloud ||
+            category == SearchCategory.All && allowCloudLookup(it))
+    }, 400) {
+        extension.files(query, cloud = true)
+    }
+    val currencyQuery = access.network && settings.currency && includes(SearchCategory.Tools) &&
+        remember(query) { SearchTools.isCurrencyQuery(query) }
+    val rates = searchBatch(Unit.takeIf { currencyQuery }, 250) { extension.rates() }
+    val currency = remember(query, rates) {
+        if (rates.values.isEmpty()) null else SearchTools.currency(query, rates.values)
+    }
+    val localReady = names != null && !uiState.isLoadingApps && !uiState.appLoadFailed &&
+        contacts != null && (!searchShortcuts || !indexingShortcuts) && !files.pending && !files.failed &&
+        (!searchEvents || eventIndex != null && uiState.scheduleStatus == ScheduleStatus.Ready)
+    val offerWeb = settings.internet && includes(SearchCategory.Web) && query.isNotBlank()
+    val source = settings.suggestionSource.resolve(settings.engine)
+    val suggest = offerWeb && settings.webSuggestions && access.network && source != null &&
+        allowSuggestions(query, category, localReady,
+            local.isNotEmpty() || files.values.isNotEmpty() || currencyQuery)
+    val web = searchBatch((query to source).takeIf { suggest }, 350) {
+        extension.suggestions(query, checkNotNull(source))
+    }
+    val results = remember(local, files, cloud, currency, web, offerWeb) {
+        buildList {
+            addAll(local)
+            if (currency != null) add(indexOfFirst { it !is SearchResult.Tool && it !is SearchResult.Calculation }
+                .takeIf { it >= 0 } ?: size, SearchResult.Tool(currency, "currency"))
+            files.values.forEach { add(SearchResult.File(it)) }
+            cloud.values.forEach { add(SearchResult.File(it)) }
+            web.values.forEach { add(SearchResult.Suggestion(it)) }
+            if (offerWeb) add(SearchResult.Internet)
+        }
+    }
+    // Network completions never replace the typed query as the keyboard's submit target.
+    val first = results.firstOrNull { it !is SearchResult.Suggestion }
+    val pending = files.pending || cloud.pending || web.pending || rates.pending
+    val problem = when {
+        files.failed -> R.string.search_file_failed
+        cloud.failed -> R.string.search_cloud_failed
+        currencyQuery && !rates.pending && currency == null -> R.string.search_rate_failed
+        else -> null
     }
     fun open(result: SearchResult, bounds: Rect? = null) {
         keyboard?.hide()
         when (result) {
+            is SearchResult.Event -> { actions.openEvent(result.event); onDismiss() }
             is SearchResult.Calculation -> {
                 // Tapping the result copies it, so it can be pasted into a
                 // message or a note; there is nothing to launch. The toast
@@ -254,9 +331,11 @@ internal fun AppSearchScreen(
             }
             else -> {
                 val opened = when (result) {
+                    is SearchResult.Tool -> context.openTool(result.tool)
+                    is SearchResult.Suggestion -> SearchLauncher.internet(context, result.text, settings)
+                    is SearchResult.File -> extension.open(context, result.file)
                     is SearchResult.Contact -> SearchLauncher.contact(context, result.contact)
                     SearchResult.Internet -> SearchLauncher.internet(context, query, settings)
-                    else -> false
                 }
                 if (opened) onDismiss() else Toast.makeText(context, R.string.app_unavailable, Toast.LENGTH_SHORT).show()
             }
@@ -269,9 +348,13 @@ internal fun AppSearchScreen(
         canTrigger = { it == GraceButtonGesture.SwipeDown && transition == null && backProgress == 0f },
         onGesture = { keyboard?.hide(); onDismiss() },
     )
-    LaunchedEffect(query) { list.requestScrollToItem(0) }
+    // When a batch arrives above the existing browser row, LazyColumn otherwise keeps
+    // that row anchored and slides the new first result underneath the search field.
+    LaunchedEffect(query, category, results.firstOrNull()?.key) { list.requestScrollToItem(0) }
     val density = LocalDensity.current
     var searchBarHeight by remember { mutableStateOf(56.dp) }
+    val showFilters = settings.filters && categories.size > 1
+    var filterHeight by remember { mutableStateOf(48.dp) }
     val listTop = 12.dp + searchBarHeight / 2
     // The results reserve keyboard space with imePadding. Any remaining navigation-bar
     // space belongs inside the scrollable list so the last row can scroll clear of it.
@@ -293,7 +376,7 @@ internal fun AppSearchScreen(
         .imePadding().padding(horizontal = 16.dp)) {
         // Clip at the field's widest part, where the overlaid pill conceals the
         // entire edge. Content padding preserves the first result's resting gap.
-        LazyColumn(Modifier.fillMaxSize().padding(top = listTop)
+        LazyColumn(Modifier.fillMaxSize().padding(top = listTop, bottom = if (showFilters) filterHeight + bottomInset else 0.dp)
             .testTag("app_search_results")
             .observeListGestures(scrollConnection)
             .overscroll(overscroll)
@@ -301,12 +384,21 @@ internal fun AppSearchScreen(
             .graphicsLayer { alpha = transition?.searchResultsAlpha ?: 1f }, state = list,
             // The shared connection feeds both edges even when all results fit.
             overscrollEffect = null,
-            contentPadding = PaddingValues(top = searchBarHeight / 2 + 16.dp, bottom = 24.dp + bottomInset)) {
-            if (query.isNotEmpty() && names != null && results.isEmpty()) item {
+            contentPadding = PaddingValues(top = searchBarHeight / 2 + 16.dp, bottom = if (showFilters) 6.dp else 24.dp + bottomInset)) {
+            if (query.isNotEmpty() && names != null && results.isEmpty() && !pending && problem == null) item {
                 Text(stringResource(R.string.search_no_results), Modifier.padding(20.dp), color = appearance.text)
             }
-            itemsIndexed(results, key = { _, result -> result.key }) { index, result ->
+            itemsIndexed(results, key = { _, result -> result.key }) { _, result ->
+                val selected = first == result
+                if (result is SearchResult.Tool) {
+                    ToolResultRow(result.tool, first = selected) { open(result) }
+                    return@itemsIndexed
+                }
+                val number = (result as? SearchResult.Contact)?.contact?.displayNumber(query)
                 val label = when (result) {
+                    is SearchResult.Event -> result.event.title
+                    is SearchResult.File -> result.file.name
+                    is SearchResult.Suggestion -> result.text
                     is SearchResult.App -> result.app.label
                     is SearchResult.Shortcut -> result.app.label
                     is SearchResult.Custom -> result.shortcut.name
@@ -328,7 +420,29 @@ internal fun AppSearchScreen(
                     is SearchResult.Shortcut -> result.ownerLabel
                     else -> null
                 }
-                SearchResultRow(label, result.key, first = index == 0, badge = badge, onClick = { open(result, it) },
+                val subtitle = when (result) {
+                    is SearchResult.Event -> eventSubtitle(result.event)
+                    is SearchResult.File -> fileSubtitle(result.file)
+                    is SearchResult.Contact -> number
+                    else -> null
+                }
+                SearchResultRow(label, result.key, first = selected, badge = badge, onClick = { open(result, it) },
+                    subtitle = subtitle, trailing = {
+                        when {
+                            result is SearchResult.File && result.file.canCopy -> CopyAddressButton(result.key) {
+                                extension.address(result.file)
+                            }
+                            number != null && settings.quickActions -> ContactActions(number, result.key) {
+                                keyboard?.hide()
+                                onDismiss()
+                            }
+                            result is SearchResult.Suggestion -> IconButton(onClick = {
+                                queryState.setTextAndPlaceCursorAtEnd(result.text)
+                            }, modifier = Modifier.testTag("fill:${result.text}")) {
+                                Icon(painterResource(R.drawable.search_fill), stringResource(R.string.search_fill), tint = appearance.text)
+                            }
+                        }
+                    },
                     hideIcon = resultDisplay?.style == IconDisplayStyle.Hidden,
                     onLongClick = (result as? SearchResult.App)?.let { { keyboard?.hide(); onDetails(it.app) } }) { iconModifier ->
                     when (result) {
@@ -337,11 +451,15 @@ internal fun AppSearchScreen(
                         is SearchResult.Custom -> {
                             val targetApp = result.shortcut.appKey?.let { allAppsByKey[it] }
                             if (targetApp != null) AppIcon(targetApp, iconModifier, size = 40.dp, display = resultDisplay!!)
-                            else Surface(modifier = iconModifier.size(40.dp), shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-                                Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ms_link), null, Modifier.size(24.dp)) }
-                            }
+                            else SearchGlyph(iconModifier, R.drawable.ms_link)
                         }
+                        is SearchResult.File -> SearchGlyph(iconModifier, when {
+                            result.file.directory -> R.drawable.ms_folder
+                            result.file.source == "cloud" -> R.drawable.ms_cloud
+                            else -> R.drawable.feed_article
+                        })
+                        is SearchResult.Event -> SearchGlyph(iconModifier, R.drawable.ms_calendar_month)
+                        is SearchResult.Suggestion -> SearchGlyph(iconModifier, R.drawable.ms_search)
                         is SearchResult.Contact -> ContactAvatar(result.contact, contactsSource, iconModifier)
                         is SearchResult.Calculation -> Surface(modifier = iconModifier.size(40.dp), shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
@@ -350,21 +468,29 @@ internal fun AppSearchScreen(
                                     style = MaterialTheme.typography.titleLarge)
                             }
                         }
-                        SearchResult.Internet -> Surface(modifier = iconModifier.size(40.dp), shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer) {
-                            Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ms_travel_explore), null, Modifier.size(24.dp)) }
-                        }
+                        SearchResult.Internet -> SearchGlyph(iconModifier, R.drawable.ms_travel_explore)
                     }
                 }
             }
+            if (pending) item {
+                Box(Modifier.fillMaxWidth().padding(12.dp), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp, color = appearance.text)
+                }
+            }
+            if (problem != null) item {
+                Text(stringResource(problem), Modifier.padding(16.dp), color = appearance.text)
+            }
         }
+        if (showFilters) SearchFilters(categories, category, Modifier.align(Alignment.BottomCenter)
+            .graphicsLayer { alpha = transition?.searchResultsAlpha ?: 1f }
+            .padding(bottom = bottomInset).onSizeChanged { filterHeight = with(density) { it.height.toDp() } }) { filter = it }
         LauncherSearchBar(
             queryState, stringResource(R.string.settings_search), "app_search_query",
             modifier = Modifier.padding(top = 12.dp).onSizeChanged { searchBarHeight = with(density) { it.height.toDp() } }
                 .onGloballyPositioned { transition?.searchBounds = it.boundsInRoot() }
                 .graphicsLayer { alpha = transition?.searchBarAlpha ?: 1f },
             autoFocus = requestKeyboard,
-            onSearch = { results.firstOrNull()?.let { open(it) } },
+            onSearch = { first?.let { open(it) } },
             trailingIcon = {
                 IconButton(onClick = { keyboard?.hide(); onSettings() }, modifier = Modifier.testTag("app_search_settings")) {
                     Icon(painterResource(R.drawable.ms_more_vert), stringResource(R.string.search_open_settings))
@@ -403,25 +529,31 @@ private fun indexedShortcuts(
 
 @Composable
 private fun SearchResultRow(label: String, key: String, first: Boolean, badge: String? = null, hideIcon: Boolean = false, onClick: (Rect) -> Unit,
-    onLongClick: (() -> Unit)?, icon: @Composable (Modifier) -> Unit) {
+    subtitle: String?, trailing: @Composable () -> Unit, onLongClick: (() -> Unit)?, icon: @Composable (Modifier) -> Unit) {
     val appearance = LocalLauncherAppearance.current
     var bounds by remember { mutableStateOf(Rect.Zero) }
     Row(Modifier.fillMaxWidth().heightIn(min = LauncherLayout.RowMinHeight).testTag(key)
         .clip(LauncherLayout.RowShape).combinedClickable(onClick = { onClick(bounds) }, onLongClick = onLongClick)
-        .semantics { selected = first }.padding(LauncherLayout.ContentInset), verticalAlignment = Alignment.CenterVertically) {
+        .semantics { selected = first }.padding(horizontal = LauncherLayout.ContentInset, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
         if (!hideIcon) {
             icon(Modifier.onGloballyPositioned { bounds = it.boundsInWindow() })
             Spacer(Modifier.width(LauncherLayout.IconLabelGap))
         }
-        Row(Modifier.weight(1f).then(if (hideIcon) Modifier.onGloballyPositioned { bounds = it.boundsInWindow() } else Modifier),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.weight(1f, fill = false).testTag(key + ":label"), color = appearance.text,
-                style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (first) FontWeight.Bold else FontWeight.Normal, shadow = appearance.textShadow),
+        Column(Modifier.weight(1f).then(if (hideIcon) Modifier.onGloballyPositioned { bounds = it.boundsInWindow() } else Modifier)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f, fill = false).testTag(key + ":label"), color = appearance.text,
+                    style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (first) FontWeight.Bold else FontWeight.Normal, shadow = appearance.textShadow),
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (first) Box(Modifier.padding(start = 8.dp).size(5.dp).background(appearance.text, CircleShape).testTag("search_first_result_dot"))
+                if (badge != null) Text(badge, Modifier.padding(start = 8.dp).testTag(key + ":badge"), color = appearance.text.copy(alpha = 0.7f),
+                    style = MaterialTheme.typography.labelMedium.copy(shadow = appearance.textShadow), maxLines = 1)
+            }
+            if (!subtitle.isNullOrBlank()) Text(subtitle, Modifier.testTag("$key:subtitle"),
+                color = appearance.text.copy(alpha = .82f), style = MaterialTheme.typography.bodySmall.copy(shadow = appearance.textShadow),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (first) Box(Modifier.padding(start = 8.dp).size(5.dp).background(appearance.text, CircleShape).testTag("search_first_result_dot"))
-            if (badge != null) Text(badge, Modifier.padding(start = 8.dp).testTag(key + ":badge"), color = appearance.text.copy(alpha = 0.7f),
-                style = MaterialTheme.typography.labelMedium.copy(shadow = appearance.textShadow), maxLines = 1)
         }
+        trailing()
     }
 }
 

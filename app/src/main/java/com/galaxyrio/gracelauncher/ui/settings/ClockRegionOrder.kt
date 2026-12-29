@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -38,36 +39,45 @@ internal fun ClockRegionOrder(
     enabled: Boolean,
     hapticsEnabled: Boolean,
     onChange: (List<ClockRegion>) -> Unit,
+) = SettingsItemOrder(order, enabled, hapticsEnabled, "clock_region", { it.label() },
+    containerColor = MaterialTheme.colorScheme.surfaceContainer, onChange = onChange)
+
+@Composable
+internal fun <T : Enum<T>> SettingsItemOrder(
+    order: List<T>, enabled: Boolean, hapticsEnabled: Boolean, tag: String,
+    itemLabel: @Composable (T) -> String, containerColor: Color, onChange: (List<T>) -> Unit,
 ) {
     val list = rememberLazyListState()
+    val itemsByKey by rememberUpdatedState(order.associateBy { it.name })
     val commit by rememberUpdatedState(onChange)
     val haptics by rememberUpdatedState(LocalHapticFeedback.current)
     val feedbackEnabled by rememberUpdatedState(hapticsEnabled)
     val keys = order.map { it.name }
     val reorder = remember(list) {
-        FavoritesReorderState(list, keys, { saved -> commit(saved.map { ClockRegion.valueOf(it) }) }) {
+        FavoritesReorderState(list, keys, { saved -> commit(saved.mapNotNull { itemsByKey[it] }) }) {
             if (feedbackEnabled) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
     }
     LaunchedEffect(keys) { reorder.synchronize(keys) }
+    val gap = ListItemDefaults.SegmentedGap
     LazyColumn(
-        modifier = Modifier.fillMaxWidth().height(64.dp * order.size + 2.dp * (order.size - 1).coerceAtLeast(0))
-            .testTag("clock_region_order_list"),
+        modifier = Modifier.fillMaxWidth().height(64.dp * order.size + gap * (order.size - 1).coerceAtLeast(0))
+            .testTag("${tag}_order_list"),
         state = list,
         userScrollEnabled = false,
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        verticalArrangement = Arrangement.spacedBy(gap),
     ) {
         items(reorder.keys, key = { FavoritesReorderState.itemKey(it) }) { key ->
-            val region = ClockRegion.valueOf(key)
+            val entry = itemsByKey[key] ?: return@items
             val index = reorder.keys.indexOf(key)
-            val label = region.label()
+            val label = itemLabel(entry)
             val up = stringResource(R.string.favorites_move_up)
             val down = stringResource(R.string.favorites_move_down)
             val dragging = reorder.draggingKey == key
             val offset by rememberReorderTranslation(reorder, key)
             val background by animateColorAsState(
-                if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surfaceContainer,
-                label = "clockRegionLift",
+                if (dragging) MaterialTheme.colorScheme.surfaceContainerHigh else containerColor,
+                label = "${tag}Lift",
             )
             Row(
                 modifier = Modifier.then(if (dragging) Modifier else Modifier.animateItem())
@@ -75,7 +85,7 @@ internal fun ClockRegionOrder(
                     .graphicsLayer { translationY = offset }
                     .fillMaxWidth().height(64.dp)
                     .clip(ListItemDefaults.segmentedShapes(index, reorder.keys.size).shape).background(background)
-                    .testTag("clock_region_order:$key")
+                    .testTag("${tag}_order:$key")
                     .semantics {
                         customActions = buildList {
                             if (enabled && index > 0) add(CustomAccessibilityAction(up) { reorder.moveBy(key, -1) })
@@ -91,7 +101,7 @@ internal fun ClockRegionOrder(
                     IconButton(
                         onClick = { menu = true },
                         enabled = enabled,
-                        modifier = Modifier.testTag("clock_region_drag:$key")
+                        modifier = Modifier.testTag("${tag}_drag:$key")
                             .pointerInput(reorder, key, enabled) {
                                 if (enabled) detectDragGestures(
                                     onDragStart = { reorder.start(key) },

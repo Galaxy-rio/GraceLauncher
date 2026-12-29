@@ -1048,7 +1048,6 @@
     <string name="feed_text_size">Tamanho da fonte</string>
     <string name="feed_body">Texto</string>
     <string name="feed_images">Imagens do artigo</string>
-    <string name="feed_image_width">Largura da imagem</string>
     <string name="feed_spacing">Altura da linha</string>
     <string name="feed_bold">Inícios das palavras em negrito</string>
     <string name="feed_bold_count">Caracteres por palavra</string>

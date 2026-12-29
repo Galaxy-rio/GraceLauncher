@@ -19,6 +19,30 @@ class SearchScopeSettingsTest {
         return compose.onNodeWithTag(tag)
     }
 
+    @Test fun filterToggleAndOrderAreSharedAcrossSettingsPanes() {
+        var state by mutableStateOf(LauncherUiState())
+        val actions = LauncherActions(updateSettings = { update -> state = state.copy(settings = update(state.settings)) })
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherSettingsScreen(state, actions, onBack = {})
+            }
+        }
+        setting("settings_category_search").performClick()
+        setting("search_filters").assertIsOn().performClick()
+        compose.onNodeWithTag("search_filter_order").assertDoesNotExist()
+        setting("search_filters").performClick()
+        setting("search_filter_order").performClick()
+        compose.onNodeWithTag("search_filter_drag:Apps").performClick()
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        compose.onNodeWithText(context.getString(R.string.favorites_move_up)).performClick()
+        compose.runOnIdle {
+            val order = state.settings.search.filterOrder
+            assertEquals("Apps", order.first().name)
+            assertEquals("All", order[1].name)
+            assertEquals(com.galaxyrio.gracelauncher.data.SearchCategory.entries.toSet(), order.toSet())
+        }
+    }
+
     @Test fun searchScopeKeepsItsChoicesWhenSearchIsTurnedOffAndBackOn() {
         var state by mutableStateOf(LauncherUiState())
         val original = state.settings.search
@@ -32,7 +56,7 @@ class SearchScopeSettingsTest {
         setting("settings_search_appearance").performClick()
         compose.onNodeWithTag("search_appearance").assertIsDisplayed()
         compose.onNodeWithTag("settings_back").performClick()
-        setting("search_files").assertIsNotEnabled()
+        compose.onNodeWithTag("search_files").assertDoesNotExist()
         setting("search_internet").assertIsEnabled()
         setting("search_shortcuts").assertIsEnabled()
         setting("related_hiddenapps").assertIsDisplayed()

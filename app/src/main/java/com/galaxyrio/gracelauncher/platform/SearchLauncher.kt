@@ -4,12 +4,30 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.provider.AlarmClock
 import com.galaxyrio.gracelauncher.data.SearchContact
 import com.galaxyrio.gracelauncher.data.SearchSettings
+import com.galaxyrio.gracelauncher.data.ToolResult
 import java.net.URI
 
 internal object SearchLauncher {
     fun contact(context: Context, contact: SearchContact): Boolean = open(context, Intent(Intent.ACTION_VIEW, contact.uri))
+
+    fun dial(context: Context, number: String): Boolean =
+        number.isNotBlank() && open(context, Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+
+    fun sms(context: Context, number: String): Boolean =
+        number.isNotBlank() && open(context, Intent(Intent.ACTION_SENDTO, Uri.fromParts("smsto", number, null)))
+
+    fun quickAction(context: Context, result: ToolResult): Boolean = when (result) {
+        is ToolResult.Email -> open(context, Intent(Intent.ACTION_SENDTO, Uri.fromParts("mailto", result.address, null)))
+        is ToolResult.Alarm -> open(context, Intent(AlarmClock.ACTION_SET_ALARM)
+            .putExtra(AlarmClock.EXTRA_HOUR, result.hour).putExtra(AlarmClock.EXTRA_MINUTES, result.minute))
+        is ToolResult.Timer -> open(context, Intent(AlarmClock.ACTION_SET_TIMER)
+            .putExtra(AlarmClock.EXTRA_LENGTH, result.seconds))
+        is ToolResult.Website -> runCatching { open(context, browserIntent(context, Uri.parse(result.url))) }.getOrDefault(false)
+        is ToolResult.Conversion -> false
+    }
 
     fun isValidSearchUrl(template: String): Boolean = runCatching {
         val value = template.trim()

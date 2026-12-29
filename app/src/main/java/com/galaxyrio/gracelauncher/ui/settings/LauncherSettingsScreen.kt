@@ -363,6 +363,7 @@ fun LauncherSettingsScreen(
                     SettingsPage.Clock -> ClockSettings(uiState, actions, back) { navigate(SettingsPage.ClockStyle) }
                     SettingsPage.Search -> SearchSettingsScreen(uiState, actions, back, navigate)
                     SettingsPage.SearchScope -> SearchScopeSettings(uiState, actions, back)
+                    SettingsPage.SearchFilterOrder -> SearchFilterOrderScreen(uiState, actions, back)
                     SettingsPage.ShortcutSearch -> ShortcutSearchSettings(uiState, actions, back)
                     SettingsPage.ShortcutsFolders -> ShortcutsFoldersSettingsScreen(uiState, actions, back, navigate)
                     SettingsPage.PopupNotifications -> PopupNotificationsSettings(uiState, actions, back)

@@ -628,6 +628,7 @@ fun LauncherRoute(
         cachedShortcuts = viewModel::cachedShortcuts,
         prepareShortcuts = viewModel::prepareShortcuts,
         searchShortcutApps = viewModel.searchShortcutApps,
+        searchShortcutsLoading = viewModel.searchShortcutsLoading,
         ensureSearchShortcuts = viewModel::ensureSearchShortcuts,
         pauseSearchShortcuts = viewModel::pauseSearchShortcuts,
         reorderFavorites = viewModel::reorderFavorites,

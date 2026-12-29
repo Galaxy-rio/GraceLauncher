@@ -29,6 +29,7 @@
         tools:ignore="QueryAllPackagesPermission" />
 
     <queries>
+        <provider android:authorities="com.galaxyrio.gracelauncher.search.provider" />
         <provider android:authorities="org.tasks.api" />
         <package android:name="org.tasks" />
         <package android:name="org.breezyweather" />
