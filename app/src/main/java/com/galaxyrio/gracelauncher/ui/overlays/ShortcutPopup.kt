@@ -152,7 +152,7 @@ fun ShortcutPopup(
     }
     fun resolve(item: LauncherApp, gesture: PopupGesture, note: AppNotification? = null) =
         uiState.resolvePopupGesture(item, gesture, note, item.popupGestureScope(PopupGestureScope.InsidePopup),
-            canOpenPopup = canOpenChild(item), cachedShortcuts = actions.cachedShortcuts)
+            canOpenPopup = canOpenChild(item), cachedShortcuts = actions.gestureShortcuts)
 
     suspend fun perform(item: LauncherApp, gesture: PopupGesture, bounds: Rect, note: AppNotification? = null): Boolean {
         if (!gestureLock.tryLock()) return false

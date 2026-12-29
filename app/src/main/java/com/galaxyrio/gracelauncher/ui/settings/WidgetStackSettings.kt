@@ -61,6 +61,7 @@ import com.galaxyrio.gracelauncher.ui.overlays.rememberReorderTranslation
 import com.galaxyrio.gracelauncher.ui.overlays.FolderPlacementDialog
 import com.galaxyrio.gracelauncher.ui.overlays.TextEntryDialog
 import com.galaxyrio.gracelauncher.ui.widgets.WidgetStack
+import com.galaxyrio.gracelauncher.ui.widgets.widgetProviderApps
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -458,13 +459,13 @@ private fun rememberStackWidgetProviders(entries: List<PopupItem>, state: Launch
             val pm = context.packageManager
             val density = context.resources.displayMetrics.densityDpi
             val repository = AppRepository.get(context, IconPackRepository.get(context))
+            val knownApps = widgetProviderApps(state.allApps)
             entries.mapNotNull { entry ->
                 val widget = entry.widget ?: return@mapNotNull null
                 val info = runCatching { manager.getAppWidgetInfo(widget.widgetId) }.getOrNull()
                 val provider = info?.provider ?: widget.widgetProvider?.let(ComponentName::unflattenFromString) ?: return@mapNotNull null
                 val profile = info?.profile ?: android.os.Process.myUserHandle()
-                val known = state.allApps.firstOrNull { it.shortcut == null && it.packageName == provider.packageName &&
-                    (it.user ?: android.os.Process.myUserHandle()) == profile }
+                val known = knownApps[provider.packageName to profile]
                 if (known != null) return@mapNotNull entry.key to known
                 val appInfo = runCatching { launchers.getApplicationInfo(provider.packageName, 0, profile) }.getOrNull()
                 val label = runCatching { appInfo?.loadLabel(pm)?.toString() }.getOrNull() ?: provider.packageName

@@ -35,8 +35,8 @@ internal fun Modifier.popupRowGestureInput(
     val currentEnd by rememberUpdatedState(onPopupDragEnd)
     val currentPull by rememberUpdatedState(onPull)
     val currentCanStart by rememberUpdatedState(canStart)
-    val leftEnabled = resolve(PopupGesture.SwipeLeft) != null
-    val rightEnabled = resolve(PopupGesture.SwipeRight) != null
+    val leftEnabled = enabled && resolve(PopupGesture.SwipeLeft) != null
+    val rightEnabled = enabled && resolve(PopupGesture.SwipeRight) != null
     return pointerInput(key, enabled) {
         if (!enabled) return@pointerInput
         awaitEachGesture {

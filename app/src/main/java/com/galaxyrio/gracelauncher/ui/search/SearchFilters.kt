@@ -1,8 +1,10 @@
 package com.galaxyrio.gracelauncher.ui.search
 
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -62,7 +64,25 @@ internal fun SearchFilters(
     onSelect: (SearchCategory) -> Unit,
 ) = WithoutFontShadow {
     val colors = MaterialTheme.colorScheme
+    val list = rememberLazyListState()
+    // Reveal a newly selected edge chip without moving the row while the user browses.
+    LaunchedEffect(selected, categories) {
+        val index = categories.indexOf(selected)
+        if (index < 0) return@LaunchedEffect
+        val layout = list.layoutInfo
+        val item = layout.visibleItemsInfo.firstOrNull { it.index == index }
+        if (item == null || item.offset < 0) {
+            list.animateScrollToItem(index)
+        } else {
+            val end = layout.viewportEndOffset - layout.afterContentPadding
+            val overflow = item.offset + item.size - end
+            if (overflow > 0) list.animateScrollBy(overflow.toFloat())
+        }
+    }
     LazyRow(modifier.fillMaxWidth().testTag("search_filter_bar"),
+        state = list,
+        // Only the first and last chips need an inset. Let the rest scroll to the screen edges.
+        contentPadding = PaddingValues(horizontal = SearchHorizontalInset),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(categories, key = { it.name }) { category ->
             FilterChip(

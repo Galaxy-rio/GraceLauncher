@@ -33,6 +33,23 @@ class PopupGestureActionsTest {
         launch: (LauncherApp) -> Boolean = { error("Unexpected launch") }): Boolean =
         performPopupGesture(folder.asApp(), PopupGesture.SwipeLeft, notification, { state }, { actions }, { true }, open, launch)
 
+    @Test fun firstItemHintPreservesFallbackAndCustomOrder() {
+        val open = PopupGestureAction.OpenFirstItem
+        val fallback = PopupGestureAction.OpenPopup
+        val state = state(open, fallback)
+        val provider = ready.copy(shortcuts = listOf(LauncherShortcut("one", first.packageName, "Shortcut", null)))
+        fun hint(result: ShortcutResult?) = state.resolvePopupGesture(first, PopupGesture.SwipeLeft, null) { result }
+        assertEquals(open, hint(null))
+        assertEquals(open, hint(ShortcutResult(ShortcutStatus.Loading)))
+        assertEquals(open, hint(provider))
+        assertEquals(fallback, hint(ready))
+        assertEquals(fallback, hint(ShortcutResult(ShortcutStatus.DefaultLauncherRequired)))
+        val custom = state.copy(popups = mapOf(first.key to listOf(PopupItem(second.key))))
+        assertEquals(open, custom.resolvePopupGesture(first, PopupGesture.SwipeLeft, null) { error("Local target") })
+        val missing = custom.copy(apps = listOf(first))
+        assertEquals(fallback, missing.resolvePopupGesture(first, PopupGesture.SwipeLeft, null) { provider })
+    }
+
     @Test fun singleNotificationDismissesThatItemAndFolderDismissesNewest() = runBlocking {
         val state = state(PopupGestureAction.DismissFirstNotification)
         val removed = mutableListOf<String>()

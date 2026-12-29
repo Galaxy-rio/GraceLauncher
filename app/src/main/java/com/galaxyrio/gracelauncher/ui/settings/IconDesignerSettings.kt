@@ -45,19 +45,20 @@ import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
 @Composable
 internal fun IconDesignerPreview(
     uiState: LauncherUiState, selectedApp: LauncherApp?, choice: ItemIcon, design: IconDesign, layers: IconLayers?,
-    store: ItemIconStore, dynamicColors: Pair<Int, Int>, themeColors: Pair<Int, Int>, all: Boolean, enabled: Boolean, onChooseApp: () -> Unit,
+    store: ItemIconStore, dynamicColors: Pair<Int, Int>, themeColors: Pair<Int, Int>, allRows: List<List<LauncherApp>>?,
+    enabled: Boolean, onChooseApp: () -> Unit,
     onChange: (IconDesign) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val rowDisplay = if (!all && selectedApp?.isGraceButton == true) IconDisplaySettings()
-        else choice.display ?: if (!all && selectedApp?.shortcut != null && uiState.settings.iconDesign?.design?.applyToShortcuts != true)
+    val rowDisplay = if (allRows == null && selectedApp?.isGraceButton == true) IconDisplaySettings()
+        else choice.display ?: if (allRows == null && selectedApp?.shortcut != null && uiState.settings.iconDesign?.design?.applyToShortcuts != true)
             IconDisplaySettings() else uiState.settings.iconDisplay
     val appearance = rememberLauncherAppearance(uiState.textMode, uiState.themedIcons,
         iconSize = design.iconSize, iconDisplay = rowDisplay)
     Box(modifier.fillMaxWidth().testTag("icon_designer_preview").clipToBounds(), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalFontShadowEnabled provides true, LocalLauncherAppearance provides appearance) {
             MaterialTheme(typography = LocalLauncherTypography.current) {
-                if (all) AllIconsPreview(uiState, choice, store, dynamicColors, themeColors)
+                if (allRows != null) AllIconsPreview(uiState, choice, store, dynamicColors, themeColors, allRows)
                 else if (selectedApp == null) {
                     val description = stringResource(R.string.icon_designer_choose_app)
                     Box(
@@ -92,17 +93,17 @@ internal fun IconDesignerPreview(
 
 /** One enabled-pack match, one unmatched adaptive icon, and one unmatched legacy icon. */
 internal fun iconDesignerPreviewRows(apps: List<LauncherApp>): List<List<LauncherApp>> {
-    val activities = apps.filter { it.shortcut == null && it.folderId == null }
+    val activities = apps.asSequence().filter { it.shortcut == null && it.folderId == null }
     return listOf(
-        activities.filter { it.themeIconPackPackage != null }.sortedByDescending { it.isSystemApp }.take(1),
-        activities.filter { it.themeIconPackPackage == null && it.isAdaptiveIcon }.take(1),
-        activities.filter { it.themeIconPackPackage == null && !it.isAdaptiveIcon }.take(1),
+        listOfNotNull(activities.filter { it.themeIconPackPackage != null }.maxByOrNull { it.isSystemApp }),
+        listOfNotNull(activities.firstOrNull { it.themeIconPackPackage == null && it.isAdaptiveIcon }),
+        listOfNotNull(activities.firstOrNull { it.themeIconPackPackage == null && !it.isAdaptiveIcon }),
     )
 }
 
 @Composable
-private fun AllIconsPreview(uiState: LauncherUiState, choice: ItemIcon, store: ItemIconStore, dynamicColors: Pair<Int, Int>, themeColors: Pair<Int, Int>) {
-    val rows = remember(uiState.allApps) { iconDesignerPreviewRows(uiState.allApps) }
+private fun AllIconsPreview(uiState: LauncherUiState, choice: ItemIcon, store: ItemIconStore, dynamicColors: Pair<Int, Int>,
+    themeColors: Pair<Int, Int>, rows: List<List<LauncherApp>>) {
     val categories = listOf(stringResource(R.string.icon_designer_pack_apps), stringResource(R.string.icon_designer_adaptive_apps),
         stringResource(R.string.icon_designer_legacy_apps))
     val iconSize = 40.dp * ((choice.design?.iconSize ?: 100) / 100f)

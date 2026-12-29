@@ -30,8 +30,10 @@ data class ProfileSettings(
     )
 
     fun orderedApps(apps: List<LauncherApp>): List<LauncherApp> {
+        if (appOrder.isEmpty()) return apps.sortedWith(LauncherAppOrder)
         val byKey = apps.associateBy(LauncherApp::key)
-        return appOrder.distinct().mapNotNull(byKey::get) + apps.sortedWith(LauncherAppOrder).filterNot { it.key in appOrder }
+        val orderedKeys = appOrder.toSet()
+        return orderedKeys.mapNotNull(byKey::get) + apps.filterNot { it.key in orderedKeys }.sortedWith(LauncherAppOrder)
     }
 
     fun encode(): String = JSONObject().put("enabled", enabled).put("passwordProtected", passwordProtected)

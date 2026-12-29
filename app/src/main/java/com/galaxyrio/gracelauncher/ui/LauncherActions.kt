@@ -98,6 +98,8 @@ data class LauncherActions(
     val toggleCategoryItem: (String, LauncherApp) -> Unit = { _, _ -> },
     val shortcuts: suspend (LauncherApp) -> ShortcutResult = { ShortcutResult(ShortcutStatus.DefaultLauncherRequired) },
     val cachedShortcuts: (LauncherApp) -> ShortcutResult? = { null },
+    /** Memory-only availability hint for row gestures, never used to display content. */
+    val gestureShortcuts: (LauncherApp) -> ShortcutResult? = cachedShortcuts,
     val prepareShortcuts: (LauncherApp) -> Unit = {},
     /** Search's shortcut index, owned by the ViewModel so it survives closing search. */
     val searchShortcutApps: kotlinx.coroutines.flow.StateFlow<Map<String, List<IndexedSearchShortcut>>> =

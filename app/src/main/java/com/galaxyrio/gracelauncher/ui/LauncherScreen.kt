@@ -99,6 +99,8 @@ import androidx.core.content.ContextCompat
 import com.galaxyrio.gracelauncher.R
 import com.galaxyrio.gracelauncher.platform.openCalendarEvent
 import com.galaxyrio.gracelauncher.platform.openDefaultCalendar
+import com.galaxyrio.gracelauncher.data.CategoryCondition
+import com.galaxyrio.gracelauncher.data.CategoryPlacement
 import com.galaxyrio.gracelauncher.data.DateAction
 import com.galaxyrio.gracelauncher.data.tasks.TasksRepository
 import com.galaxyrio.gracelauncher.data.tasks.TaskCompletionResult
@@ -626,6 +628,7 @@ fun LauncherRoute(
         deleteFolder = viewModel::deleteFolder,
         shortcuts = viewModel::loadShortcuts,
         cachedShortcuts = viewModel::cachedShortcuts,
+        gestureShortcuts = viewModel::gestureShortcuts,
         prepareShortcuts = viewModel::prepareShortcuts,
         searchShortcutApps = viewModel.searchShortcutApps,
         searchShortcutsLoading = viewModel.searchShortcutsLoading,
@@ -816,7 +819,9 @@ internal fun LauncherScreen(
             uiState.workProfiles.isNotEmpty() && !uiState.isLoadingSettings && !uiState.settingsLoadFailed
     }
     val workExpanded = workListOpen && workFolder != null && uiState.settings.workProfile.display == PrivateSpaceDisplay.List
-    val workApps = uiState.workProfileApps.filterNot { it.key in uiState.effectiveHiddenAppKeys }
+    val workApps = remember(uiState.workProfileApps, uiState.effectiveHiddenAppKeys) {
+        uiState.workProfileApps.filterNot { it.key in uiState.effectiveHiddenAppKeys }
+    }
     val privateApps = uiState.privateSpaceApps
     val recentFolderName = stringResource(R.string.recently_installed)
     val recentFolder = remember(uiState.apps, recentFolderName, uiState.settings.listAppearance.recentlyInstalledName,
@@ -827,19 +832,26 @@ internal fun LauncherScreen(
         uiState.settings.digitalWellbeing.enabled && uiState.settings.digitalWellbeing.sortApps && uiState.usage.hasAccess
     }.orEmpty()
     val appListLayout = uiState.settings.listAppearance.appList
-    val appCategories = uiState.appCategories
-    val categoryMembers = remember(uiState, appCategories) {
-        appCategories.associate { category -> category.key to uiState.categoryItems(category).mapNotNull(uiState::findItem) }
+    val appCategories = remember(uiState.appCategories) {
+        uiState.appCategories.filter { it.placement == CategoryPlacement.AppList }
     }
-    val categoryNow by rememberHomeTime()
-    val categoryHeadphones by rememberHeadphonesConnected()
-    val categoryTime = categoryNow.atZone(java.time.ZoneId.systemDefault())
-    val categoryMinute = categoryTime.hour * 60 + categoryTime.minute
-    val categoryDay = categoryTime.dayOfWeek
+    val categoryHeadphones = appCategories.any { it.condition == CategoryCondition.Headphones } &&
+        rememberHeadphonesConnected().value
+    val categoryTime = if (appCategories.any { it.condition == CategoryCondition.Time })
+        rememberHomeTime().value.atZone(java.time.ZoneId.systemDefault()) else null
+    val categoryMinute = categoryTime?.let { it.hour * 60 + it.minute } ?: 0
+    val categoryDay = categoryTime?.dayOfWeek ?: remember { java.time.LocalDate.now().dayOfWeek }
+    // Only changed membership/visibility should rebuild the drawer, not every clock tick.
+    val visibleCategories = remember(appCategories, categoryHeadphones, categoryMinute, categoryDay) {
+        appCategories.filter { it.isVisible(categoryHeadphones, categoryMinute, categoryDay) }
+    }
+    val categoryMembers = remember(uiState, visibleCategories) {
+        visibleCategories.associate { category -> category.key to uiState.categoryItems(category).mapNotNull(uiState::findItem) }
+    }
     val model = remember(appListApps, uiState.folders, privateFolder, privateExpanded, privateApps, recentFolder, workFolder, workExpanded,
-        workApps, usageRanking, appListLayout, appCategories, categoryMembers, categoryHeadphones, categoryMinute, categoryDay) {
+        workApps, usageRanking, appListLayout, visibleCategories, categoryMembers) {
         AppListModel(appListApps, uiState.folders, privateFolder, privateExpanded, privateApps, recentFolder, workFolder, workExpanded, workApps,
-            usageRanking = usageRanking, appList = appListLayout, categories = appCategories, categoryItems = categoryMembers,
+            usageRanking = usageRanking, appList = appListLayout, categories = visibleCategories, categoryItems = categoryMembers,
             headphones = categoryHeadphones, minuteOfDay = categoryMinute, dayOfWeek = categoryDay)
     }
     val drawerState = rememberLazyListState()
@@ -1241,7 +1253,7 @@ internal fun LauncherScreen(
         onLaunchAt = actions.launchAppAt,
         popupsEnabled = popupSettings.enabled,
         resolveGesture = { owner, gesture, notification ->
-            uiState.resolvePopupGesture(owner, gesture, notification, cachedShortcuts = actions.cachedShortcuts)
+            uiState.resolvePopupGesture(owner, gesture, notification, cachedShortcuts = actions.gestureShortcuts)
         },
         onGesture = { app, gesture, bounds, notification -> executeGesture(app, gesture, bounds, notification, fromList) },
         onDrag = { app, bounds, expanded ->
@@ -1548,7 +1560,9 @@ internal fun LauncherScreen(
         // views. Content padding anchors headings without reserving a viewport.
         AppDrawerScreen(
             model = model,
-            folderApps = (uiState.folders + listOfNotNull(workFolder, privateFolder, recentFolder)).associate { it.id to uiState.folderItem(it) },
+            folderApps = remember(uiState, workFolder, privateFolder, recentFolder) {
+                (uiState.folders + listOfNotNull(workFolder, privateFolder, recentFolder)).associate { it.id to uiState.folderItem(it) }
+            },
             notificationsFor = { uiState.notificationsFor(it, expanded = false) },
             folderNotificationPreviews = uiState::notificationPreviewsFor,
             appStackContent = { stack -> if (stack.isWidgetStack) com.galaxyrio.gracelauncher.ui.widgets.WidgetStack(stack, uiState,

@@ -77,6 +77,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
+internal val SearchHorizontalInset = 16.dp
+
 private sealed interface SearchResult {
     val key: String
     data class App(val app: LauncherApp) : SearchResult { override val key = "app:" + app.key }
@@ -373,10 +375,11 @@ internal fun AppSearchScreen(
         } else Modifier)
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
         .padding(top = stableStatusBarInset())
-        .imePadding().padding(horizontal = 16.dp)) {
+        .imePadding()) {
         // Clip at the field's widest part, where the overlaid pill conceals the
         // entire edge. Content padding preserves the first result's resting gap.
-        LazyColumn(Modifier.fillMaxSize().padding(top = listTop, bottom = if (showFilters) filterHeight + bottomInset else 0.dp)
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal = SearchHorizontalInset)
+            .padding(top = listTop, bottom = if (showFilters) filterHeight + bottomInset else 0.dp)
             .testTag("app_search_results")
             .observeListGestures(scrollConnection)
             .overscroll(overscroll)
@@ -486,7 +489,8 @@ internal fun AppSearchScreen(
             .padding(bottom = bottomInset).onSizeChanged { filterHeight = with(density) { it.height.toDp() } }) { filter = it }
         LauncherSearchBar(
             queryState, stringResource(R.string.settings_search), "app_search_query",
-            modifier = Modifier.padding(top = 12.dp).onSizeChanged { searchBarHeight = with(density) { it.height.toDp() } }
+            modifier = Modifier.padding(horizontal = SearchHorizontalInset).padding(top = 12.dp)
+                .onSizeChanged { searchBarHeight = with(density) { it.height.toDp() } }
                 .onGloballyPositioned { transition?.searchBounds = it.boundsInRoot() }
                 .graphicsLayer { alpha = transition?.searchBarAlpha ?: 1f },
             autoFocus = requestKeyboard,

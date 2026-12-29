@@ -9,7 +9,7 @@ import android.content.pm.PackageManager
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
-import com.galaxyrio.gracelauncher.data.icons.renderIcon
+import com.galaxyrio.gracelauncher.data.icons.iconLayers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +23,8 @@ internal data class LauncherExtension(
     val label: String,
     val icon: ImageBitmap,
     val official: Boolean = false,
+    val background: ImageBitmap? = null,
+    val monochrome: ImageBitmap? = null,
 ) {
     val packageName: String get() = settings.packageName
 }
@@ -42,12 +44,18 @@ private fun Context.queryExtensions(): List<LauncherExtension> {
         if (activity.permission != null && checkSelfPermission(activity.permission) != PackageManager.PERMISSION_GRANTED)
             return@mapNotNull null
         val app = activity.applicationInfo
+        val known = pkg == FeedPackage || pkg == SearchPackage
+        val layers = runCatching { iconLayers(app.loadIcon(pm), 144) }
+            .getOrElse { iconLayers(pm.defaultActivityIcon, 144) }
         LauncherExtension(
             settings = ComponentName(pkg, activity.name),
             label = runCatching { app.loadLabel(pm).toString().trim() }.getOrNull().orEmpty().ifEmpty { pkg },
-            icon = runCatching { renderIcon(app.loadIcon(pm)) }.getOrElse { renderIcon(pm.defaultActivityIcon) }.asImageBitmap(),
-            official = (pkg == FeedPackage || pkg == SearchPackage) &&
-                pm.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH,
+            // Keep the adaptive layers unmasked so even a non-round system mask can be replaced.
+            icon = layers.foreground.asImageBitmap(),
+            background = layers.background?.asImageBitmap(),
+            // Before Android 13 the two Grace foregrounds already have the exact glyph silhouette.
+            monochrome = (layers.monochrome ?: layers.foreground.takeIf { known && layers.layered })?.asImageBitmap(),
+            official = known && pm.checkSignatures(packageName, pkg) == PackageManager.SIGNATURE_MATCH,
         )
     }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
 }

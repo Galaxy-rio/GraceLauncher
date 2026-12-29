@@ -70,9 +70,10 @@ fun visibleAgendaEvents(
             maxOf(today, it.localBoundary(it.startsAt, zone).atZone(zone).toLocalDate())
         }.thenBy { it.isAllDay }.then(chronological)
     } else chronological
-    return events.asSequence()
-        .filter { it.localBoundary(it.endsAt, zone).isAfter(now) }
-        .sortedWith(order)
+    val visible = events.asSequence().filter { it.localBoundary(it.endsAt, zone).isAfter(now) }
+    // The home header needs only the first item under the same stable ordering.
+    if (limit == 1) return listOfNotNull(visible.minWithOrNull(order))
+    return visible.sortedWith(order)
         .distinctBy { it.id to it.startsAt }
         .let { if (limit > 0) it.take(limit) else it }
         .toList()

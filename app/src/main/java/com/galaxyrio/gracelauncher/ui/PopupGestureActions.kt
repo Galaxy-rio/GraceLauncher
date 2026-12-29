@@ -72,8 +72,14 @@ internal fun LauncherUiState.resolvePopupGesture(
             PopupGestureAction.OpenFirstItem -> {
                 val needsShortcuts = needsPopupShortcuts(target.app)
                 val cached = if (needsShortcuts) cachedShortcuts(target.app) else null
-                firstPopupApp(target.app, cached?.asApps(target.app).orEmpty()) != null ||
-                    (needsShortcuts && (cached == null || cached.status == ShortcutStatus.Loading))
+                when {
+                    needsShortcuts && (cached == null || cached.status == ShortcutStatus.Loading) -> true
+                    // An uncustomized personal pop-up consists only of the provider's
+                    // shortcuts. Do not materialize their icons/rows just to enable a swipe.
+                    needsShortcuts && target.app.userSerial == null && target.app.key !in popups ->
+                        !cached?.shortcuts.isNullOrEmpty()
+                    else -> firstPopupApp(target.app, cached?.asApps(target.app).orEmpty()) != null
+                }
             }
             PopupGestureAction.OpenFirstNotification -> firstGestureNotification(target)?.canOpen == true
             PopupGestureAction.DismissFirstNotification, PopupGestureAction.DismissNotification ->

@@ -5,6 +5,9 @@ package com.galaxyrio.gracelauncher.ui.widgets
 import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.content.pm.LauncherApps
+import android.os.Build
+import android.os.Process
+import android.os.UserHandle
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -42,7 +45,6 @@ import com.galaxyrio.gracelauncher.ui.components.LauncherSearchBar
 import com.galaxyrio.gracelauncher.ui.settings.SettingsScaffold
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import android.os.Build
 import com.galaxyrio.gracelauncher.data.EnglishLabelReader
 import com.galaxyrio.gracelauncher.data.LauncherLabelOrder
 import com.galaxyrio.gracelauncher.data.SearchNames
@@ -139,21 +141,26 @@ internal fun WidgetAppIcon(icon: ImageBitmap?, modifier: Modifier = Modifier.siz
     else Icon(painterResource(R.drawable.ms_apps), null, modifier, tint = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** Keep the first launcher activity, just like firstOrNull, and never mix user profiles. */
+internal fun widgetProviderApps(apps: List<LauncherApp>): Map<Pair<String, UserHandle>, LauncherApp> = buildMap {
+    val personal = Process.myUserHandle()
+    for (app in apps) {
+        if (app.shortcut == null) putIfAbsent(app.packageName to (app.user ?: personal), app)
+    }
+}
+
 private suspend fun loadWidgetGroups(context: Context, providers: List<AppWidgetProviderInfo>, uiState: LauncherUiState): List<WidgetAppGroup> {
     val pm = context.packageManager
     val launcherApps = context.getSystemService(LauncherApps::class.java)
     val iconSize = (48 * context.resources.displayMetrics.density).toInt().coerceIn(48, 192)
     val englishLabels = EnglishLabelReader(context)
     val repository = AppRepository.get(context, IconPackRepository.get(context))
+    val knownApps = widgetProviderApps(uiState.allApps)
     return providers.groupBy { it.provider.packageName to it.profile }.map { (identity, widgets) ->
         val (packageName, profile) = identity
         val appInfo = runCatching { launcherApps.getApplicationInfo(packageName, 0, profile) }.getOrNull()
         val label = runCatching { appInfo?.loadLabel(pm)?.toString() }.getOrNull() ?: packageName
         val badgedLabel = pm.getUserBadgedLabel(label, profile).toString()
-        val icon = runCatching {
-            val drawable = appInfo?.loadIcon(pm) ?: widgets.first().loadIcon(context, context.resources.displayMetrics.densityDpi)
-            pm.getUserBadgedIcon(drawable, profile).toBitmap(iconSize, iconSize).asImageBitmap()
-        }.getOrNull()
         val entries = widgets.map { info ->
             val englishLabel = if (Build.VERSION.SDK_INT >= 31) englishLabels.label(info.activityInfo) else {
                 runCatching { pm.getReceiverInfo(info.provider, 0) }.getOrNull()
@@ -161,10 +168,14 @@ private suspend fun loadWidgetGroups(context: Context, providers: List<AppWidget
             }
             WidgetEntry(info, runCatching { info.loadLabel(pm) }.getOrDefault(label), englishLabel)
         }.sortedWith(compareBy(LauncherLabelOrder) { it.label })
-        val app = uiState.allApps.firstOrNull {
-            it.shortcut == null && it.packageName == packageName && (it.user ?: android.os.Process.myUserHandle()) == profile
-        } ?: repository.applyIconPacks(listOf(LauncherApp(widgets.first().provider, badgedLabel, icon)),
-            uiState.settings.enabledIconPackPackages).single()
+        val app = knownApps[identity] ?: run {
+            val icon = runCatching {
+                val drawable = appInfo?.loadIcon(pm) ?: widgets.first().loadIcon(context, context.resources.displayMetrics.densityDpi)
+                pm.getUserBadgedIcon(drawable, profile).toBitmap(iconSize, iconSize).asImageBitmap()
+            }.getOrNull()
+            repository.applyIconPacks(listOf(LauncherApp(widgets.first().provider, badgedLabel, icon)),
+                uiState.settings.enabledIconPackPackages).single()
+        }
         WidgetAppGroup("$packageName:$profile", packageName, badgedLabel, app, entries, appInfo?.let(englishLabels::label))
     }.sortedWith(compareBy(LauncherLabelOrder) { it.label })
 }

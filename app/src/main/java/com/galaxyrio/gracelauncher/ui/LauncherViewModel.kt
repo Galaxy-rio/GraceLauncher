@@ -190,7 +190,13 @@ data class LauncherUiState(
     val folderHiddenAppKeys: Set<String> = com.galaxyrio.gracelauncher.data.hiddenAppsFromFolders(folders)
     val effectiveHiddenAppKeys: Set<String> = hiddenAppKeys + folderHiddenAppKeys
 
-    fun findItem(key: String): LauncherApp? = apps.firstOrNull { it.key == key }
+    // Each state copy gets its own lazy projections. Do not carry a lookup across a
+    // profile lock, app update, rename or icon change. Preserve first-match precedence.
+    private val appsByKey by lazy {
+        buildMap { for (app in apps) putIfAbsent(app.key, app) }
+    }
+
+    fun findItem(key: String): LauncherApp? = appsByKey[key]
         ?: shortcutApps.firstOrNull { it.key == key && (!it.isPrivateSpace || privateContentVisible) }
             ?.let { if (it.isPrivateSpace) it.copy(showPrivateIndicator = settings.privateSpace.showIndicator) else it }
         ?: privateSpaceApps.firstOrNull { it.key == key }
@@ -201,9 +207,11 @@ data class LauncherUiState(
             ?.let { folderItem(recentlyInstalledFolder(it.originalLabel)) }
         ?: graceButtonApp?.takeIf { it.key == key }
 
-    val privateFolder: LauncherFolder get() = settings.privateSpace.folder(privateSpaceApps)
-    val workProfileApps: List<LauncherApp> get() = settings.workProfile.orderedApps(apps.filter { it.isWorkProfile && it.shortcut == null && !it.isArchived })
-    val workFolder: LauncherFolder get() = settings.workProfile.folder(workProfileApps, WorkProfileFolderId)
+    val privateFolder: LauncherFolder by lazy { settings.privateSpace.folder(privateSpaceApps) }
+    val workProfileApps: List<LauncherApp> by lazy {
+        settings.workProfile.orderedApps(apps.filter { it.isWorkProfile && it.shortcut == null && !it.isArchived })
+    }
+    val workFolder: LauncherFolder by lazy { settings.workProfile.folder(workProfileApps, WorkProfileFolderId) }
     // Locking/pausing a profile does not remove its pinned folder; only its contents are protected.
     val canFavoritePrivateSpace: Boolean get() = !isLoadingSettings && !settingsLoadFailed &&
         settings.privateSpace.enabled && privateSpace.supported && privateSpace.user != null
@@ -211,17 +219,21 @@ data class LauncherUiState(
         settings.workProfile.enabled && workProfiles.isNotEmpty()
     val privateContentVisible: Boolean get() = !isLoadingSettings && !settingsLoadFailed && settings.privateSpace.enabled &&
         privateSpace.user != null && (settings.privateSpace.exposesApps || (privateSpace.accessible && !privateSpace.locked))
-    val privateSpaceApps: List<LauncherApp> get() = if (privateContentVisible)
-        settings.privateSpace.orderedApps(privateApps).map { it.copy(showPrivateIndicator = settings.privateSpace.showIndicator) } else emptyList()
+    val privateSpaceApps: List<LauncherApp> by lazy {
+        if (privateContentVisible) settings.privateSpace.orderedApps(privateApps)
+            .map { it.copy(showPrivateIndicator = settings.privateSpace.showIndicator) } else emptyList()
+    }
     private val publicPrivateShortcuts: List<LauncherApp> get() = if (settings.privateSpace.exposesApps && privateContentVisible)
         shortcutApps.filter { it.isPrivateSpace && it.key in shownShortcutKeys }.map { it.copy(showPrivateIndicator = settings.privateSpace.showIndicator) } else emptyList()
     /** Public surfaces include private apps only after the user opts out of launcher protection. */
-    val allApps: List<LauncherApp> get() = (apps + (if (settings.privateSpace.exposesApps) privateSpaceApps else emptyList()) + publicPrivateShortcuts)
-        .distinctBy(LauncherApp::key).sortedWith(LauncherAppOrder)
+    val allApps: List<LauncherApp> by lazy {
+        (apps + (if (settings.privateSpace.exposesApps) privateSpaceApps else emptyList()) + publicPrivateShortcuts)
+            .distinctBy(LauncherApp::key).sortedWith(LauncherAppOrder)
+    }
 
     // Hidden apps remain available in folders. Profile-protected apps and saved
     // shortcuts are not installations in this personal-profile collection.
-    val recentlyInstalledApps: List<LauncherApp> get() = recentInstallations(apps)
+    val recentlyInstalledApps: List<LauncherApp> by lazy { recentInstallations(apps) }
 
     fun recentlyInstalledFolder(name: String) = LauncherFolder(
         RecentlyInstalledFolderId, settings.listAppearance.recentlyInstalledName ?: name,
@@ -249,21 +261,25 @@ data class LauncherUiState(
 
     fun ownNotificationsFor(app: LauncherApp, expanded: Boolean, includeHidden: Boolean = false): List<AppNotification> =
         if (app.shortcut != null || app.user != null || app.folderId != null) emptyList()
-        else notifications[app.packageName].orEmpty().filter {
+        else notifications[app.packageName]?.filter {
             includeHidden || settings.shortcutsFolders.showsNotification(it.silent, expanded, it.blockedByDnd)
-        }
+        }.orEmpty()
 
     /** An outer row previews its own notifications and those of the apps shown inside it. */
     fun notificationsFor(app: LauncherApp, expanded: Boolean, includeHidden: Boolean = false): List<AppNotification> {
         if (app.shortcut != null || app.user != null || notifications.isEmpty()) return emptyList()
-        return buildList {
-            addAll(ownNotificationsFor(app, expanded, includeHidden))
+        // Plain rows need no pop-up traversal. Keep the same ordering for synthetic
+        // previews too, which need not arrive newest first like the live store.
+        val own = ownNotificationsFor(app, expanded, includeHidden)
+        val combined = if (app.folderId == null && popups[app.key].isNullOrEmpty()) own else buildList {
+            addAll(own)
             // Use the same contents/privacy filtering as the panel. Shortcuts and widget
             // providers do not stand for app rows; nested pop-ups are not expanded here.
             popupItems(app, emptyList()).filter { it.widget == null }.forEach { entry ->
                 findItem(entry.key)?.let { addAll(ownNotificationsFor(it, expanded, includeHidden)) }
             }
-        }.distinctBy { it.key }.sortedByDescending { it.postedAt }
+        }
+        return if (combined.size <= 1) combined else combined.distinctBy { it.key }.sortedByDescending { it.postedAt }
     }
 
     /** A folder row mixes apps, so each preview also names the app it came from. */
@@ -295,12 +311,13 @@ data class LauncherUiState(
         }
 
     /** Hide Apps affects only the alphabetical app list, not other launcher surfaces. */
-    val appListApps: List<LauncherApp>
-        get() = if (isLoadingSettings || settingsLoadFailed) emptyList()
+    val appListApps: List<LauncherApp> by lazy {
+        if (isLoadingSettings || settingsLoadFailed) emptyList()
         else (if (settings.privateSpace.display == PrivateSpaceDisplay.NormalApp) allApps else apps + publicPrivateShortcuts)
             .filterNot { it.key in effectiveHiddenAppKeys || it.isArchived }
             .filterNot { it.isWorkProfile && it.shortcut == null && settings.workProfile.enabled &&
                 settings.workProfile.display != PrivateSpaceDisplay.NormalApp }
+    }
 
     val favoriteApps: List<LauncherApp>
         get() {
@@ -331,8 +348,9 @@ data class LauncherUiState(
             return (favoriteOrder + items.keys).distinct().mapNotNull(items::get)
         }
 
-    val appCategories: List<AppCategory> get() = settings.appCategories
-        ?: requireNotNull(migrateHomeCategories(settings, favoriteOrder.ifEmpty { favoriteKeys.toList() }).appCategories)
+    val appCategories: List<AppCategory> by lazy {
+        settings.appCategories ?: requireNotNull(migrateHomeCategories(settings, favoriteOrder.ifEmpty { favoriteKeys.toList() }).appCategories)
+    }
 
     val homeItems: List<PopupItem> get() {
         val migrated = migrateHomeCategories(settings, favoriteOrder.ifEmpty { favoriteKeys.toList() })
@@ -694,8 +712,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val favorites = _uiState.value.takeUnless { it.isLoadingApps || it.appLoadFailed }
             ?.let { categoryFavoriteOrder(it.settings, favoritesStore.favoritesFor(it.apps)) }
         val shortcutAccess = shortcutRepository.hasAccess()
-        if (!shortcutAccess) clearSearchShortcuts()
-        else if (searchStyle != null) refreshSearchShortcutStyle()
+        if (!shortcutAccess) {
+            if (_uiState.value.hasShortcutAccess) {
+                shortcutRepository.clearCache()
+                styledShortcuts.evictAll()
+            }
+            clearSearchShortcuts()
+        } else if (searchStyle != null) refreshSearchShortcutStyle()
         _uiState.update { it.copy(isDefaultHome = isDefaultHome, hasShortcutAccess = shortcutAccess,
             categories = preferences.categories(), textMode = preferences.textMode,
             favoriteKeys = favorites?.toSet() ?: it.favoriteKeys, favoriteOrder = favorites ?: it.favoriteOrder) }
@@ -1379,6 +1402,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         return result
     }
+
+    internal fun gestureShortcuts(app: LauncherApp): ShortcutResult? =
+        if (_uiState.value.hasShortcutAccess) shortcutRepository.peekForGesture(app)
+        else ShortcutResult(ShortcutStatus.DefaultLauncherRequired)
 
     fun cachedShortcuts(app: LauncherApp): ShortcutResult? {
         val source = shortcutRepository.peek(app) ?: return null

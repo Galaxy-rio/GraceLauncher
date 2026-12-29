@@ -6,16 +6,22 @@ import android.content.ContentValues
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.galaxyrio.gracelauncher.data.*
 import com.galaxyrio.gracelauncher.ui.*
 import com.galaxyrio.gracelauncher.ui.search.AppSearchScreen
+import com.galaxyrio.gracelauncher.ui.search.categories
 import com.galaxyrio.gracelauncher.ui.settings.SearchSettingsScreen
 import com.galaxyrio.gracelauncher.ui.theme.GraceLauncherTheme
 import kotlinx.coroutines.flow.first
@@ -56,6 +62,34 @@ class GraceSearchTest {
         assertFalse(parsed.cloud)
         assertNull(parsed.suggestionSource.resolve(SearchEngine.Custom))
         assertEquals(SearchEngine.Bing, settings.suggestionSource.resolve(SearchEngine.Custom))
+    }
+
+    @Test fun narrowSearchLetsFiltersScrollAcrossTheSafeWidth() {
+        val settings = SearchSettings(shortcuts = true, calendar = false, files = false, internet = true)
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    AppSearchScreen(LauncherUiState(settings = LauncherSettings(search = settings), isLoadingApps = false),
+                        LauncherActions(), {}, {}, {}, modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)).width(240.dp))
+                }
+            }
+        }
+        fun bounds(tag: String) = compose.onNodeWithTag(tag).getUnclippedBoundsInRoot()
+        val safe = bounds("app_search")
+        val filters = bounds("search_filter_bar")
+        assertEquals(safe.left, filters.left)
+        assertEquals(safe.right, filters.right)
+        for (tag in listOf("app_search_query", "app_search_results")) {
+            val inner = bounds(tag)
+            assertEquals(16f, (inner.left - safe.left).value, 0.6f)
+            assertEquals(16f, (safe.right - inner.right).value, 0.6f)
+        }
+        val bar = compose.onNodeWithTag("search_filter_bar")
+        bar.performScrollToIndex(settings.categories(SearchAccess(), hasContacts = false, hasCalendar = false).lastIndex)
+        assertEquals(16f, (safe.right - bounds("search_filter:Web").right).value, 0.6f)
+        bar.performScrollToIndex(0)
+        assertEquals(16f, (bounds("search_filter:All").left - safe.left).value, 0.6f)
     }
 
     @Test fun quickActionsFiltersAndCachedEvents() {

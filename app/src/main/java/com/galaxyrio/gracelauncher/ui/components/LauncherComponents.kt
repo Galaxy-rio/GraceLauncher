@@ -356,10 +356,11 @@ private fun LauncherRow(
     val list = LocalListAppearance.current
     val leftDescription = stringResource(R.string.grace_button_swipe_left)
     val rightDescription = stringResource(R.string.grace_button_swipe_right)
-    var bounds by remember { mutableStateOf(Rect.Zero) }
+    var rowCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val notificationBounds = remember(rowKey) { mutableMapOf<String, Rect>() }
     var iconCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     // Query at activation time: a graphics-layer translation need not trigger layout.
+    fun rowBounds(): Rect = rowCoordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
     fun iconBounds(): Rect = iconCoordinates?.takeIf { it.isAttached }?.boundsInWindow() ?: Rect.Zero
     var dragging by remember(rowKey) { mutableStateOf(false) }
     var pull by remember(rowKey) { mutableFloatStateOf(0f) }
@@ -416,14 +417,15 @@ private fun LauncherRow(
             .fillMaxWidth()
             .heightIn(min = 48.dp)
             .testTag(rowKey)
-            .onGloballyPositioned { bounds = it.boundsInWindow() }
+            .onGloballyPositioned { rowCoordinates = it }
             .popupRowGestureInput(rowKey, inputEnabled && popupsEnabled, popupSettings,
                 resolve = { resolve(it) }, perform = { perform(it) }, prepare = onPrepare,
                 onPopupDrag = { onDrag(iconBounds(), it) }, onPopupDragEnd = onDragEnd,
                 onPull = { distance, active -> pull = distance; dragging = active },
                 canStart = { position ->
-                    gestureActions.onGesture == null || notifications.none {
-                        notificationBounds[it.key]?.contains(position + bounds.topLeft) == true
+                    if (gestureActions.onGesture == null || notifications.isEmpty()) true else {
+                        val touch = position + rowBounds().topLeft
+                        notifications.none { notificationBounds[it.key]?.contains(touch) == true }
                     }
                 })
             .semantics {
@@ -444,7 +446,7 @@ private fun LauncherRow(
             .combinedClickable(
                 enabled = inputEnabled,
                 interactionSource = interactionSource, indication = null,
-                onClick = { onClick(bounds, iconBounds()) },
+                onClick = { onClick(rowBounds(), iconBounds()) },
                 onLongClick = onLongClick,
                 onDoubleClick = if (popupsEnabled && popupSettings.doubleTap.selected.isNotEmpty())
                     ({ perform(PopupGesture.DoubleTap) }) else null,
@@ -488,7 +490,7 @@ private fun LauncherRow(
                             perform = { gesture -> perform(gesture, notification) },
                             onDrag = { expanded -> onDrag(iconBounds(), expanded) }, onDragEnd = onDragEnd,
                             onBoundsChanged = { notificationBounds[notification.key] = it },
-                            onClick = { onClick(bounds, iconBounds()) }, onLongClick = onLongClick,
+                            onClick = { onClick(rowBounds(), iconBounds()) }, onLongClick = onLongClick,
                             content = content)
                     })
             }

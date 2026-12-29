@@ -394,6 +394,13 @@ class AppRepository(context: Context, private val iconPacks: IconPackRepository 
             addAll(pending.keys)
             addAll(model.packageRetries.keys)
         }
+        // Each package is processed once under modelMutex. Index its existing keys before
+        // replacements so a full refresh doesn't scan both maps again for every package.
+        fun keysByPackage(keys: Set<ComponentName>): Map<String, List<ComponentName>> =
+            if (requested.isEmpty()) emptyMap() else keys.asSequence()
+                .filter { it.packageName in requested }.groupBy { it.packageName }
+        val activityKeys = keysByPackage(model.activities.keys)
+        val appKeys = keysByPackage(model.apps.keys)
         for (packageName in requested) {
             currentCoroutineContext().ensureActive()
             val token = pending[packageName] ?: model.packageRetries[packageName]?.token ?: synchronized(invalidations) { _revision.value }
@@ -405,16 +412,17 @@ class AppRepository(context: Context, private val iconPacks: IconPackRepository 
                 val queryPackage = packageName in pending && (query == null || pending.getValue(packageName) > query.stamp) ||
                     (failed != null && packageName !in rebuild && query == null)
                 val sourceRevision = synchronized(invalidations) { packageRevisions[profile.user to packageName] ?: 0L }
+                val previousActivities = activityKeys[packageName].orEmpty()
                 val activities = if (queryPackage) launcherApps.getActivityList(packageName, profile.user)
-                    else model.activities.values.filter { it.componentName.packageName == packageName }
+                    else previousActivities.map { model.activities.getValue(it) }
                 val replacement = buildApps(profile, activities, generation, mapOf(packageName to sourceRevision))
                 val missingArtwork = replacement.any { it.icon == null }
                 val usable = replacement.map { app ->
                     if (app.icon == null) model.apps[app.componentName]?.takeIf { it.icon != null } ?: app else app
                 }
-                model.activities.keys.removeAll { it.packageName == packageName }
+                previousActivities.forEach { model.activities.remove(it) }
                 activities.forEach { model.activities[it.componentName] = it }
-                model.apps.keys.removeAll { it.packageName == packageName }
+                appKeys[packageName]?.forEach { model.apps.remove(it) }
                 usable.forEach { model.apps[it.componentName] = it }
                 if (missingArtwork) model.packageRetries[packageName] = Retry(token, now + PROFILE_CHECK_INTERVAL)
                 else model.packageRetries.remove(packageName)

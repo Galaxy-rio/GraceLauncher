@@ -98,13 +98,19 @@ class ShortcutRepository(
 
     fun hasAccess(): Boolean = runCatching { launcherApps.hasShortcutHostPermission() }.getOrDefault(false)
 
+    // Row composition must not call LauncherApps. This hint never authorizes showing or
+    // launching a shortcut; both paths still go through the live permission check below.
+    internal fun peekForGesture(app: LauncherApp): ShortcutResult? = cache.peek(app.queryKey())
+
+    internal fun clearCache() = cache.invalidate()
+
     /** No I/O query or placeholder frame when a previously prefetched result is available. */
     fun peek(app: LauncherApp): ShortcutResult? {
         if (!hasAccess()) {
             cache.invalidate()
             return ShortcutResult(ShortcutStatus.DefaultLauncherRequired)
         }
-        return cache.peek(app.queryKey())
+        return peekForGesture(app)
     }
 
     suspend fun shortcutsFor(app: LauncherApp): ShortcutResult {

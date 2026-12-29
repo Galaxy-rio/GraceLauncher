@@ -334,9 +334,11 @@ internal fun IconDesignerSettings(
                     val isAll = displayed == DesignerPage.All
                     val shownChoice = if (isAll) bulkChoice else specialChoice
                     val shownDesign = (shownChoice.design ?: shared).copy(iconSize = if (!isAll && button) 100 else shared.iconSize)
-                    val colorApp = if (isAll) remember(uiState.allApps) {
-                        iconDesignerPreviewRows(uiState.allApps).firstNotNullOfOrNull { it.firstOrNull() }
-                    } else app
+                    val allRows = if (isAll) {
+                        val apps = uiState.allApps
+                        remember(apps) { iconDesignerPreviewRows(apps) }
+                    } else null
+                    val colorApp = if (allRows != null) allRows.firstNotNullOfOrNull { it.firstOrNull() } else app
                     val sourceLabel = when (shownChoice.kind) {
                         "pack" -> uiState.iconPacks.firstOrNull { it.packageName == shownChoice.source }?.label ?: shownChoice.source
                         "image" -> stringResource(R.string.icon_edit_image)
@@ -345,7 +347,7 @@ internal fun IconDesignerSettings(
                         else -> stringResource(R.string.icon_edit_follow_theme)
                     }
                     Column(Modifier.fillMaxSize()) {
-                        IconDesignerPreview(uiState, app, shownChoice, shownDesign, layers, store, dynamicColors, themeColors, isAll,
+                        IconDesignerPreview(uiState, app, shownChoice, shownDesign, layers, store, dynamicColors, themeColors, allRows,
                             !saving && page == displayed, { request("choose") }, ::changeDesign,
                             Modifier.padding(top = 8.dp).height(previewHeight))
                         DesignerControlsPane(isAll, shownChoice, layered, !saving && page == displayed && (isAll || app != null),

@@ -4,6 +4,7 @@ import com.galaxyrio.gracelauncher.data.CountdownUnit
 import com.galaxyrio.gracelauncher.data.ScheduleEvent
 import com.galaxyrio.gracelauncher.data.eventCountdown
 import com.galaxyrio.gracelauncher.data.nextVisibleEvent
+import com.galaxyrio.gracelauncher.data.visibleAgendaEvents
 import com.galaxyrio.gracelauncher.data.agendaDays
 import java.time.Instant
 import java.time.LocalDate
@@ -25,6 +26,20 @@ class ScheduleTimingTest {
         val next = event(now.plusSeconds(1680), now.plusSeconds(5280))
         assertEquals(next, nextVisibleEvent(listOf(expired, later, next), now))
         assertEquals(28, eventCountdown(next, now).value)
+    }
+
+    @Test
+    fun singleEventMatchesFullAgendaWithTiesAndAllDayPriority() {
+        val day = event(Instant.parse("2026-09-22T00:00:00Z"), Instant.parse("2026-09-23T00:00:00Z"), true)
+        val meeting = event(now, now.plusSeconds(900))
+        val events = listOf(day, meeting, meeting.copy(id = 2), meeting.copy(title = "Duplicate"),
+            event(now.minusSeconds(600), now))
+        val zone = ZoneId.of("Asia/Shanghai")
+        for (deprioritize in listOf(false, true)) {
+            val first = visibleAgendaEvents(events, now, 0, zone, deprioritize).first()
+            assertEquals(if (deprioritize) meeting else day, first)
+            assertEquals(first, nextVisibleEvent(events, now, zone, deprioritize))
+        }
     }
 
     @Test

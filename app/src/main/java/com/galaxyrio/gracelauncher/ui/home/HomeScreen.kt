@@ -176,13 +176,16 @@ fun HomeScreen(
     val now by rememberHomeTime()
     val headphones by rememberHeadphonesConnected()
     val localTime = now.atZone(java.time.ZoneId.systemDefault())
-    val homeContent = uiState.visibleHomeContent(headphones, localTime.hour * 60 + localTime.minute, localTime.dayOfWeek)
-    val event = if (uiState.settings.calendarAgenda) nextVisibleEvent(uiState.events, now,
-        deprioritizeAllDay = uiState.settings.calendar.deprioritizeAllDay) else null
+    val homeContent = remember(uiState, headphones, localTime) {
+        uiState.visibleHomeContent(headphones, localTime.hour * 60 + localTime.minute, localTime.dayOfWeek)
+    }
+    val event = if (uiState.settings.calendarAgenda) remember(uiState.events, now, localTime.zone, uiState.settings.calendar.deprioritizeAllDay) {
+        nextVisibleEvent(uiState.events, now, localTime.zone, uiState.settings.calendar.deprioritizeAllDay)
+    } else null
     val entries = homeContent.items
-    val categoryIcons = uiState.appCategories.associate { it.key to it.icon }
-    val entriesByKey = entries.associateBy { it.key }
-    val favoriteFolders = (uiState.folders + uiState.favoriteFolders).associateBy { it.id }
+    val categoryIcons = remember(uiState.appCategories) { uiState.appCategories.associate { it.key to it.icon } }
+    val entriesByKey = remember(entries) { entries.associateBy { it.key } }
+    val favoriteFolders = remember(uiState) { (uiState.folders + uiState.favoriteFolders).associateBy { it.id } }
     val rows = remember(entries, dualColumn, favoriteFolders) {
         homeRows(entries, dualColumn, favoriteFolders.values)
     }

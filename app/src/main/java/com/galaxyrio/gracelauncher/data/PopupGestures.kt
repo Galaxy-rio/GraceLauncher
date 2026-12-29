@@ -27,7 +27,7 @@ data class PopupGestureActions(
     val selected: Set<PopupGestureAction> = emptySet(),
     val confirmDismissAll: Boolean = false,
 ) {
-    val enabledActions: List<PopupGestureAction> get() = normalized().order.filter { it in selected }
+    val enabledActions: List<PopupGestureAction> = (order + PopupGestureAction.entries).distinct().filter { it in selected }
 
     fun normalized() = copy(order = (order + PopupGestureAction.entries).distinct())
 
