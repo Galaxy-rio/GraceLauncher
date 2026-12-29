@@ -1290,7 +1290,6 @@ internal fun LauncherScreen(
         fullScreen -> 0f
         else -> drawerVisibility
     }
-    WallpaperBlur(if (uiState.settings.blurWallpaper) uiState.settings.wallpaperBlurRadius.dp * wallpaperEffectVisibility else 0.dp)
     val dimAlpha = if (uiState.settings.dimWallpaper) {
         uiState.settings.wallpaperDimAmount.coerceIn(0, 100) / 100f * wallpaperEffectVisibility
     } else 0f
@@ -1386,6 +1385,9 @@ internal fun LauncherScreen(
         LocalPopupGestureSettings provides popupSettings,
         LocalNotificationShadeBlur provides shadeBlur.takeIf { listVisible },
         LocalSettingsSystemBarBackground provides { settingsBarBackground = it }) {
+      if (uiState.settings.blurWallpaper && uiState.settings.wallpaperBlurRadius > 0) {
+          WallpaperBlur(uiState.settings.wallpaperBlurRadius.dp * wallpaperEffectVisibility, Modifier.matchParentSize())
+      }
       NotificationShadeBlurSurface(shadeBlur, Modifier.fillMaxSize())
       // One wallpaper treatment serves both transparent search and the alphabetical app list.
       val revealDimAlpha = if (drawerTransition != null && uiState.settings.dimWallpaper)

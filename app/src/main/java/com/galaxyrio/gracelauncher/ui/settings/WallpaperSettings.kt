@@ -27,7 +27,8 @@ import com.galaxyrio.gracelauncher.data.LauncherSettings
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.theme.rememberLauncherAppearance
-import com.galaxyrio.gracelauncher.ui.theme.rememberWallpaperBlurAvailable
+import com.galaxyrio.gracelauncher.ui.theme.WallpaperBlurMode
+import com.galaxyrio.gracelauncher.ui.theme.rememberWallpaperBlurMode
 import com.galaxyrio.gracelauncher.ui.theme.wallpaperTint
 import kotlin.math.roundToInt
 
@@ -42,7 +43,7 @@ internal fun WallpaperSettings(
     var dimColor by remember(settings.listAppearance.wallpaperDimColor) { mutableStateOf(settings.listAppearance.wallpaperDimColor) }
     val controlsState = rememberLazyListState()
     val enabled = LocalSettingsStorageState.current.canEdit
-    val blurAvailable = rememberWallpaperBlurAvailable()
+    val blurAvailable = rememberWallpaperBlurMode() != WallpaperBlurMode.Unavailable
     val wallpaper = rememberLauncherAppearance(uiState.textMode, uiState.themedIcons)
     val primary = MaterialTheme.colorScheme.primary
     val automaticDimTint = remember(primary, wallpaper.darkText) { wallpaper.wallpaperTint(primary) }

@@ -2,20 +2,14 @@ package com.galaxyrio.gracelauncher.ui.components
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.PixelFormat
-import android.graphics.PorterDuff
 import android.graphics.Rect as PixelRect
 import android.graphics.RectF
 import android.graphics.Region
 import android.graphics.RegionIterator
 import android.os.Build
-import android.util.Log
 import android.view.BlurRegion
 import android.view.RoundedRectBlurRegion
-import android.view.SurfaceHolder
-import android.view.SurfaceView
 import android.view.View
-import android.view.ViewTreeObserver
 import androidx.annotation.RequiresApi
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -236,60 +230,28 @@ internal data class ShadeBlurGeometry(val target: ShadeBlurTarget, val size: Int
 
 /** One transparent surface behind the list. The system samples the actual wallpaper, including live wallpapers. */
 @RequiresApi(37)
-private class ShadeBlurSurface(context: Context, val scene: NotificationShadeBlur) : SurfaceView(context),
-    SurfaceHolder.Callback, ViewTreeObserver.OnPreDrawListener {
+private class ShadeBlurSurface(context: Context, val scene: NotificationShadeBlur) : RegionBlurSurface(context, order = -2) {
     private var lastGeometry: List<ShadeBlurGeometry>? = null
-    private var regionsRejected = false
     private val location = IntArray(2)
-
-    init {
-        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-        holder.setFormat(PixelFormat.TRANSLUCENT)
-        holder.addCallback(this)
-    }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         scene.host = this
-        viewTreeObserver.addOnPreDrawListener(this)
     }
 
     override fun onDetachedFromWindow() {
         if (scene.host === this) scene.host = null
-        viewTreeObserver.removeOnPreDrawListener(this)
-        submitRegions(emptyList())
+        lastGeometry = null
         super.onDetachedFromWindow()
     }
 
-    override fun surfaceCreated(holder: SurfaceHolder) { regionsRejected = false }
-    override fun surfaceDestroyed(holder: SurfaceHolder) { lastGeometry = null }
-    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-        val canvas = holder.lockCanvas() ?: return
-        try { canvas.drawColor(android.graphics.Color.TRANSPARENT, PorterDuff.Mode.CLEAR) }
-        finally { holder.unlockCanvasAndPost(canvas) }
-        lastGeometry = null
-        invalidate()
-    }
-
-    private fun submitRegions(regions: List<BlurRegion>) {
-        try {
-            setBlurRegions(regions)
-        } catch (error: RuntimeException) {
-            // Keep the ordinary shade and avoid retrying a rejected request on every frame.
-            if (!regionsRejected) Log.w("ShadeBlurSurface", "Unable to apply blur regions", error)
-            regionsRejected = true
-        }
-    }
-
-    override fun onPreDraw(): Boolean {
-        if (regionsRejected || !holder.surface.isValid) return true
+    override fun updateRegions(refresh: Boolean) {
         getLocationInWindow(location)
         val viewport = Rect(0f, 0f, width.toFloat(), height.toFloat())
         val geometry = scene.targets.mapNotNull { it.geometry(location[0].toFloat(), location[1].toFloat(), viewport) }
-        if (geometry != lastGeometry) {
+        if (refresh || geometry != lastGeometry) {
             submitRegions(buildList { for (item in geometry) item.target.appendRegions(item, this) })
             lastGeometry = geometry
         }
-        return true
     }
 }
