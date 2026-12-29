@@ -1528,4 +1528,6 @@
     <string name="search_quick_timer">Configurar temporizador</string>
     <string name="search_quick_website">Abrir sitio web</string>
     <string name="search_currency_date">Tipos de referencia del BCE · %1$s</string>
+    <string name="reduce_gesture_area">Reducir el área de gestos</string>
+    <string name="reduce_gesture_area_summary">En la pantalla de inicio, desliza el dedo sobre el icono o el nombre de una aplicación para acceder a sus acciones. Las filas que contienen notificaciones responden en toda su anchura. Desliza el dedo en cualquier otra parte para cambiar de página.</string>
 </resources>
