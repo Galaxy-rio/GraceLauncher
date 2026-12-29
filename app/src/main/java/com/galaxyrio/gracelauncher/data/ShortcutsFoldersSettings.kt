@@ -89,6 +89,7 @@ data class ShortcutsFoldersSettings(
     val indicatorStyle: NotificationIndicatorStyle = NotificationIndicatorStyle(),
     val appStackGestures: Map<PopupGesture, PopupGestureActions> = mapOf(
         PopupGesture.SwipeLeft to swipeLeft, PopupGesture.SwipeRight to swipeRight),
+    val reduceGestureArea: Boolean = false,
 ) {
     fun gesture(gesture: PopupGesture, scope: PopupGestureScope = PopupGestureScope.List): PopupGestureActions = when (scope) {
         PopupGestureScope.InsidePopup -> insideGestures[gesture] ?: DefaultInsideGestures.getValue(gesture)
@@ -134,6 +135,7 @@ data class ShortcutsFoldersSettings(
         .put("appStackGestures", JSONObject().apply {
             PopupGestureScope.AppStack.gestures.forEach { put(it.id, gesture(it, PopupGestureScope.AppStack).json()) }
         })
+        .put("reduceGestureArea", reduceGestureArea)
         .put("notificationActions", notificationActions)
         .put("notificationDirectReply", notificationDirectReply)
         .put("notificationSuggestedReplies", notificationSuggestedReplies)
@@ -168,6 +170,7 @@ data class ShortcutsFoldersSettings(
                 appStackGestures = mapOf(
                     PopupGesture.SwipeLeft to PopupGestureActions.decode(stack?.optJSONArray("swipeLeft"), left),
                     PopupGesture.SwipeRight to PopupGestureActions.decode(stack?.optJSONArray("swipeRight"), right)),
+                reduceGestureArea = json.optBoolean("reduceGestureArea", false),
                 insideGestures = if (inside == null) PopupGestureActions.legacyInsideGestures(left, right,
                     json.optBoolean("notificationSwipeRightDismiss", true))
                 else PopupGesture.entries.associateWith { gesture ->

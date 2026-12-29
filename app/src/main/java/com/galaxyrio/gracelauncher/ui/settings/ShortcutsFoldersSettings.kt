@@ -62,21 +62,27 @@ internal fun ShortcutsFoldersSettingsScreen(uiState: LauncherUiState, actions: L
             }
             animatedSettingsItem("popup_gestures_heading") { SettingsHeading(stringResource(R.string.popup_gestures_heading)) }
             animatedSettingsItem("open_list_gesture") {
-                SettingsActionItem(stringResource(R.string.popup_list_gesture), null, 0, 3, "open_list_gesture",
+                SettingsActionItem(stringResource(R.string.popup_list_gesture), null, 0, 4, "open_list_gesture",
                     leading = { SettingsIcon(R.drawable.ms_format_list_bulleted) }) {
                     navigate(SettingsPage.ListPopupGestures)
                 }
             }
             animatedSettingsItem("open_inside_popup_gesture") {
-                SettingsActionItem(stringResource(R.string.popup_inside_gesture), null, 1, 3, "open_inside_popup_gesture",
+                SettingsActionItem(stringResource(R.string.popup_inside_gesture), null, 1, 4, "open_inside_popup_gesture",
                     leading = { SettingsIcon(R.drawable.ms_touch_app) }) {
                     navigate(SettingsPage.InsidePopupGestures)
                 }
             }
             animatedSettingsItem("open_app_stack_gesture") {
-                SettingsActionItem(stringResource(R.string.app_stack_gestures), null, 2, 3, "open_app_stack_gesture",
+                SettingsActionItem(stringResource(R.string.app_stack_gestures), null, 2, 4, "open_app_stack_gesture",
                     leading = { SettingsIcon(R.drawable.ms_steppers) }) {
                     navigate(SettingsPage.AppStackGestures)
+                }
+            }
+            animatedSettingsItem("reduce_gesture_area") {
+                SettingsToggleItem(stringResource(R.string.reduce_gesture_area), stringResource(R.string.reduce_gesture_area_summary),
+                    settings.reduceGestureArea, 3, 4, "reduce_gesture_area", leading = { SettingsIcon(R.drawable.ms_crop) }) { value ->
+                    actions.updateSettings { it.copy(shortcutsFolders = it.shortcutsFolders.copy(reduceGestureArea = value)) }
                 }
             }
             animatedSettingsItem("popup_advanced_heading") { SettingsHeading(stringResource(R.string.settings_advanced)) }

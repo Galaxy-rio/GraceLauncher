@@ -54,6 +54,7 @@ class PopupGestureSettingsTest {
                             LauncherAppRow(app.copy(label = "Item $index"), {}, {},
                                 modifier = Modifier.height(64.dp).testTag("popup_row_$index"),
                                 gestures = AppRowGestures(
+                                    reduceGestureArea = settings.reduceGestureArea,
                                     onDrag = { _, _, expanded -> expansions.add(expanded) },
                                     onDragEnd = { ends.add(it) },
                                     onOpenFirst = if (PopupGestureAction.OpenFirstItem in settings.swipeLeft.selected) ({ _, _ -> firstLaunches++ }) else null,
@@ -99,6 +100,19 @@ class PopupGestureSettingsTest {
         }
     }
 
+    @Test fun reducedAreaStillLetsTheListScrollFromWhitespace() {
+        settings = settings.copy(reduceGestureArea = true)
+        showRows()
+        compose.onNodeWithTag("popup_row_4").performTouchInput {
+            val start = Offset(width * .85f, centerY)
+            swipe(start, start - Offset(40.dp.toPx(), 140.dp.toPx()), 400)
+        }
+        compose.runOnIdle {
+            assertTrue(expansions.isEmpty())
+            assertTrue(list.firstVisibleItemIndex > 0 || list.firstVisibleItemScrollOffset > 0)
+        }
+    }
+
     @Test fun changedThresholdAppliesToRowsAndLeftActionStillWorks() {
         showRows()
         compose.runOnIdle { settings = settings.copy(popupSwipeDistanceDp = 32, popupSwipeAngleDegrees = 20) }
@@ -136,6 +150,38 @@ class PopupGestureSettingsTest {
         }
         compose.onNodeWithTag("shortcut_popup").assertIsDisplayed()
     }
+
+    @Test fun reducingHomeGestureAreaKeepsFullWidthSwipesInTheDrawer() {
+        val state = LauncherUiState(apps = listOf(app), isLoadingApps = false, isLoadingSettings = false)
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherScreen(state.copy(settings = state.settings.copy(shortcutsFolders = settings.copy(reduceGestureArea = true))),
+                    onDateClick = {}, onClockClick = {}, onLaunchApp = {}, onToggleFavorite = {}, initialDrawerOpen = true)
+            }
+        }
+        compose.onNodeWithTag("app:${app.key}").performTouchInput {
+            swipe(Offset(width * .65f, centerY), Offset(width * .95f, centerY), 200)
+        }
+        compose.onNodeWithTag("shortcut_popup").assertIsDisplayed()
+    }
+
+    @Test fun reduceGestureAreaDefaultsOffAndPreservesTheOtherPopupOptions() {
+        var state by mutableStateOf(LauncherUiState())
+        val initial = state.settings.shortcutsFolders
+        val actions = LauncherActions(updateSettings = { update -> state = state.copy(settings = update(state.settings)) })
+        compose.setContent {
+            GraceLauncherTheme(dynamicColor = false) {
+                LauncherSettingsScreen(state, actions, onBack = {}, initialPage = "ShortcutsFolders")
+            }
+        }
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("reduce_gesture_area"))
+        val toggle = compose.onNodeWithTag("reduce_gesture_area")
+        toggle.assertIsDisplayed().assertIsOff().performClick().assertIsOn()
+        compose.runOnIdle { assertEquals(initial.copy(reduceGestureArea = true), state.settings.shortcutsFolders) }
+        toggle.performClick().assertIsOff()
+        compose.runOnIdle { assertEquals(initial, state.settings.shortcutsFolders) }
+    }
+
     @Test fun labNavigationSlidersAndIndependentResets() {
         var state by mutableStateOf(LauncherUiState())
         val actions = LauncherActions(updateSettings = { update ->

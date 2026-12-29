@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.data.PopupGesture
 import com.galaxyrio.gracelauncher.data.PopupGestureAction
 import com.galaxyrio.gracelauncher.data.ShortcutsFoldersSettings
+import kotlin.math.abs
 
 /** Shared by the whole row and each notification's separate, stationary touch region. */
 @Composable
@@ -26,6 +27,7 @@ internal fun Modifier.popupRowGestureInput(
     onPopupDrag: ((Boolean) -> Unit)? = null,
     onPopupDragEnd: (Boolean) -> Unit = {},
     onPull: (Float, Boolean) -> Unit = { _, _ -> },
+    inSwipeArea: (Float) -> Boolean = { true },
     canStart: (Offset) -> Boolean = { true },
 ): Modifier {
     val currentResolve by rememberUpdatedState(resolve)
@@ -34,14 +36,32 @@ internal fun Modifier.popupRowGestureInput(
     val currentDrag by rememberUpdatedState(onPopupDrag)
     val currentEnd by rememberUpdatedState(onPopupDragEnd)
     val currentPull by rememberUpdatedState(onPull)
+    val currentArea by rememberUpdatedState(inSwipeArea)
     val currentCanStart by rememberUpdatedState(canStart)
     val leftEnabled = enabled && resolve(PopupGesture.SwipeLeft) != null
     val rightEnabled = enabled && resolve(PopupGesture.SwipeRight) != null
     return pointerInput(key, enabled) {
         if (!enabled) return@pointerInput
         awaitEachGesture {
-            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            currentPrepare()
+            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            if (currentArea(down.position.x)) {
+                currentPrepare()
+            } else {
+                // Let the pager and vertical list claim motion first. With both side
+                // pages off an unclaimed horizontal drag must not turn into a tap.
+                awaitPointerEvent(PointerEventPass.Final) // Skip DOWN.
+                val slop = viewConfiguration.touchSlop
+                while (true) {
+                    val change = awaitPointerEvent(PointerEventPass.Final).changes
+                        .firstOrNull { it.id == down.id } ?: break
+                    if (!change.pressed || change.isConsumed) break
+                    val delta = change.position - down.position
+                    if (abs(delta.x) > slop || abs(delta.y) > slop) {
+                        if (abs(delta.x) > abs(delta.y)) change.consume()
+                        break
+                    }
+                }
+            }
         }
     }.pointerInput(key, enabled, leftEnabled, rightEnabled, settings) {
         if (!enabled || (!leftEnabled && !rightEnabled)) return@pointerInput
@@ -58,7 +78,7 @@ internal fun Modifier.popupRowGestureInput(
                 extraDistance = settings.popupSwipeDistanceDp.coerceIn(0, 48).dp.toPx(),
                 maxAngleDegrees = settings.popupSwipeAngleDegrees.coerceIn(10, 90),
                 leftEnabled = leftEnabled, rightEnabled = rightEnabled,
-                canStart = { currentCanStart(it) },
+                canStart = { currentArea(it.x) && currentCanStart(it) },
                 onDragStart = { reset(); currentPull(0f, true) },
                 onDragCancel = { if (popup.revealed) currentEnd(false); reset() },
                 onDragEnd = {

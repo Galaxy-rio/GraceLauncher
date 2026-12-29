@@ -1017,6 +1017,8 @@
     <string name="popups_title">弹窗与通知</string>
     <string name="popup_list_gesture">列表手势</string>
     <string name="popup_inside_gesture">弹窗内的手势</string>
+    <string name="reduce_gesture_area">缩小手势范围</string>
+    <string name="reduce_gesture_area_summary">在主屏幕上，横滑应用图标或名称所在区域可触发应用手势。有通知时整行有效。横滑其余区域可切换页面。</string>
     <string name="shortcuts_folders_enable">启用应用弹窗</string>
     <string name="popup_silent_notifications">静默通知</string>
     <string name="popup_normal_notifications">普通通知</string>

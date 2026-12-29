@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.*
@@ -225,6 +226,53 @@ class ScreenHeightNavigationTest {
         }
         compose.onNodeWithTag("widget_screen").assertIsDisplayed()
         pressBack()
+        compose.onNodeWithTag("home_content").assertIsDisplayed()
+    }
+
+    @Test fun reducedGestureAreaLetsFavoriteRowWhitespacePageBothWays() {
+        // Make both directions open a popup so an unavailable shortcut cannot
+        // accidentally let the pager take over and give a false positive.
+        val gestures = ShortcutsFoldersSettings(
+            swipeLeft = PopupGestureActions(selected = setOf(PopupGestureAction.OpenPopup)))
+        state = state.copy(favoriteKeys = setOf(app.key), favoriteOrder = listOf(app.key),
+            settings = state.settings.copy(clockEnabled = false, calendarAgenda = false, mediaPlayer = false,
+                feedScreen = FeedScreenSettings(enabled = true), shortcutsFolders = gestures))
+        show()
+        val row = compose.onNodeWithTag("app:${app.key}")
+        val popup = compose.onNodeWithTag("shortcut_popup")
+        fun swipeFromWhitespace() {
+            row.assertIsDisplayed().performTouchInput {
+                swipeWithVelocity(Offset(width * .62f, centerY), Offset(width * .92f, centerY),
+                    endVelocity = width * 3f, durationMillis = 100)
+            }
+        }
+        swipeFromWhitespace()
+        popup.assertIsDisplayed().performSemanticsAction(SemanticsActions.Dismiss)
+        compose.runOnIdle {
+            state = state.copy(settings = state.settings.copy(shortcutsFolders = gestures.copy(reduceGestureArea = true)))
+        }
+        row.performTouchInput { swipe(Offset(28.dp.toPx(), centerY), center, 250) }
+        popup.assertIsDisplayed().performSemanticsAction(SemanticsActions.Dismiss)
+
+        swipeFromWhitespace()
+        popup.assertDoesNotExist()
+        compose.onNodeWithTag("feed_screen").assertIsDisplayed()
+        pressBack()
+        row.assertIsDisplayed().performTouchInput { swipeLeft() }
+        popup.assertDoesNotExist()
+        compose.onNodeWithTag("widget_screen").assertIsDisplayed()
+    }
+
+    @Test fun swipingOutsideTheReducedAreaDoesNotLaunchTheAppWhenPagingIsDisabled() {
+        state = state.copy(favoriteKeys = setOf(app.key), favoriteOrder = listOf(app.key),
+            settings = state.settings.copy(clockEnabled = false, calendarAgenda = false, mediaPlayer = false,
+                feedScreen = FeedScreenSettings(enabled = false), widgetScreen = WidgetScreenSettings(enabled = false),
+                shortcutsFolders = ShortcutsFoldersSettings(reduceGestureArea = true)))
+        show()
+        compose.onNodeWithTag("app:${app.key}").performTouchInput {
+            swipe(center, Offset(width * .9f, centerY), 180)
+        }
+        compose.onNodeWithTag("shortcut_popup").assertDoesNotExist()
         compose.onNodeWithTag("home_content").assertIsDisplayed()
     }
 

@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -253,6 +254,7 @@ fun LauncherAppRow(
         modifier = modifier,
         highlighted = highlighted,
         notifications = previews,
+        hasNotifications = visible.isNotEmpty(),
         notificationIndicators = indicators,
         notificationBadgeCount = badgeCount,
         usageText = usageText,
@@ -338,6 +340,7 @@ private fun LauncherRow(
     popupsEnabled: Boolean = true,
     onSwipeLeft: ((Rect) -> Unit)? = null,
     notifications: List<AppNotification> = emptyList(),
+    hasNotifications: Boolean = notifications.isNotEmpty(),
     showLabel: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
     animationComponents: List<android.content.ComponentName> = emptyList(),
@@ -379,6 +382,21 @@ private fun LauncherRow(
     val framed = NotificationIndicator.Outline in notificationIndicators || NotificationIndicator.Shade in notificationIndicators
     val iconOnly = !labelVisible && notifications.isEmpty()
     val scaledIconSize = LauncherRowIconSize * (appearance.iconSize / 100f)
+    // One continuous strip from the leading edge, including the icon/name gap
+    // and all vertical padding. Only the name's measured width varies per row.
+    val reduced = gestureActions.reduceGestureArea && !hasNotifications
+    val labelWidth = if (reduced && labelVisible) remember(rowKey) { mutableFloatStateOf(0f) } else null
+    val fixedWidth = if (reduced) with(LocalDensity.current) {
+        LauncherLayout.ContentInset.roundToPx() + 12.dp.toPx() +
+            (if (hideIcon) 0 else scaledIconSize.roundToPx()) +
+            (if (!hideIcon && labelVisible) list.iconNameGap.dp.roundToPx() else 0)
+    } else 0f
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    fun inSwipeArea(x: Float): Boolean {
+        if (!reduced) return true
+        val fromStart = if (rtl) (rowCoordinates?.size?.width ?: return true) - x else x
+        return fromStart <= fixedWidth + (labelWidth?.floatValue ?: 0f)
+    }
     val frameSize = scaledIconSize + AppStackInset.dp * 2
     val outlineRadius = popupSettings.indicatorStyle.outlineRadiusDp?.takeIf { NotificationIndicator.Outline in notificationIndicators }?.dp
     val rowPadding = (list.appSpacing / 2f).dp
@@ -422,6 +440,7 @@ private fun LauncherRow(
                 resolve = { resolve(it) }, perform = { perform(it) }, prepare = onPrepare,
                 onPopupDrag = { onDrag(iconBounds(), it) }, onPopupDragEnd = onDragEnd,
                 onPull = { distance, active -> pull = distance; dragging = active },
+                inSwipeArea = { x -> inSwipeArea(x) },
                 canStart = { position ->
                     if (gestureActions.onGesture == null || notifications.isEmpty()) true else {
                         val touch = position + rowBounds().topLeft
@@ -475,6 +494,13 @@ private fun LauncherRow(
                     onOpenPopup = { onPrepare(); onOpen(iconBounds()) },
                     buttonEnabled = inputEnabled, buttonTag = "notification_arrow:$rowKey", openDescription = openDescription,
                     usageText = usageText,
+                    onLabelLayout = labelWidth?.let { width ->
+                        { layout ->
+                            // Usage statistics share the Text, but are not part of the name.
+                            width.floatValue = if (usageText == null) layout.size.width.toFloat()
+                            else layout.getPathForRange(0, label.length).getBounds().width
+                        }
+                    },
                     labelModifier = Modifier.testTag("$rowKey:label").then(
                         if (hideIcon) Modifier.onGloballyPositioned { iconCoordinates = it }
                             .then(if (animationComponents.isNotEmpty())
@@ -512,6 +538,7 @@ internal fun RowScope.AppNotificationRowContent(
     buttonTag: String,
     openDescription: String,
     labelModifier: Modifier = Modifier,
+    onLabelLayout: ((TextLayoutResult) -> Unit)? = null,
     onWallpaper: Boolean = true,
     maxLines: Int = 1,
     usageText: String? = null,
@@ -549,7 +576,7 @@ internal fun RowScope.AppNotificationRowContent(
             val notificationTimeText = notifications.firstOrNull()?.let { " · ${notificationTime(it.postedAt)}" }.orEmpty()
             val labelContent: @Composable (Modifier) -> Unit = { contentModifier ->
                 if (usageText == null && notificationTimeText.isEmpty()) {
-                    Text(label, modifier = contentModifier.then(labelModifier), style = style,
+                    Text(label, modifier = contentModifier.then(labelModifier), style = style, onTextLayout = onLabelLayout,
                         maxLines = maxLines, overflow = TextOverflow.Ellipsis)
                 } else {
                     val labelText = buildAnnotatedString {
@@ -566,7 +593,7 @@ internal fun RowScope.AppNotificationRowContent(
                     if (usageText == null) Text(labelText, modifier = contentModifier.then(labelModifier), style = style,
                         maxLines = maxLines, overflow = TextOverflow.Ellipsis)
                     else Box(contentModifier.testTag("favorite_usage")) {
-                        Text(labelText, modifier = labelModifier, style = style,
+                        Text(labelText, modifier = labelModifier, style = style, onTextLayout = onLabelLayout,
                             maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -646,4 +673,5 @@ data class AppRowGestures(
     val onOpenFirst: ((LauncherApp, Rect) -> Unit)? = null,
     val resolveGesture: ((LauncherApp, PopupGesture, AppNotification?) -> PopupGestureAction?)? = null,
     val onGesture: ((LauncherApp, PopupGesture, Rect, AppNotification?) -> Unit)? = null,
+    val reduceGestureArea: Boolean = false,
 )

@@ -1252,6 +1252,7 @@ internal fun LauncherScreen(
         onPrepare = actions.prepareShortcuts,
         onLaunchAt = actions.launchAppAt,
         popupsEnabled = popupSettings.enabled,
+        reduceGestureArea = !fromList && popupSettings.reduceGestureArea,
         resolveGesture = { owner, gesture, notification ->
             uiState.resolvePopupGesture(owner, gesture, notification, cachedShortcuts = actions.gestureShortcuts)
         },

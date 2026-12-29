@@ -636,7 +636,7 @@ class LauncherSettingsPersistenceTest {
                 selected = setOf(PopupGestureAction.OpenFirstItem, PopupGestureAction.DismissFirstNotification)),
             doubleTap = PopupGestureActions(selected = setOf(PopupGestureAction.OpenFirstNotification)),
             silentNotifications = NotificationDisplay.ExpandedOnly, normalNotifications = NotificationDisplay.Hidden,
-            popupSwipeDistanceDp = 24, popupSwipeAngleDegrees = 30,
+            popupSwipeDistanceDp = 24, popupSwipeAngleDegrees = 30, reduceGestureArea = true,
             singleLineNotificationPreviews = true, multipleAppNotificationPreviews = true)
         assertEquals(options, ShortcutsFoldersSettings.decode(options.encode()))
         val clamped = ShortcutsFoldersSettings.decode("""{"popupSwipeDistanceDp":-1,"popupSwipeAngleDegrees":100}""")
@@ -658,6 +658,7 @@ class LauncherSettingsPersistenceTest {
         assertEquals(setOf(PopupGestureAction.OpenPopup), partial.swipeLeft.selected)
         assertFalse(oldOptions.singleLineNotificationPreviews)
         assertFalse(oldOptions.multipleAppNotificationPreviews)
+        assertFalse(oldOptions.reduceGestureArea)
         val upgraded = ShortcutsFoldersSettings.decode("""{"notificationSwipeRightDismiss":false,"swipeLeft":[
             {"action":"dismissAllNotifications","enabled":true,"confirmMultipleApps":true}]}""")
         val inside = PopupGestureScope.InsidePopup

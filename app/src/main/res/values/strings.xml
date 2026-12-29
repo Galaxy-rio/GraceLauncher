@@ -1024,6 +1024,8 @@
     <string name="popups_title">Pop-ups &amp; Notifications</string>
     <string name="popup_list_gesture">Gestures in lists</string>
     <string name="popup_inside_gesture">Gestures inside pop-ups</string>
+    <string name="reduce_gesture_area">Reduce gesture area</string>
+    <string name="reduce_gesture_area_summary">On the home screen, swipe across an app icon or name for app actions. Rows with notifications respond across their full width. Swipe elsewhere to switch pages.</string>
     <string name="shortcuts_folders_enable">Enable app pop-ups</string>
     <string name="popup_silent_notifications">Silent notifications</string>
     <string name="popup_normal_notifications">Normal notifications</string>
