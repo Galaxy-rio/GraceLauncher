@@ -26,7 +26,17 @@ internal fun renamedAppKeys(saved: Iterable<String>, installed: Collection<Strin
         .mapNotNull { key -> byPackage[key.substringBefore('/')]?.singleOrNull()?.let { key to it } }.toMap()
 }
 
-/** Replaces whole app keys in a stored value: the value itself, or any string inside JSON. */
+/** Every app key saved in the settings, so an app that is only used by one of them is followed too. */
+internal fun LauncherSettings.savedAppKeys(): List<String> =
+    listOfNotNull(mediaAppKey, clockAppKey, weatherConnection.appKey) +
+        appCategories.orEmpty().flatMap { it.itemKeys } +
+        listOf(graceButton, homeGestures).flatMap { gestures ->
+            GraceButtonGesture.entries.mapNotNull { gestures.target(it).itemKey }
+        } +
+        privateSpace.appOrder + workProfile.appOrder +
+        search.recentAppKeys + search.appUseCounts.keys + search.customShortcuts.mapNotNull { it.appKey }
+
+/** Replaces whole app keys in a stored value: the value itself, or any string inside JSON, also as an "app:" target. */
 internal fun renameValue(value: String, renames: Map<String, String>): String {
     // JSON escapes '/', so look for the package part.
     if (renames.keys.none { it.substringBefore('/') in value }) return value
@@ -38,7 +48,8 @@ internal fun renameValue(value: String, renames: Map<String, String>): String {
     fun walk(node: Any?): Any? = when (node) {
         is JSONObject -> JSONObject().also { out -> node.keys().forEach { k -> out.put(walk(k) as String, walk(node.get(k))) } }
         is JSONArray -> JSONArray().also { out -> for (i in 0 until node.length()) out.put(walk(node.get(i))) }
-        is String -> (renames[node] ?: node).also { if (it != node) changed = true }
+        is String -> (renames[node] ?: renames[node.removePrefix("app:")]?.let { "app:$it" } ?: node)
+            .also { if (it != node) changed = true }
         else -> node
     }
     val result = walk(parsed)
