@@ -2,6 +2,9 @@ package com.galaxyrio.gracelauncher.data
 
 import org.json.JSONObject
 
+/** What a tap on the home clock opens. Android has no standard action for other clock tabs. */
+enum class ClockTab { AppDefault, Alarms, Timers }
+
 /** One hosted widget. Zero height means the provider's default; zero offset means home default. */
 data class HomeLayout(
     val topOffsetDp: Float = 0f,
@@ -28,13 +31,14 @@ data class HomeLayout(
     val enabled: Boolean = true,
     val disableScrolling: Boolean = false,
     val disableStretch: Boolean = false,
+    val clockTab: ClockTab = ClockTab.AppDefault,
 ) {
     val hasWidget: Boolean get() = widgetId >= 0
 
     fun withoutWidget() = HomeLayout(topOffsetDp = topOffsetDp, homeOrder = homeOrder,
         baselineEnabled = baselineEnabled, clockCalendarEnabled = clockCalendarEnabled,
         baselineOffsetDp = baselineOffsetDp, editingLocked = editingLocked, enabled = enabled,
-        disableScrolling = disableScrolling, disableStretch = disableStretch)
+        disableScrolling = disableScrolling, disableStretch = disableStretch, clockTab = clockTab)
 
     fun encode(): String = JSONObject().apply {
         put("topOffsetDp", topOffsetDp.takeIf { it.isFinite() }?.coerceIn(-1200f, 1200f) ?: 0f)
@@ -55,6 +59,7 @@ data class HomeLayout(
         put("enabled", enabled)
         put("disableScrolling", disableScrolling)
         put("disableStretch", disableStretch)
+        put("clockTab", clockTab.name)
         baselineOffsetDp?.takeIf { it.isFinite() }?.let { put("baselineOffsetDp", it.coerceIn(0f, 1600f)) }
     }.toString()
 
@@ -88,6 +93,7 @@ data class HomeLayout(
                 enabled = data.optBoolean("enabled", true),
                 disableScrolling = data.optBoolean("disableScrolling", false),
                 disableStretch = data.optBoolean("disableStretch", false),
+                clockTab = ClockTab.entries.firstOrNull { it.name == data.optString("clockTab") } ?: ClockTab.AppDefault,
                 baselineOffsetDp = data.optDouble("baselineOffsetDp", Double.NaN).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 1600f),
             )
         }.getOrDefault(HomeLayout())

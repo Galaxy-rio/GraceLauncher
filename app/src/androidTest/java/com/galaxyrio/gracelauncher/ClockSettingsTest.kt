@@ -8,6 +8,7 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.galaxyrio.gracelauncher.data.ClockTab
 import com.galaxyrio.gracelauncher.data.LauncherApp
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
@@ -93,6 +94,20 @@ class ClockSettingsTest {
         compose.onNodeWithTag("settings_clock").assertTextContains(clock.label).performClick()
         compose.onNodeWithTag("clock_default_app").performScrollTo().performClick().assertIsSelected()
         compose.runOnIdle { assertNull(state.settings.clockAppKey) }
+    }
+
+    @Test fun tabChoiceStartsAtAppDefaultAndIsSaved() {
+        showSettings()
+        compose.onNodeWithTag("clock_tab:AppDefault").assertIsSelected()
+        compose.onNodeWithTag("clock_app:${clock.key}").performScrollTo().performClick()
+        compose.onNodeWithTag("clock_tab:AppDefault").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("clock_tab:Timers").performClick().assertIsSelected()
+        compose.runOnIdle {
+            assertEquals(ClockTab.Timers, state.settings.homeLayout.clockTab)
+            assertEquals(clock.key, state.settings.clockAppKey)
+            state = state.copy(settings = state.settings.copy(clockAppKey = "profile:10:test.clock/ClockActivity"))
+        }
+        compose.onNodeWithTag("clock_tab:Timers").assertDoesNotExist()
     }
 
     @Test fun searchIncludesOriginalNamesAndDefaultStaysAvailable() {

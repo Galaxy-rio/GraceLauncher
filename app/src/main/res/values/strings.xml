@@ -235,6 +235,11 @@
     <string name="clock_action">%1$s. Open clock</string>
     <string name="settings_clock">Clock</string>
     <string name="clock_choose_app_description">Choose which app opens when you tap the home screen clock.</string>
+    <string name="clock_tap_opens">When tapped, open</string>
+    <string name="clock_tap_app_default">App default</string>
+    <string name="clock_tap_alarms">Alarms</string>
+    <string name="clock_tap_timers">Timers</string>
+    <string name="clock_tap_opens_note">App default opens the clock app like its icon does. Some clock apps don’t support every option.</string>
     <string name="clock_default_app">Default clock app</string>
     <string name="clock_default_unavailable">No default clock app found. Please choose one in Settings.</string>
     <string name="clock_app_unavailable">Couldn’t open the clock app. Please choose one in Settings.</string>

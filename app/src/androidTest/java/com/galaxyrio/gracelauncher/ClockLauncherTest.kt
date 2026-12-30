@@ -7,6 +7,7 @@ import android.content.Intent
 import android.provider.AlarmClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.galaxyrio.gracelauncher.data.ClockTab
 import com.galaxyrio.gracelauncher.platform.ClockLaunchResult
 import com.galaxyrio.gracelauncher.platform.ClockLauncher
 import org.junit.Assert.assertEquals
@@ -16,19 +17,23 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class ClockLauncherTest {
-    private class RecordingContext(private val failure: Exception? = null) :
+    /** [failingActions] limits the failure to those actions; null fails every launch. */
+    private class RecordingContext(
+        private val failure: Exception? = null,
+        private val failingActions: Set<String>? = null,
+    ) :
         ContextWrapper(InstrumentationRegistry.getInstrumentation().targetContext) {
         val launches = mutableListOf<Intent>()
 
         override fun startActivity(intent: Intent) {
             launches += intent
-            failure?.let { throw it }
+            failure?.takeIf { failingActions == null || intent.action in failingActions }?.let { throw it }
         }
     }
 
     @Test fun alwaysAttemptsTheUnrestrictedStandardIntentFirst() {
         val context = RecordingContext()
-        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context))
+        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context, tab = ClockTab.Alarms))
         val intent = context.launches.single()
         assertEquals(AlarmClock.ACTION_SHOW_ALARMS, intent.action)
         assertNull(intent.component)
@@ -38,13 +43,13 @@ class ClockLauncherTest {
 
     @Test fun missingHandlerIsReportedWithoutTryingAnotherAlarmIntent() {
         val context = RecordingContext(ActivityNotFoundException("No clock handler"))
-        assertEquals(ClockLaunchResult.NoHandler, ClockLauncher.open(context))
+        assertEquals(ClockLaunchResult.NoHandler, ClockLauncher.open(context, tab = ClockTab.Alarms))
         assertEquals(1, context.launches.size)
     }
 
     @Test fun permissionFailureIsNotMisreportedAsAMissingApp() {
         val context = RecordingContext(SecurityException("Clock activity is protected"))
-        assertEquals(ClockLaunchResult.Failed, ClockLauncher.open(context))
+        assertEquals(ClockLaunchResult.Failed, ClockLauncher.open(context, tab = ClockTab.Alarms))
         assertEquals(1, context.launches.size)
     }
 
@@ -63,6 +68,44 @@ class ClockLauncherTest {
         assertEquals(ClockLaunchResult.NoHandler, ClockLauncher.open(context, "removed/removed.Clock"))
         assertEquals(1, context.launches.size)
         assertEquals(Intent.ACTION_MAIN, context.launches.single().action)
+    }
+
+    @Test fun timersFallBackToAlarmsOnlyWhenMissingOrProtected() {
+        val supported = RecordingContext()
+        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(supported, tab = ClockTab.Timers))
+        assertEquals(listOf(AlarmClock.ACTION_SHOW_TIMERS), supported.launches.map { it.action })
+        listOf(ActivityNotFoundException(), SecurityException()).forEach { failure ->
+            val context = RecordingContext(failure, setOf(AlarmClock.ACTION_SHOW_TIMERS))
+            assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context, tab = ClockTab.Timers))
+            assertEquals(listOf(AlarmClock.ACTION_SHOW_TIMERS, AlarmClock.ACTION_SHOW_ALARMS), context.launches.map { it.action })
+        }
+    }
+
+    @Test fun selectedClockReceivesTheTabActionInItsOwnPackage() {
+        mapOf(ClockTab.Alarms to AlarmClock.ACTION_SHOW_ALARMS, ClockTab.Timers to AlarmClock.ACTION_SHOW_TIMERS).forEach { (tab, action) ->
+            val context = RecordingContext()
+            assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context, "selected.clock/selected.clock.Main", tab))
+            val intent = context.launches.single()
+            assertEquals(action, intent.action)
+            assertEquals("selected.clock", intent.`package`)
+        }
+    }
+
+    @Test fun selectedClockOpensNormallyWhenItsTabIsMissingOrProtected() {
+        listOf(ActivityNotFoundException(), SecurityException()).forEach { failure ->
+            val context = RecordingContext(failure, setOf(AlarmClock.ACTION_SHOW_TIMERS))
+            assertEquals(ClockLaunchResult.Opened,
+                ClockLauncher.open(context, "selected.clock/selected.clock.Main", ClockTab.Timers))
+            assertEquals(2, context.launches.size)
+            assertEquals(ComponentName("selected.clock", "selected.clock.Main"), context.launches.last().component)
+        }
+    }
+
+    /** Holds on any device: without a default clock, the alarm action is the only attempt. */
+    @Test fun appDefaultEndsWithTheAlarmActionWhenTheClockCannotBeLaunched() {
+        val context = RecordingContext(ActivityNotFoundException(), setOf(Intent.ACTION_MAIN))
+        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context))
+        assertEquals(AlarmClock.ACTION_SHOW_ALARMS, context.launches.last().action)
     }
 
     @Test fun malformedSavedChoiceFailsSafely() {
