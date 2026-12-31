@@ -38,7 +38,7 @@ data class LauncherSettings(
     val weatherForecastDays: Int = 7,
     val weatherLocationId: String? = null,
     val weatherConnection: WeatherConnectionPreferences = WeatherConnectionPreferences(),
-    /** null delegates to Android's standard SHOW_ALARMS action. */
+    /** null delegates to Android's default clock app; [HomeLayout.clockTab] picks what it shows. */
     val clockAppKey: String? = null,
     val clockStyle: ClockStyle = ClockStyle(),
     val agendaAppearance: AgendaAppearance = AgendaAppearance(),

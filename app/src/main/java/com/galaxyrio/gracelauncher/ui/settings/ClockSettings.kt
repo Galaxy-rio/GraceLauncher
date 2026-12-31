@@ -18,6 +18,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.galaxyrio.gracelauncher.R
+import com.galaxyrio.gracelauncher.data.ClockTab
 import com.galaxyrio.gracelauncher.ui.LauncherActions
 import com.galaxyrio.gracelauncher.ui.LauncherUiState
 import com.galaxyrio.gracelauncher.ui.components.AppSelectionList
@@ -32,6 +33,9 @@ internal fun clockAppSummary(uiState: LauncherUiState): String =
 /** Choosing a target persists a preference; it never launches the selected app. */
 @Composable
 internal fun ClockSettings(uiState: LauncherUiState, actions: LauncherActions, onBack: () -> Unit, onAppearance: () -> Unit = {}) {
+    val canEdit = LocalSettingsStorageState.current.canEdit
+    // Other profiles' apps can only be opened through their launcher activity.
+    val showTabs = uiState.settings.clockAppKey?.startsWith("profile:") != true
     AppSelectionSettings(
         uiState, actions, onBack, title = stringResource(R.string.settings_clock), tag = "clock",
         selectedKey = uiState.settings.clockAppKey, showDefault = true,
@@ -42,9 +46,26 @@ internal fun ClockSettings(uiState: LauncherUiState, actions: LauncherActions, o
             item { SettingsFeatureBanner(stringResource(R.string.clock_enable), uiState.settings.clockEnabled, "clock_enabled") { enabled ->
                 actions.updateSettings { it.copy(clockEnabled = enabled) }
             } }
+            if (showTabs) item {
+                SettingsHeading(stringResource(R.string.clock_tap_opens))
+                DesignerConnectedChoices(ClockTab.entries, uiState.settings.homeLayout.clockTab, canEdit, "clock_tab",
+                    label = { it.label() }, topPadding = 0.dp) { tab ->
+                    actions.updateSettings { it.copy(homeLayout = it.homeLayout.copy(clockTab = tab)) }
+                }
+                Text(stringResource(R.string.clock_tap_opens_note),
+                    Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         },
     )
 }
+
+@Composable
+private fun ClockTab.label(): String = stringResource(when (this) {
+    ClockTab.AppDefault -> R.string.clock_tap_app_default
+    ClockTab.Alarms -> R.string.clock_tap_alarms
+    ClockTab.Timers -> R.string.clock_tap_timers
+})
 
 /** Shared searchable app page for clock targets and the Icon designer preview. */
 @Composable
