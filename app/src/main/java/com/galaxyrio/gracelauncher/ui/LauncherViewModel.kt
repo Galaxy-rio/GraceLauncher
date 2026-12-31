@@ -662,26 +662,35 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         LocalDate.now(), preferences.renames(), preferences.themedIcons, shortcutRepository.hasAccess(), appProfiles,
         appRepository.revision.value, iconPacks.cacheRevision())
 
-    private var renamingApps: Job? = null
-
     /** Some apps rename their launcher activity in every update; move their saved places to the new name. */
-    private fun followRenamedApps(installed: List<String>, favorites: List<String>) {
-        if (renamingApps?.isActive == true) return
+    private fun followRenamedApps(
+        installed: List<LauncherApp>,
+        favorites: List<String>,
+        customLabelKeys: Set<String>,
+        inventoryIsCurrent: () -> Boolean,
+    ) {
+        if (installed.isEmpty()) return
         val state = _uiState.value
         val saved = favorites + state.hiddenAppKeys + state.popups.flatMap { (owner, items) -> items.map { it.key } + owner } +
-            state.settings.savedAppKeys() + itemsSnapshot.icons.keys +
-            preferences.renames().keys + preferences.categories().keys
-        val renames = renamedAppKeys(saved, installed)
+            state.settings.savedAppKeys() + itemsSnapshot.icons.keys + customLabelKeys + state.categories.keys
+        val renames = renamedAppKeys(saved, installed.map { it.key })
         if (renames.isEmpty()) return
-        renamingApps = viewModelScope.launch {
+        // Public and private queries can finish together. Serialize both writes without
+        // dropping either one or tying a transaction to a cancellable catalog refresh.
+        viewModelScope.launch {
             settingsWriteMutex.withLock {
+                if (!inventoryIsCurrent()) return@launch
                 try {
-                    settingsRepository.renameApps(renames)
+                    val removed = settingsRepository.renameApps(renames)
+                    if (removed.isNotEmpty()) {
+                        val host = com.galaxyrio.gracelauncher.platform.HomeWidgetHost(getApplication())
+                        removed.forEach { runCatching { host.deleteAppWidgetId(it) } }
+                    }
                     favoritesStore.renameApps(renames)
                     preferences.renameApps(renames)
                 } catch (error: Exception) {
                     if (error is CancellationException) throw error
-                    Log.w("LauncherViewModel", "Unable to follow renamed apps: ${renames.keys}", error)
+                    Log.w("LauncherViewModel", "Unable to follow renamed apps", error)
                     return@launch
                 }
             }
@@ -972,7 +981,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                     // Optional profile failures are retried by the shared repository. Successful
                     // personal/public rows still become a valid UI revision and disk preview.
                     catalogRefresh.complete(request, request.inputs)
-                    if (catalog.complete) followRenamedApps(apps.map { it.key }, legacyFavorites)
+                    if (catalog.complete) followRenamedApps(apps, legacyFavorites, inputs.renames.keys) {
+                        appRepository.revision.value == inputs.repositoryRevision
+                    }
                     val entries =displayedApps + shortcuts + folderApps + privateFolderApp + workFolderApp + graceButtonApp
                     LauncherCatalogMemory.publish(LauncherCatalogMemory.Snapshot(cacheKey, entryKeys,
                         inputs.repositoryRevision, inputs.iconPackRevision, inputs.profiles, inputs.day, inputs.shortcutAccess, entries, status,
@@ -1014,8 +1025,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 }
                 // This query never disables quiet mode or opens a credential UI.
                 // Some systems suppress locked profiles; retain the last known inventory then.
+                var freshApps: List<LauncherApp>? = null
                 try {
                     val queried = appRepository.loadPrivateApps(user, profile.serial, emptyList())
+                    if (!profile.locked && profile.accessible) freshApps = queried
                     if (queried.isNotEmpty() || !profile.locked) {
                         val previous = privateRawApps.associateBy(LauncherApp::key)
                         privateRawApps = queried.map { app ->
@@ -1063,6 +1076,13 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                         shortcutApps = it.shortcutApps.filterNot(LauncherApp::isPrivateSpace) +
                             savedShortcuts.filter { app -> app.key in it.savedShortcutKeys }.map { app -> app.copy(label = renames[app.key] ?: app.originalLabel) },
                         privateAppsLoading = false) }
+                    // The cached inventory can be stale after a failed query or while locked.
+                    if (freshApps != null) followRenamedApps(freshApps, favoritesStore.savedFavorites().orEmpty(), renames.keys) {
+                        val current = privateSpaceController.state.value
+                        current.user == user && current.serial == profile.serial && current.revision == profile.revision &&
+                            current.lockVersion == profile.lockVersion && !current.locked && current.accessible &&
+                            _uiState.value.settings.privateSpace.enabled
+                    }
                 }
             } catch (error: Exception) {
                 if (error is CancellationException) throw error

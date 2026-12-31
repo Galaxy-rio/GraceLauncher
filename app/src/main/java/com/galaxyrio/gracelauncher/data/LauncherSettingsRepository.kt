@@ -309,11 +309,12 @@ class LauncherSettingsRepository(private val database: LauncherDatabase) {
         return owned.filterNot { it in retained }
     }
 
-    /** Moves saved references to apps whose launcher activity an update renamed ([renamedAppKeys]). */
-    suspend fun renameApps(renames: Map<String, String>) = database.withTransaction {
+    /** Moves saved references and returns widget IDs no longer owned after a pop-up collision. */
+    suspend fun renameApps(renames: Map<String, String>): List<Int> = database.withTransaction {
         fun key(value: String) = renameValue(value, renames)
         fun json(value: String?) = value?.let(::key)
-        dao.readSettings()?.let {
+        val settings = dao.readSettings()
+        settings?.let {
             dao.saveSettings(it.copy(iconDesignJson = json(it.iconDesignJson), mediaAppKey = json(it.mediaAppKey),
                 graceButtonJson = json(it.graceButtonJson), clockAppKey = json(it.clockAppKey), clockStyleJson = json(it.clockStyleJson),
                 weatherConnectionJson = WeatherConnectionPreferences.decode(it.weatherConnectionJson).let { weather ->
@@ -327,17 +328,47 @@ class LauncherSettingsRepository(private val database: LauncherDatabase) {
         }
         dao.replaceHiddenApps(dao.readHiddenApps().map(::key).distinct().map(::HiddenAppEntity))
         val items = database.itemsDao()
-        items.readIcons().filter { key(it.itemKey) != it.itemKey }.forEach {
-            items.resetIcon(it.itemKey)
-            items.saveIcon(it.copy(itemKey = key(it.itemKey)))
+        // Check the original owners so the surviving activity wins regardless of Room row order.
+        val icons = items.readIcons().associateBy { it.itemKey }
+        for ((old, target) in renames) {
+            val icon = icons[old] ?: continue
+            items.resetIcon(old)
+            if (target !in icons) items.saveIcon(icon.copy(itemKey = target))
         }
-        items.readPopups().forEach { popup ->
-            val renamed = AppPopupEntity(key(popup.ownerKey), key(popup.itemsJson))
-            if (renamed == popup) return@forEach
-            if (renamed.ownerKey != popup.ownerKey) items.deletePopup(popup.ownerKey)
-            items.savePopup(renamed)
+        val popups = items.readPopups().associateBy { it.ownerKey }
+        val discarded = mutableSetOf<Int>()
+        for ((owner, popup) in popups) {
+            val target = renames[owner]
+            if (target != null) {
+                items.deletePopup(owner)
+                if (target in popups) {
+                    PopupItem.decode(popup.itemsJson).mapNotNullTo(discarded) { it.widget?.widgetId }
+                    continue
+                }
+            }
+            val renamed = AppPopupEntity(target ?: owner, renamePopupMembers(popup.itemsJson, renames))
+            if (renamed != popup) items.savePopup(renamed)
         }
+        if (discarded.isEmpty()) return@withTransaction emptyList()
+        val retained = items.readPopups().flatMap { PopupItem.decode(it.itemsJson) }
+            .mapNotNull { it.widget?.widgetId }.toSet() + HomeLayout.decode(settings?.homeLayoutJson).widgetId
+        discarded.filterNot { it in retained }
     }
+}
+
+/** Preserve the existing member's position and grid, and never rewrite widget providers or labels. */
+private fun renamePopupMembers(json: String, renames: Map<String, String>): String {
+    if (renames.keys.none { it.substringBefore('/') in json }) return json
+    val members = runCatching { JSONArray(json) }.getOrNull() ?: return json
+    val keys = (0 until members.length()).mapNotNullTo(mutableSetOf()) { members.optJSONObject(it)?.optString("key") }
+    var changed = false
+    for (index in members.length() - 1 downTo 0) {
+        val member = members.optJSONObject(index) ?: continue
+        val target = renames[member.optString("key")] ?: continue
+        if (target in keys) members.remove(index) else member.put("key", target)
+        changed = true
+    }
+    return if (changed) members.toString() else json
 }
 
 private fun LauncherSettingsEntity.toSettings() = LauncherSettings(

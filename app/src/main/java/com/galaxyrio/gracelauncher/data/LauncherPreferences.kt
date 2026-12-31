@@ -50,12 +50,11 @@ class LauncherPreferences(context: Context) {
 
     /** Custom names and categories follow an app whose launcher activity an update renamed. */
     fun renameApps(renames: Map<String, String>) = preferences.edit {
-        preferences.all.forEach { (key, value) ->
-            val prefix = listOf("label:", "category:").firstOrNull(key::startsWith) ?: return@forEach
-            val renamed = renames[key.removePrefix(prefix)] ?: return@forEach
-            if (value is String) {
-                remove(key)
-                putString(prefix + renamed, value)
+        for (prefix in listOf("label:", "category:")) {
+            for ((old, target) in renames) {
+                val value = preferences.getString(prefix + old, null) ?: continue
+                remove(prefix + old)
+                if (!preferences.contains(prefix + target)) putString(prefix + target, value)
             }
         }
     }

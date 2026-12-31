@@ -37,6 +37,22 @@ class RenamedAppsTest {
         assertEquals(mapOf("d/d.Old" to "d/d.New", "profile:10:d/d.Old" to "profile:10:d/d.Work"), renamedAppKeys(saved, installed))
     }
 
+    @Test fun severalMissingActivitiesNeverCompeteForOneTarget() {
+        val installed = listOf("a/a.New", "profile:10:a/a.New", "b/b.New")
+        val saved = listOf("a/a.One", "a/a.Two", "profile:10:a/a.One", "b/b.Old", "b/b.Old", "b/b.New")
+        val expected = mapOf("profile:10:a/a.One" to "profile:10:a/a.New", "b/b.Old" to "b/b.New")
+        assertEquals(expected, renamedAppKeys(saved, installed))
+        assertEquals(expected, renamedAppKeys(saved.reversed(), installed))
+    }
+
+    @Test fun privateOrderNeedsAnInventoryFromTheMatchingProfile() {
+        val old = "profile:15:a/a.Old"
+        val target = "profile:15:a/a.New"
+        val saved = LauncherSettings(privateSpace = ProfileSettings(appOrder = listOf(old))).savedAppKeys()
+        assertTrue(renamedAppKeys(saved, listOf("a/a.New", "profile:10:a/a.New")).isEmpty())
+        assertEquals(mapOf(old to target), renamedAppKeys(saved, listOf(target)))
+    }
+
     @Test fun appsSavedInOnlyOneSettingAreFollowed() {
         fun key(place: String) = "$place/$place.Old"
         val settings = LauncherSettings(
