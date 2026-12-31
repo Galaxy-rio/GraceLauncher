@@ -40,8 +40,8 @@ class ClockRouteTest {
             val context = LocalContext.current
             val clockContext = object : ContextWrapper(context) {
                 override fun startActivity(intent: Intent) {
-                    if (hasHandler || intent.action == AlarmClock.ACTION_SHOW_ALARMS) standardLaunches++
-                    else assertEquals(Intent.ACTION_MAIN, intent.action)
+                    assertEquals(AlarmClock.ACTION_SHOW_ALARMS, intent.action)
+                    standardLaunches++
                     if (!hasHandler) throw ActivityNotFoundException("Test missing clock handler")
                 }
             }

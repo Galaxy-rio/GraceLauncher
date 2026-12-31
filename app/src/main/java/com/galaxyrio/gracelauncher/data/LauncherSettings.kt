@@ -38,7 +38,7 @@ data class LauncherSettings(
     val weatherForecastDays: Int = 7,
     val weatherLocationId: String? = null,
     val weatherConnection: WeatherConnectionPreferences = WeatherConnectionPreferences(),
-    /** null delegates to Android's default clock app; [HomeLayout.clockTab] picks what it shows. */
+    /** null delegates to Android; [effectiveClockTab] picks what it shows. */
     val clockAppKey: String? = null,
     val clockStyle: ClockStyle = ClockStyle(),
     val agendaAppearance: AgendaAppearance = AgendaAppearance(),
@@ -72,6 +72,9 @@ data class LauncherSettings(
     val preferNonAccessibility: Boolean = false,
     val calendar: CalendarPreferences = CalendarPreferences(),
 ) {
+    val effectiveClockTab: ClockTab
+        get() = homeLayout.clockTab ?: ClockTab.defaultFor(clockAppKey)
+
     /** System icons implicitly follow these sources. Keep package lookups free of the designer entry. */
     internal val iconSourceOrder = normalizeIconPackOrder(iconPackPackages.ifEmpty { listOfNotNull(iconPackPackage) }).let {
         if (IconDesignerSource in it) it else listOf(IconDesignerSource) + it

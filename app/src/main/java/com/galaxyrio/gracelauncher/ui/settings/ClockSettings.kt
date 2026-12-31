@@ -48,7 +48,7 @@ internal fun ClockSettings(uiState: LauncherUiState, actions: LauncherActions, o
             } }
             if (showTabs) item {
                 SettingsHeading(stringResource(R.string.clock_tap_opens))
-                DesignerConnectedChoices(ClockTab.entries, uiState.settings.homeLayout.clockTab, canEdit, "clock_tab",
+                DesignerConnectedChoices(ClockTab.entries, uiState.settings.effectiveClockTab, canEdit, "clock_tab",
                     label = { it.label() }, topPadding = 0.dp) { tab ->
                     actions.updateSettings { it.copy(homeLayout = it.homeLayout.copy(clockTab = tab)) }
                 }

@@ -12,8 +12,14 @@ import com.galaxyrio.gracelauncher.data.ClockTab
 internal enum class ClockLaunchResult { Opened, NoHandler, Failed }
 
 internal object ClockLauncher {
-    fun open(context: Context, appKey: String? = null, tab: ClockTab = ClockTab.AppDefault): ClockLaunchResult = try {
-        startFirst(context, if (appKey == null) defaultAppIntents(context, tab) else selectedAppIntents(appKey, tab))
+    fun open(
+        context: Context,
+        appKey: String? = null,
+        tab: ClockTab = ClockTab.defaultFor(appKey),
+        resolveDefault: (Context) -> Intent? = ::defaultLauncherIntent,
+    ): ClockLaunchResult = try {
+        if (appKey == null) openSystemClock(context, tab, resolveDefault)
+        else openSelectedClock(context, appKey, tab)
         ClockLaunchResult.Opened
     } catch (error: ActivityNotFoundException) {
         Log.i("ClockLauncher", "No activity handles the clock action (custom=${appKey != null})", error)
@@ -24,36 +30,44 @@ internal object ClockLauncher {
         ClockLaunchResult.Failed
     }
 
-    /** Tries each intent in order; the last failure is the one reported. */
-    private fun startFirst(context: Context, intents: List<Intent>) {
-        intents.dropLast(1).forEach { intent ->
-            try {
-                context.startActivity(intent)
-                return
+    /** Only intermediate attempts use this helper; the final failure is reported to the caller. */
+    private fun tryStart(context: Context, intent: Intent): Boolean = try {
+        context.startActivity(intent)
+        true
+    } catch (error: ActivityNotFoundException) {
+        false
+    } catch (error: SecurityException) {
+        false
+    }
+
+    private fun openSystemClock(context: Context, tab: ClockTab, resolveDefault: (Context) -> Intent?) {
+        if (tab == ClockTab.Timers && tryStart(context, Intent(AlarmClock.ACTION_SHOW_TIMERS))) return
+        if (tab != ClockTab.Alarms) {
+            // A filtered or failed package query must not block the standard alarm intent.
+            val main = try {
+                resolveDefault(context)
             } catch (error: Exception) {
-                Log.i("ClockLauncher", "Clock cannot open ${intent.action}", error)
+                Log.i("ClockLauncher", "Cannot resolve the default clock", error)
+                null
             }
+            if (main != null && tryStart(context, main)) return
         }
-        context.startActivity(intents.last())
+        context.startActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS))
     }
 
-    // Let Android honor its default app / resolver. A visibility-filtered
-    // resolveActivity query must not prevent an otherwise valid launch.
-    private fun defaultAppIntents(context: Context, tab: ClockTab): List<Intent> {
+    private fun defaultLauncherIntent(context: Context): Intent? {
+        val manager = context.packageManager
         val alarms = Intent(AlarmClock.ACTION_SHOW_ALARMS)
-        return when (tab) {
-            ClockTab.AppDefault -> listOfNotNull(defaultLauncherIntent(context), alarms)
-            ClockTab.Alarms -> listOf(alarms)
-            ClockTab.Timers -> listOf(Intent(AlarmClock.ACTION_SHOW_TIMERS), alarms)
-        }
+        val flags = PackageManager.MATCH_DEFAULT_ONLY
+        val resolved = manager.resolveActivity(alarms, flags)?.activityInfo ?: return null
+        // Android may return its chooser instead of an actual alarm handler.
+        if (manager.queryIntentActivities(alarms, flags).none {
+                it.activityInfo?.packageName == resolved.packageName && it.activityInfo?.name == resolved.name
+            }) return null
+        return manager.getLaunchIntentForPackage(resolved.packageName)
     }
 
-    /** Null when nothing, or only Android's app chooser, shows alarms. */
-    private fun defaultLauncherIntent(context: Context): Intent? = context.packageManager
-        .resolveActivity(Intent(AlarmClock.ACTION_SHOW_ALARMS), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
-        ?.let(context.packageManager::getLaunchIntentForPackage)
-
-    private fun selectedAppIntents(appKey: String, tab: ClockTab): List<Intent> {
+    private fun openSelectedClock(context: Context, appKey: String, tab: ClockTab) {
         val component = requireNotNull(ComponentName.unflattenFromString(appKey)) { "Invalid clock app component" }
         val action = when (tab) {
             ClockTab.AppDefault -> null
@@ -62,6 +76,7 @@ internal object ClockLauncher {
         }
         // Otherwise launch exactly the saved activity, just like its app-list entry.
         // Do not fall back silently to another app if the user's choice was removed.
-        return listOfNotNull(action?.let { Intent(it).setPackage(component.packageName) }, Intent.makeMainActivity(component))
+        if (action != null && tryStart(context, Intent(action).setPackage(component.packageName))) return
+        context.startActivity(Intent.makeMainActivity(component))
     }
 }

@@ -3,7 +3,13 @@ package com.galaxyrio.gracelauncher.data
 import org.json.JSONObject
 
 /** What a tap on the home clock opens. Android has no standard action for other clock tabs. */
-enum class ClockTab { AppDefault, Alarms, Timers }
+enum class ClockTab {
+    AppDefault, Alarms, Timers;
+
+    companion object {
+        fun defaultFor(appKey: String?) = if (appKey == null) Alarms else AppDefault
+    }
+}
 
 /** One hosted widget. Zero height means the provider's default; zero offset means home default. */
 data class HomeLayout(
@@ -31,7 +37,8 @@ data class HomeLayout(
     val enabled: Boolean = true,
     val disableScrolling: Boolean = false,
     val disableStretch: Boolean = false,
-    val clockTab: ClockTab = ClockTab.AppDefault,
+    /** Until the user chooses a tab, keep the original behavior for each clock target. */
+    val clockTab: ClockTab? = null,
 ) {
     val hasWidget: Boolean get() = widgetId >= 0
 
@@ -59,7 +66,7 @@ data class HomeLayout(
         put("enabled", enabled)
         put("disableScrolling", disableScrolling)
         put("disableStretch", disableStretch)
-        put("clockTab", clockTab.name)
+        clockTab?.let { put("clockTab", it.name) }
         baselineOffsetDp?.takeIf { it.isFinite() }?.let { put("baselineOffsetDp", it.coerceIn(0f, 1600f)) }
     }.toString()
 
@@ -93,7 +100,7 @@ data class HomeLayout(
                 enabled = data.optBoolean("enabled", true),
                 disableScrolling = data.optBoolean("disableScrolling", false),
                 disableStretch = data.optBoolean("disableStretch", false),
-                clockTab = ClockTab.entries.firstOrNull { it.name == data.optString("clockTab") } ?: ClockTab.AppDefault,
+                clockTab = ClockTab.entries.firstOrNull { it.name == data.optString("clockTab") },
                 baselineOffsetDp = data.optDouble("baselineOffsetDp", Double.NaN).toFloat().takeIf { it.isFinite() }?.coerceIn(0f, 1600f),
             )
         }.getOrDefault(HomeLayout())

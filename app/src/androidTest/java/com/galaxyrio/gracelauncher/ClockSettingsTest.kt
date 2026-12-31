@@ -96,15 +96,23 @@ class ClockSettingsTest {
         compose.runOnIdle { assertNull(state.settings.clockAppKey) }
     }
 
-    @Test fun tabChoiceStartsAtAppDefaultAndIsSaved() {
+    @Test fun tabFollowsClockTargetUntilExplicitlyChosen() {
         showSettings()
+        compose.onNodeWithTag("clock_tab:Alarms").assertIsSelected()
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("clock_app:${clock.key}"))
+        compose.onNodeWithTag("clock_app:${clock.key}").performClick()
+        compose.onNodeWithTag("settings_list").performScrollToNode(hasTestTag("clock_tab:AppDefault"))
         compose.onNodeWithTag("clock_tab:AppDefault").assertIsSelected()
-        compose.onNodeWithTag("clock_app:${clock.key}").performScrollTo().performClick()
-        compose.onNodeWithTag("clock_tab:AppDefault").performScrollTo().assertIsSelected()
+        compose.runOnIdle { assertNull(state.settings.homeLayout.clockTab) }
         compose.onNodeWithTag("clock_tab:Timers").performClick().assertIsSelected()
         compose.runOnIdle {
             assertEquals(ClockTab.Timers, state.settings.homeLayout.clockTab)
             assertEquals(clock.key, state.settings.clockAppKey)
+        }
+        compose.onNodeWithTag("clock_default_app").performScrollTo().performClick()
+        compose.onNodeWithTag("clock_tab:Timers").performScrollTo().assertIsSelected()
+        compose.runOnIdle {
+            assertNull(state.settings.clockAppKey)
             state = state.copy(settings = state.settings.copy(clockAppKey = "profile:10:test.clock/ClockActivity"))
         }
         compose.onNodeWithTag("clock_tab:Timers").assertDoesNotExist()

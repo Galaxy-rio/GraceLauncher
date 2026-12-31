@@ -4,6 +4,9 @@ import com.galaxyrio.gracelauncher.ui.home.formatHomeClock
 import com.galaxyrio.gracelauncher.ui.home.clockFaceText
 import com.galaxyrio.gracelauncher.data.ClockStyle
 import com.galaxyrio.gracelauncher.data.ClockLayout
+import com.galaxyrio.gracelauncher.data.ClockTab
+import com.galaxyrio.gracelauncher.data.HomeLayout
+import com.galaxyrio.gracelauncher.data.LauncherSettings
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Locale
@@ -11,6 +14,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class HomeClockTest {
+    @Test fun unsetActionKeepsTheOriginalBehaviorWhenTheTargetChanges() {
+        val system = LauncherSettings()
+        assertEquals(ClockTab.Alarms, system.effectiveClockTab)
+        val selected = system.copy(clockAppKey = "test.clock/Main")
+        assertEquals(ClockTab.AppDefault, selected.effectiveClockTab)
+        assertEquals(ClockTab.Alarms, selected.copy(clockAppKey = null).effectiveClockTab)
+    }
+
+    @Test fun explicitChoiceOverridesBothTargetDefaults() {
+        ClockTab.entries.forEach { tab ->
+            val settings = LauncherSettings(homeLayout = HomeLayout(clockTab = tab))
+            assertEquals(tab, settings.effectiveClockTab)
+            assertEquals(tab, settings.copy(clockAppKey = "test.clock/Main").effectiveClockTab)
+        }
+    }
+
     @Test fun layoutsKeepLeadingZeroAndOnlySingleLineUsesColonPreference() {
         val single = ClockStyle()
         assertEquals("09 05", clockFaceText("09:05", single))

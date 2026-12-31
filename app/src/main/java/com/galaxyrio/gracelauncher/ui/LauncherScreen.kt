@@ -679,7 +679,7 @@ fun LauncherRoute(
                     if (app != null) launchApp(app, null)
                     else Toast.makeText(context, R.string.clock_app_unavailable, Toast.LENGTH_LONG).show()
                 } else {
-                    when (ClockLauncher.open(context, key, uiState.settings.homeLayout.clockTab)) {
+                    when (ClockLauncher.open(context, key, uiState.settings.effectiveClockTab)) {
                         ClockLaunchResult.Opened -> Unit
                         ClockLaunchResult.NoHandler -> {
                             Toast.makeText(context,

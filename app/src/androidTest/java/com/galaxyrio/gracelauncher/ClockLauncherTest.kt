@@ -33,7 +33,7 @@ class ClockLauncherTest {
 
     @Test fun alwaysAttemptsTheUnrestrictedStandardIntentFirst() {
         val context = RecordingContext()
-        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context, tab = ClockTab.Alarms))
+        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context) { throw AssertionError("Unexpected package lookup") })
         val intent = context.launches.single()
         assertEquals(AlarmClock.ACTION_SHOW_ALARMS, intent.action)
         assertNull(intent.component)
@@ -70,15 +70,21 @@ class ClockLauncherTest {
         assertEquals(Intent.ACTION_MAIN, context.launches.single().action)
     }
 
-    @Test fun timersFallBackToAlarmsOnlyWhenMissingOrProtected() {
+    @Test fun timersUseTheClockHomeBeforeFallingBackToAlarms() {
         val supported = RecordingContext()
-        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(supported, tab = ClockTab.Timers))
+        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(supported, tab = ClockTab.Timers) {
+            throw AssertionError("A working timer needs no default clock lookup")
+        })
         assertEquals(listOf(AlarmClock.ACTION_SHOW_TIMERS), supported.launches.map { it.action })
         listOf(ActivityNotFoundException(), SecurityException()).forEach { failure ->
             val context = RecordingContext(failure, setOf(AlarmClock.ACTION_SHOW_TIMERS))
-            assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context, tab = ClockTab.Timers))
-            assertEquals(listOf(AlarmClock.ACTION_SHOW_TIMERS, AlarmClock.ACTION_SHOW_ALARMS), context.launches.map { it.action })
+            assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context, tab = ClockTab.Timers) { Intent(Intent.ACTION_MAIN) })
+            assertEquals(listOf(AlarmClock.ACTION_SHOW_TIMERS, Intent.ACTION_MAIN), context.launches.map { it.action })
         }
+        val missing = RecordingContext(ActivityNotFoundException(), setOf(AlarmClock.ACTION_SHOW_TIMERS, Intent.ACTION_MAIN))
+        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(missing, tab = ClockTab.Timers) { Intent(Intent.ACTION_MAIN) })
+        assertEquals(listOf(AlarmClock.ACTION_SHOW_TIMERS, Intent.ACTION_MAIN, AlarmClock.ACTION_SHOW_ALARMS),
+            missing.launches.map { it.action })
     }
 
     @Test fun selectedClockReceivesTheTabActionInItsOwnPackage() {
@@ -101,11 +107,13 @@ class ClockLauncherTest {
         }
     }
 
-    /** Holds on any device: without a default clock, the alarm action is the only attempt. */
-    @Test fun appDefaultEndsWithTheAlarmActionWhenTheClockCannotBeLaunched() {
-        val context = RecordingContext(ActivityNotFoundException(), setOf(Intent.ACTION_MAIN))
-        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context))
-        assertEquals(AlarmClock.ACTION_SHOW_ALARMS, context.launches.last().action)
+    @Test fun unavailableOrFailedLookupDoesNotBlockTheAlarmIntent() {
+        val context = RecordingContext()
+        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context, tab = ClockTab.AppDefault) { null })
+        assertEquals(ClockLaunchResult.Opened, ClockLauncher.open(context, tab = ClockTab.AppDefault) {
+            throw SecurityException("Package query denied")
+        })
+        assertEquals(listOf(AlarmClock.ACTION_SHOW_ALARMS, AlarmClock.ACTION_SHOW_ALARMS), context.launches.map { it.action })
     }
 
     @Test fun malformedSavedChoiceFailsSafely() {
