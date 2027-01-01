@@ -1530,4 +1530,9 @@
     <string name="search_currency_date">Tipos de referencia del BCE · %1$s</string>
     <string name="reduce_gesture_area">Reducir el área de gestos</string>
     <string name="reduce_gesture_area_summary">En la pantalla de inicio, desliza el dedo sobre el icono o el nombre de una aplicación para acceder a sus acciones. Las filas que contienen notificaciones responden en toda su anchura. Desliza el dedo en cualquier otra parte para cambiar de página.</string>
+    <string name="clock_tap_opens">Al tocar, abrir</string>
+    <string name="clock_tap_app_default">Aplicación predeterminada</string>
+    <string name="clock_tap_alarms">Alarmas</string>
+    <string name="clock_tap_timers">Temporizadores</string>
+    <string name="clock_tap_opens_note">La opción predeterminada abre la aplicación del reloj, tal como lo hace su icono. Algunas aplicaciones de reloj no admiten todas las opciones.</string>
 </resources>
